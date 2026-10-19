@@ -1,0 +1,30 @@
+#macro(CreateExcelFields $html,$index)
+    #set($vModel = ${html.vModel})
+    #set($config = ${html.config})
+    #set($kingcmaioakey = "${config.kingcmaioaKey}")
+
+    /**
+     * ${config.label}
+     */
+    @JSONField(name = "${vModel}")
+    @Excel(name = "${config.label}(${vModel})", orderNum = "1", isImportField = "true")
+    #if(${kingcmaioakey}=='inputNumber' || ${kingcmaioakey}=='calculate' )
+        #if($!{fieLdsModel.formColumnModel.fieLdsModel.precision})
+    private String ${vModel};
+        #else
+    private String ${vModel};
+        #end
+    #elseif(${kingcmaioakey}=='slider'|| ${kingcmaioakey}=='rate')
+    private String ${vModel};
+    #elseif(${kingcmaioakey}=='modifyTime' || ${kingcmaioakey}=='createTime')
+    private String ${vModel};
+    #elseif(${kingcmaioakey}=='datePicker')
+        #set($pattern = "yyyy-MM-dd")
+        #if(${html.format})
+            #set($pattern = "${html.format}")
+        #end
+    private String ${vModel};
+    #else
+    private String ${vModel};
+    #end
+#end

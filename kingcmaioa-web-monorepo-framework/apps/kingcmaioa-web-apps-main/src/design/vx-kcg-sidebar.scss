@@ -1,0 +1,356 @@
+/* ============================================================
+ * KCG供应链 · Vuexy 风格侧栏 + 顶栏
+ * 仅在 .vx-kcg-layout（appEnCode=kcgSupply）下生效
+ * ============================================================ */
+
+.vx-kcg-layout {
+  --vx-menu-bg: #2f3349;
+  --vx-menu-bg-open: #25293c;
+  --vx-menu-text: #d0d4f0;
+  --vx-menu-text-muted: #a8aad2;
+  --vx-menu-hover-bg: rgba(115, 103, 240, 0.12);
+  --vx-menu-active: #7367f0;
+  --vx-menu-radius: 6px;
+  --vx-menu-shadow: 0 2px 6px rgba(115, 103, 240, 0.35);
+  --vx-header-bg: #2f3349;
+  --vx-header-border: rgba(255, 255, 255, 0.06);
+
+  /* ---------- 顶栏 ---------- */
+  header.light,
+  header.dark,
+  .global-layout > header,
+  .global-layout header {
+    background: var(--vx-header-bg) !important;
+    border-bottom: 1px solid var(--vx-header-border) !important;
+    color: var(--vx-menu-text);
+    box-shadow: 0 4px 18px 0 rgba(34, 41, 47, 0.14);
+  }
+
+  header .text-muted-foreground,
+  #layout-header-right,
+  #layout-header-menu {
+    color: var(--vx-menu-text) !important;
+  }
+
+  header .text-foreground {
+    color: #fff !important;
+  }
+
+  .global-header-icon {
+    color: var(--vx-menu-text) !important;
+
+    &:hover {
+      color: #fff !important;
+      background: var(--vx-menu-hover-bg) !important;
+    }
+
+    i,
+    svg {
+      color: inherit !important;
+    }
+  }
+
+  /* 顶栏横菜单（若开启） */
+  header #layout-header-menu {
+    .kingcmaioa-menu {
+      --menu-background-color: transparent;
+      --menu-item-color: var(--vx-menu-text);
+      --menu-item-hover-color: #fff;
+      --menu-item-active-color: #fff;
+      background: transparent !important;
+
+      .kingcmaioa-menu-item,
+      .kingcmaioa-sub-menu-content {
+        color: var(--vx-menu-text) !important;
+
+        &:hover {
+          color: #fff !important;
+          background: transparent !important;
+        }
+
+        &.is-active {
+          color: #fff !important;
+          background: transparent !important;
+
+          &::after {
+            background-color: var(--vx-menu-active) !important;
+          }
+        }
+      }
+    }
+  }
+
+  /* 用户名 / 头像区 */
+  .kingcmaioa-header-user-dropdown,
+  header .ant-avatar + span,
+  header [class*='user-dropdown'] {
+    color: var(--vx-menu-text) !important;
+  }
+
+  /* ---------- 侧栏 ---------- */
+  aside.bg-sidebar,
+  aside.bg-sidebar-deep,
+  aside.light.bg-sidebar,
+  aside.dark.bg-sidebar {
+    background: var(--vx-menu-bg) !important;
+    border-right: 0 !important;
+    box-shadow: 0 0 15px 0 rgba(34, 41, 47, 0.05);
+  }
+
+  /* Logo 区 */
+  aside.bg-sidebar > div:first-child,
+  aside.bg-sidebar-deep > div:first-child {
+    background: var(--vx-menu-bg) !important;
+    border-bottom: 1px solid var(--vx-header-border);
+  }
+
+  aside .text-foreground {
+    color: #fff !important;
+  }
+
+  /* 菜单 CSS 变量覆盖 */
+  aside .kingcmaioa-menu,
+  aside .kingcmaioa-menu.is-light,
+  aside .kingcmaioa-menu.is-dark {
+    --menu-background-color: var(--vx-menu-bg);
+    --menu-item-background-color: transparent;
+    --menu-item-color: var(--vx-menu-text);
+    --menu-item-hover-color: #fff;
+    --menu-item-hover-background-color: var(--vx-menu-hover-bg);
+    --menu-item-active-color: #fff;
+    --menu-item-active-background-color: var(--vx-menu-active);
+    --menu-submenu-hover-color: #fff;
+    --menu-submenu-hover-background-color: var(--vx-menu-hover-bg);
+    --menu-submenu-active-color: #fff;
+    --menu-submenu-active-background-color: transparent;
+    --menu-submenu-background-color: var(--vx-menu-bg);
+    --menu-item-radius: var(--vx-menu-radius);
+    --menu-item-margin-x: 12px;
+    --menu-item-margin-y: 4px;
+    --menu-item-height: 42px;
+    --menu-item-padding-x: 14px;
+    --menu-font-size: 15px;
+    background: var(--vx-menu-bg) !important;
+    padding: 8px 0 16px;
+  }
+
+  /* 取消布局对 light 侧栏的透明/半透明覆盖 */
+  aside.light.bg-sidebar .kingcmaioa-sub-menu-content,
+  aside.light.bg-sidebar .kingcmaioa-menu-item,
+  aside.light.bg-sidebar-deep .kingcmaioa-sub-menu-content,
+  aside.light.bg-sidebar-deep .kingcmaioa-menu-item {
+    background: transparent;
+
+    &:hover {
+      background: var(--vx-menu-hover-bg) !important;
+    }
+  }
+
+  aside.light.bg-sidebar .kingcmaioa-menu-item.is-active,
+  aside.light.bg-sidebar-deep .kingcmaioa-menu-item.is-active {
+    background: var(--vx-menu-active) !important;
+    color: #fff !important;
+    box-shadow: var(--vx-menu-shadow);
+  }
+
+  /* 菜单项通用（仅侧栏内） */
+  aside .kingcmaioa-menu-item,
+  aside .kingcmaioa-sub-menu-content {
+    border-radius: var(--vx-menu-radius) !important;
+    color: var(--vx-menu-text) !important;
+    fill: var(--vx-menu-text) !important;
+    font-weight: 400;
+    letter-spacing: 0.2px;
+    transition:
+      background 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+  }
+
+  aside .kingcmaioa-menu-item:not(.is-active):hover,
+  aside .kingcmaioa-sub-menu-content:hover {
+    color: #fff !important;
+    fill: #fff !important;
+    background: var(--vx-menu-hover-bg) !important;
+  }
+
+  /* 选中态：实心紫色圆角块 */
+  aside .kingcmaioa-menu-item.is-active {
+    color: #fff !important;
+    fill: #fff !important;
+    background: var(--vx-menu-active) !important;
+    box-shadow: var(--vx-menu-shadow);
+    font-weight: 500;
+  }
+
+  /* 展开的父级：略深底色，形成分组感 */
+  aside .kingcmaioa-sub-menu.is-opened > .kingcmaioa-sub-menu-content,
+  aside .kingcmaioa-sub-menu.is-active > .kingcmaioa-sub-menu-content {
+    color: #fff !important;
+    fill: #fff !important;
+    background: rgba(255, 255, 255, 0.04) !important;
+  }
+
+  aside .kingcmaioa-sub-menu ul,
+  aside .kingcmaioa-menu .kingcmaioa-menu {
+    background: var(--vx-menu-bg-open) !important;
+    margin: 0 0 4px;
+    padding: 4px 0 6px;
+    border-radius: 0 0 var(--vx-menu-radius) var(--vx-menu-radius);
+  }
+
+  /* 子菜单：空心圆代替原图标 */
+  aside .kingcmaioa-sub-menu .kingcmaioa-menu-item {
+    padding-left: 18px !important;
+
+    .kingcmaioa-menu__icon {
+      position: relative;
+      flex-shrink: 0;
+      width: 10px !important;
+      height: 10px !important;
+      margin-right: 14px !important;
+      overflow: hidden;
+      font-size: 0 !important;
+      color: transparent !important;
+      background: transparent !important;
+      border: 1.5px solid var(--vx-menu-text-muted);
+      border-radius: 50%;
+      opacity: 0.7;
+
+      &::before,
+      svg {
+        display: none !important;
+      }
+    }
+
+    &.is-active .kingcmaioa-menu__icon {
+      border-color: #fff;
+      background: #fff !important;
+      opacity: 1;
+      box-shadow: none;
+    }
+  }
+
+  /* 箭头 */
+  aside .kingcmaioa-sub-menu-content__icon-arrow {
+    color: var(--vx-menu-text-muted) !important;
+    opacity: 0.85;
+  }
+
+  aside .kingcmaioa-sub-menu.is-opened > .kingcmaioa-sub-menu-content .kingcmaioa-sub-menu-content__icon-arrow,
+  aside .kingcmaioa-sub-menu-content:hover .kingcmaioa-sub-menu-content__icon-arrow {
+    color: #fff !important;
+  }
+
+  /* 滚动条 */
+  aside.bg-sidebar .vben-scrollbar,
+  aside .scrollbar__bar,
+  aside [data-simplebar] {
+    background: transparent;
+  }
+
+  /* 折叠按钮 */
+  aside .vben-sidebar-collapse-button,
+  aside button[class*='collapse'] {
+    color: var(--vx-menu-text-muted);
+  }
+
+  /* ---------- 布局 / 内容区背景（与 Vuexy 淡紫灰统一） ---------- */
+  --vx-bg: #f5f5f9;
+  --vx-bg-soft: #eeedf5;
+  --vx-bg-card: #ffffff;
+
+  &.kingcmaioa-web-apps-main-layout,
+  .global-layout,
+  .global-layout.default-bg {
+    background-color: var(--vx-bg) !important;
+    background-image: none !important;
+  }
+
+  /* ---------- 标签栏：淡紫灰底，与内容区同色系 ---------- */
+  .global-tabbar {
+    background: var(--vx-bg-soft) !important;
+    border: none !important;
+    border-bottom: 0 !important;
+    box-shadow: none !important;
+  }
+
+  /* chrome 标签 */
+  .tabs-chrome__item {
+    .tabs-chrome__item-main {
+      color: #6f6b7d !important;
+    }
+
+    &:hover:not(.is-active) {
+      .tabs-chrome__background-content {
+        background: rgba(255, 255, 255, 0.7) !important;
+      }
+
+      .tabs-chrome__background-before,
+      .tabs-chrome__background-after {
+        fill: rgba(255, 255, 255, 0.7) !important;
+      }
+    }
+
+    &.is-active {
+      .tabs-chrome__background-content {
+        background: var(--vx-bg-card) !important;
+      }
+
+      .tabs-chrome__background-before,
+      .tabs-chrome__background-after {
+        fill: var(--vx-bg-card) !important;
+      }
+
+      .tabs-chrome__item-main {
+        color: #7367f0 !important;
+        background: transparent;
+        font-weight: 500;
+      }
+
+      .tabs-chrome__extra {
+        color: #7367f0 !important;
+
+        svg {
+          color: #7367f0 !important;
+          stroke: #7367f0 !important;
+        }
+      }
+    }
+  }
+
+  /* card / plain / brisk 等其它标签样式 */
+  .tab-item {
+    color: #6f6b7d !important;
+
+    &:hover:not(.is-active) {
+      background: rgba(255, 255, 255, 0.7) !important;
+    }
+
+    &.is-active {
+      color: #7367f0 !important;
+      background: var(--vx-bg-card) !important;
+      box-shadow: 0 -1px 0 #fff;
+      font-weight: 500;
+    }
+  }
+
+  /* 主内容区：与页面底色一致，避免蓝/紫割裂 */
+  [id='__vben_main_content'],
+  [id*='main-content'],
+  .vben-layout-content,
+  main {
+    background: var(--vx-bg) !important;
+  }
+
+  /* 标签工具按钮（更多 / 全屏） */
+  .global-tabbar .vben-tabs-tool,
+  .global-tabbar button {
+    color: #6f6b7d;
+
+    &:hover {
+      color: #7367f0;
+      background: rgba(255, 255, 255, 0.7);
+    }
+  }
+}

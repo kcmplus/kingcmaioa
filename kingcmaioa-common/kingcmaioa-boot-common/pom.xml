@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>kingcmaioa-common</artifactId>
+        <groupId>com.kingcmaioa</groupId>
+        <version>7.0.0-RELEASE</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>kingcmaioa-boot-common</artifactId>
+    <packaging>pom</packaging>
+    <modules>
+        <module>kingcmaioa-common-core</module>
+        <module>kingcmaioa-common-database</module>
+        <module>kingcmaioa-common-redis</module>
+        <module>kingcmaioa-common-auth</module>
+        <module>kingcmaioa-common-security</module>
+        <module>kingcmaioa-common-swagger</module>
+        <module>kingcmaioa-common-connector</module>
+        <module>kingcmaioa-common-file</module>
+        <module>kingcmaioa-common-office</module>
+        <module>kingcmaioa-common-sms</module>
+        <module>kingcmaioa-common-shardingsphere</module>
+        <module>kingcmaioa-common-selenium</module>
+        <module>kingcmaioa-common-i18n</module>
+        <module>kingcmaioa-common-event</module>
+        <module>kingcmaioa-common-socials</module>
+        <module>kingcmaioa-common-scheduletask</module>
+    </modules>
+
+    <dependencies>
+    </dependencies>
+    <!-- 手机个推 -->
+    <repositories>
+        <repository>
+            <id>getui-nexus</id>
+            <url>http://mvn.gt.igexin.com/nexus/content/repositories/releases/</url>
+        </repository>
+    </repositories>
+
+    <profiles>
+        <profile>
+            <id>boot3</id>
+            <activation>
+                <jdk>[17,)</jdk>
+            </activation>
+            <modules>
+                <module>kingcmaioa-common-compatible/kingcmaioa-common-office-v3</module>
+                <module>kingcmaioa-common-compatible/kingcmaioa-common-swagger-v3</module>
+            </modules>
+        </profile>
+        <profile>
+            <id>boot2</id>
+            <activation>
+                <jdk>(,17)</jdk>
+            </activation>
+            <modules>
+                <module>kingcmaioa-common-compatible/kingcmaioa-common-swagger-v2</module>
+            </modules>
+        </profile>
+    </profiles>
+
+</project>

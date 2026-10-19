@@ -1,0 +1,67 @@
+spring:
+  datasource:
+#    druid:
+#      filter:
+#     数据库转码
+#        encoding:
+#          enabled: true
+#      connect-properties:
+#        clientEncoding: GB2312
+#        serverEncoding: windows-1252
+    type: com.alibaba.druid.pool.DruidDataSource
+    druid:
+      filters: stat
+      filter:
+        stat:
+          # 改 true开启 SQL打印
+          enabled: false
+          # 慢 SQL 记录阈值（毫秒），设为 0 表示所有 SQL 都记录
+          slow-sql-millis: 0
+          log-slow-sql: true
+          # 合并相同 SQL（可选）
+          merge-sql: false
+# 数据源配置
+# ===================== MySQL数据库-Start =====================
+    url: jdbc:mysql://127.0.0.1:3306/kingcmaioa_xxljob?useUnicode=true&characterEncoding=utf-8&allowMultiQueries=true&serverTimezone=GMT%2B8&useSSL=false
+    username: root
+    password: 123456
+    driver-class-name: com.mysql.cj.jdbc.Driver
+# ===================== MySQL数据库-Start =====================
+# ===================== SQLServer数据库-Start =====================
+#    url: jdbc:sqlserver://127.0.0.1:1433;SelectMethod=cursor;Databasename=kingcmaioa_xxljob
+#    username: sa
+#    password: 123456
+#    driver-class-name: com.microsoft.sqlserver.jdbc.SQLServerDriver
+# ===================== SQLServer数据库-End =====================
+# ===================== Oracle数据库-Start =====================
+#    url: jdbc:oracle:thin:@127.0.0.1:1521:orcl
+#    username: KINGCMAIOA_XXLJOB
+#    password: dbpasswd
+#    driver-class-name: oracle.jdbc.OracleDriver
+# ===================== Oracle数据库-End =====================
+# ===================== PostgreSQL数据库-Start =====================
+#    url: jdbc:postgresql://127.0.0.1:5432/kingcmaioa_xxljob
+#    username: dbuser
+#    password: dbpasswd
+#    driver-class-name: org.postgresql.Driver
+# ===================== PostgreSQL数据库-End =====================
+# ===================== 达梦dm8数据库-Start =====================
+#    url: jdbc:dm://127.0.0.1:5236/KINGCMAIOA_XXLJOB?zeroDateTimeBehavior=convertToNull&useUnicode=true&characterEncoding=utf-8
+#    username: dbuser
+#    password: dbpasswd
+#    driver-class-name: dm.jdbc.driver.DmDriver
+# ===================== 达梦dm8数据库-End =====================
+# ===================== 人大金仓KingbaseES数据库-Start =====================
+#    url: jdbc:kingbase8://127.0.0.1:54321/kingcmaioa_xxljob
+#    username: dbuser
+#    password: dbpasswd
+#    driver-class-name: com.kingbase8.Driver
+# ===================== 人大金仓KingbaseES数据库-End =====================
+
+mybatis-plus:
+  type-aliases-package: com.kingcmaioa.*.entity;com.xxl.job.admin.core.model
+  mapper-locations: classpath*:/mybatis-mapper/*Mapper.xml
+#  global-config:
+#    sequence:
+#      # 优先IP段
+#      preferred-networks: 192.168

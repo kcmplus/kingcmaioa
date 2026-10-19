@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="http://maven.apache.org/POM/4.0.0"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>kingcmaioa-boot-common</artifactId>
+        <groupId>com.kingcmaioa</groupId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    <artifactId>kingcmaioa-common-scheduletask</artifactId>
+    
+    <dependencies>
+        <dependency>
+            <artifactId>kingcmaioa-common-core</artifactId>
+            <groupId>com.kingcmaioa</groupId>
+        </dependency>
+    </dependencies>
+    
+</project>

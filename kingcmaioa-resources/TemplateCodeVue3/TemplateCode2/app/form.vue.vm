@@ -1,0 +1,1125 @@
+#parse("PublicMacro/AppFormMarco.vm")
+<template>
+    <view class="kingcmaioa-wrap kingcmaioa-wrap-form dynamicModel-form-v" v-if="!loading">
+        <u-form :model="${context.formModel}" :rules="${context.formRules}" ref="${context.formModel}" :errorType="['toast']"
+				#set($position='left')
+				#if(${context.labelPosition}=='top')
+					#set($position='top')
+				#end
+				#set($align='left')
+				#if(${context.labelPosition}=='right')
+					#set($align='right')
+				#end
+                label-position="${position}" label-align="${align}" :label-width="labelwidth" class="kingcmaioa-form">
+			#AppFormRendering()
+        </u-form>
+		#if(${isFlow}==false)
+			#if(${context.webType}=='1')
+				<view class="buttom-actions">
+					<u-button class="buttom-btn" @click="resetForm">{{$t('common.resetText','重置')}}</u-button>
+					<u-button class="buttom-btn" type="primary" @click="submitForm" :loading="btnLoading">{{$t('common.okText','确定')}}</u-button>
+				</view>
+			#else
+				<view class="buttom-actions" v-if="jurisdictionType != 'btn_detail'" >
+					<CustomButton class="u-flex buttom-btn-left-inner" :btnText="$t('common.cancelText')" btnIcon="icon-ym icon-ym-add-cancel" customIcon />
+					<u-button class="buttom-btn" type="primary" @click="submitForm" :loading="btnLoading">{{$t('common.okText','确定')}}</u-button>
+				</view>
+				<u-action-sheet @click="handleAction" :list="actionList" :tips="{ text: '更多操作' , color: '#000' , fontSize: 30 }" v-model="showAction">
+				</u-action-sheet>
+			#end
+		#end
+		<u-modal v-model="show" :content="content" width='70%' border-radius="16" :content-style="{fontSize: '28rpx',padding: '20rpx',lineHeight: '44rpx',textAlign: 'left'}"
+				 :titleStyle="{padding: '20rpx'}" :confirm-style="{height: '80rpx',lineHeight: '80rpx'}" :title="title" confirm-text="确定">
+			<view class="slot-content">
+				<rich-text :nodes="content"></rich-text>
+			</view>
+		</u-modal>
+    </view>
+</template>
+
+<script>
+    import {
+        getDictionaryDataSelector,
+		getDatasetRes
+    } from '@/api/common'
+	#if(${isFlow})
+	import comMixin from '../mixin'
+	#end
+	import {
+		getDateDay,
+		getLaterData,
+		getBeforeData,
+		getBeforeTime,
+		getLaterTime
+	} from '@/components/index.js'
+    import request from '@/utils/request'
+	import {
+		useBaseStore
+	} from '@/store/modules/base'
+	import CustomButton from '@/components/CustomButton'
+
+    export default {
+		components:{
+			CustomButton
+		},
+		#if(${isFlow})
+			mixins: [comMixin],
+		#end
+        data(){
+            return{
+				idList: [],
+				index:0,
+				actionList: [],
+				actionListLength: false,
+				showAction: false,
+                btnLoading: false,
+				loading: false,
+                isNumLimit:false,
+                label: '',
+                tableKey:'',
+                numLimit:1,
+                timeKey : +new Date(),
+				${context.formModel}:{
+					${pKeyName}:"",
+					#foreach($fieLdsModel in ${context.fields})
+						#set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+						#set($vModel = "${html.vModel}")
+						#set($config = $html.config)
+						#set($kingcmaioakey = "${config.kingcmaioaKey}")
+						#if($vModel)
+							#if($!config.valueType=='String')
+					$!{vModel} : '$!{config.defaultValue}',
+							#elseif($!config.valueType=='undefined')
+					$!{vModel} : undefined,
+							#else
+					$!{vModel} : $!{config.defaultValue},
+							#end
+						#end
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+					#set($fieldsAll = $masetkey.value)
+						#foreach($fieLdsModel in ${fieldsAll})
+							#set($mastTableModel = $fieLdsModel.formMastTableModel)
+							#set($html = $fieLdsModel.formMastTableModel.mastTable.fieLdsModel)
+							#set($vModel = "${mastTableModel.vModel}")
+							#set($config = $html.config)
+							#set($kingcmaioakey = "${config.kingcmaioaKey}")
+							#if($vModel)
+								#if($!config.valueType=='String')
+					$!{vModel} : '$!{config.defaultValue}',
+								#elseif($!config.valueType=='undefined')
+					$!{vModel} : undefined,
+								#else
+					$!{vModel} : $!{config.defaultValue},
+								#end
+							#end
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+					${tableModel}:[],
+					#end
+				},
+				${context.formRules}:{
+					#foreach($fields in ${context.fields})
+						#set($fieLdsModel = $fields.formColumnModel.fieLdsModel)
+						#appRule($fieLdsModel)
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($fields in ${fieldsAll})
+							#set($fieLdsModel = $fields.formMastTableModel.mastTable.fieLdsModel)
+							#appRule($fieLdsModel)
+						#end
+					#end
+				},
+				#foreach($fields in ${context.fields})
+					#set($fieLdsModel = $fields.formColumnModel.fieLdsModel)
+					#list($fieLdsModel,'')
+				#end
+				#foreach($masetkey in $mastTableList.entrySet())
+					#set($fieldsAll = $masetkey.value)
+					#foreach($fields in ${fieldsAll})
+						#set($fieLdsModel = $fields.formMastTableModel.mastTable.fieLdsModel)
+						#list($fieLdsModel,'')
+					#end
+				#end
+				#foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+					#foreach($childList in ${child.childList})
+						#set($fieLdsModel = $childList.fieLdsModel)
+						#list($fieLdsModel,$tableModel)
+					#end
+				#end
+				#foreach($fieLdsModel in ${context.form})
+					#set($kingcmaioakey = "${fieLdsModel.kingcmaioaKey}")
+					#set($isEnd = "${fieLdsModel.isEnd}")
+					#set($formModel = ${fieLdsModel.formModel})
+					#set($model = "${formModel.model}")
+					#set($outermost = ${formModel.outermost})
+					#set($children = ${formModel.children})
+					#if(${layoutList.contains($kingcmaioakey)})
+						#if(${isEnd}=='0')
+							#if(${outermost}=='0')
+								#if($kingcmaioakey=='collapse')
+				${model}active: #if($formModel.accordion) '${formModel.active}' #else ${formModel.active}  #end,
+								#end
+				${model}Current:${formModel.activeIndex},
+				${model}Data:[
+								#foreach($childrenList in $children)
+					{
+						title: #if(${childrenList.titleI18nCode}) this.$t('${childrenList.titleI18nCode}')#else "${childrenList.title}" #end
+					},
+								#end
+				],
+							#end
+						#end
+					#end
+				#end
+                labelwidth:${context.labelWidth}*1.5,
+                menuId:'',
+				jurisdictionType:'',
+                ruleList:{
+				#foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+					#set($childLable = "${child.label}")
+					${tableModel}:{
+						#foreach($html in ${child.childList})
+							#set($fieLdsModel = ${html.fieLdsModel})
+							#set($vModel = "${fieLdsModel.vModel}")
+							#set($config = ${fieLdsModel.config})
+							#set($kingcmaioakey = "${config.kingcmaioaKey}")
+							#set($label = "${config.label}")
+							#if($config.required==true)
+								#if($kingcmaioakey!='switch')
+					'${vModel}' : '${childLable}-${label}不能为空',
+								#end
+							#end
+						#end
+					},
+				#end
+                },
+				ableRelation:{
+					#foreach($html in ${context.fields})
+						#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+						#ableRelation($fieLdsModel,'')
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($html in ${fieldsAll})
+							#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+							#ableRelation($fieLdsModel,'')
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#foreach($childList in ${child.childList})
+							#set($fieLdsModel = $childList.fieLdsModel)
+							#ableRelation($fieLdsModel,$tableModel)
+						#end
+					#end
+				},
+				interfaceRes:{
+					#foreach($html in ${context.fields})
+						#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+						#faceRes($fieLdsModel,'')
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($html in ${fieldsAll})
+							#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+							#faceRes($fieLdsModel,'')
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#foreach($childList in ${child.childList})
+							#set($fieLdsModel = $childList.fieLdsModel)
+							#faceRes($fieLdsModel,$tableModel)
+						#end
+					#end
+				},
+				maskConfig:{
+					#foreach($html in ${context.fields})
+						#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+						#maskConfig($fieLdsModel,'')
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($html in ${fieldsAll})
+							#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+							#maskConfig($fieLdsModel,'')
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#foreach($childList in ${child.childList})
+							#set($fieLdsModel = $childList.fieLdsModel)
+							#maskConfig($fieLdsModel,$tableModel)
+						#end
+					#end
+				},
+				locationScope:{
+					#foreach($html in ${context.fields})
+						#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+						#locationScope($fieLdsModel,'')
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($html in ${fieldsAll})
+							#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+							#locationScope($fieLdsModel,'')
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#foreach($childList in ${child.childList})
+							#set($fieLdsModel = $childList.fieLdsModel)
+							#locationScope($fieLdsModel,$tableModel)
+						#end
+					#end
+				},
+				carousel:{
+				#foreach($fieLdsModel in ${context.form})
+					#set($html =  ${fieLdsModel.formModel})
+					#set($vModel = "${html.vModel}")
+					#set($config = $html.config)
+					#set($kingcmaioakey = $config.kingcmaioaKey)
+					#set($formId = $config.formId)
+					#if($kingcmaioakey == "carousel")
+						${formId}:#if(${html.imgList}) ${html.imgList} #else []#end,
+					#end
+				#end
+				},
+				regList:{
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#set($childLable = "${child.label}")
+					${tableModel}:{
+							#foreach($html in ${child.childList})
+								#set($fieLdsModel = ${html.fieLdsModel})
+								#set($vModel = "${fieLdsModel.vModel}")
+								#set($config = ${fieLdsModel.config})
+								#set($listSize=$!{config.regList})
+								#set($kingcmaioakey = "${config.kingcmaioaKey}")
+								#set($label = "${config.label}")
+								#if($vModel)
+						${vModel}: [
+							#if($listSize && $listSize.size()>0)
+								#foreach($regList in ${config.regList})
+							{
+								pattern: ${regList.pattern},
+								message: '${childLable}-${label}${regList.message}',
+							},
+								#end
+							#end
+						],
+							#end
+						#end
+					},
+					#end
+				},
+				ableAll:{
+					#foreach($html in ${context.fields})
+						#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+						#appableAll($fieLdsModel,'')
+					#end
+					#foreach($masetkey in $mastTableList.entrySet())
+						#set($fieldsAll = $masetkey.value)
+						#foreach($html in ${fieldsAll})
+							#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+							#appableAll($fieLdsModel,'')
+						#end
+					#end
+					#foreach($child in ${context.children})
+						#set($tableModel = "${child.tableModel}")
+						#foreach($childList in ${child.childList})
+							#set($fieLdsModel = $childList.fieLdsModel)
+							#appableAll($fieLdsModel,$tableModel)
+						#end
+					#end
+				},
+				childIndex:-1,
+				dataValue:{},
+				isEdit:false,
+				userInfo:{},
+				content:'',
+				title:'',
+				show:false,
+				formatType: {
+					'yyyy': 'yyyy',
+					'yyyy-MM': 'yyyy-mm',
+					'yyyy-MM-dd': 'yyyy-mm-dd',
+					'yyyy-MM-dd HH:mm': 'yyyy-mm-dd hh:MM',
+					'yyyy-MM-dd HH:mm:ss': 'yyyy-mm-dd hh:MM:ss',
+					'HH:mm:ss': 'hh:MM:ss',
+					"HH:mm": "hh:MM",
+					'YYYY': 'yyyy',
+					'YYYY-MM': 'yyyy-mm',
+					'YYYY-MM-DD': 'yyyy-mm-dd',
+					'YYYY-MM-DD HH:mm': 'yyyy-mm-dd hh:MM',
+					'YYYY-MM-DD HH:mm:ss': 'yyyy-mm-dd hh:MM:ss',
+				},
+            }
+        },
+		created(){
+			uni.$on('linkPageConfirm', (subVal) => {
+				if (this.tableKey) {
+					let selectedData = JSON.parse(JSON.stringify(subVal));
+					if (this.isNumLimit) {
+						const remaining = this.numLimit - this.${context.formModel}[this.tableKey].length;
+						#set($toast='$'+"u.toast")
+						if (remaining <= 0) return this.$toast(`${this.label}超出条数限制}`);
+						selectedData = selectedData.slice(0, remaining);
+					}
+					for (let i = 0; i < selectedData.length; i++) {
+						let t = subVal[i]
+						if (this['get' + this.tableKey]) {
+							this['get' + this.tableKey](t)
+						}
+					}
+					this.childIndex = -1
+					this.collapse()
+				}
+			})
+			uni.$on('initCollapse', () => {
+				//初始化折叠面板高度高度
+				this.collapse()
+			})
+		},
+        onLoad(option) {
+			this.jurisdictionType = option.jurisdictionType
+        	this.menuId=option.menuId
+			this.userInfo = uni.getStorageSync('userInfo') || {}
+            this.${context.formModel}.${pKeyName} = option.id || ''
+			let _title = ""
+			if(option.jurisdictionType =='btn_edit'){
+				 _title = this.$t('common.editText','编辑')
+			}
+			if(option.jurisdictionType =='btn_detail'){
+				_title = this.$t('common.detailText','详情')
+			}
+			if(option.jurisdictionType =='btn_add'){
+				_title = this.$t('common.add2Text','新增')
+			}
+			if(_title){
+				uni.setNavigationBarTitle({
+					title: _title
+				})
+			}
+            this.selfInit()
+			this.initDefaultData()
+			if(!option.id){
+				this.dataAll()
+			}
+			this.initData()
+			this.dataValue = JSON.parse(JSON.stringify(this.${context.formModel}))
+			this.idList = option.idList?option.idList.split(","):[]
+			for(let i=0;i<this.idList.length;i++){
+				if(this.idList[i]==option.id){
+					this.index = i;
+				}
+			}
+			#if($context.hasConfirmAndAddBtn)
+			if (!option.id) {
+				this.actionList.push({
+					text: this.$t('common.continueAndAddText','确定并新增'),
+					id: 'save_add'
+				})
+			} else {
+				let upper={
+					text: this.$t('common.prevRecord','上一条'),
+					id: 'upper',
+					disabled: this.index==0?true:false
+				}
+				this.actionList.push(upper)
+				let lower={
+					text: this.$t('common.nextRecord','下一条'),
+					id: 'lower',
+					disabled: this.index==this.idList.length-1?true:false
+				}
+				this.actionList.push(lower)
+				this.actionList.push( {
+					text: this.$t('common.continueText','确定并继续'),
+					id: 'save_proceed'
+				})
+				this.collapse()
+			}
+			#end
+			setTimeout(() => {
+				uni.$emit('initCollapse')
+			}, 50)
+			uni.$on('initCollapse', () => {
+				//初始化折叠面板高度高度
+				this.collapse()
+			})
+        },
+        onReady() {
+            #set($rulesAll = "this."+${context.formRules})
+			this.$nextTick(()=>{
+				setTimeout(()=>{
+					this.$refs.${context.formModel}.setRules(${rulesAll});
+				},100)
+			})
+        },
+        watch:{
+        	dataForm: {
+				handler(val, oldVal) {
+				#foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+					this.${tableModel}()
+				#end
+				},
+				deep: true
+			}
+        },
+        methods:{
+			handleAction(index) {
+				if (this.actionList[index].id === 'save_add' || this.actionList[index].id === 'save_proceed') {
+					this.submitForm(1)
+				} else {
+					this.calculation(this.actionList[index].id, index)
+				}
+			},
+			onCollapseChange() {
+				uni.$emit('initCollapse')
+			},
+            checkNumLimit() {
+                if(this.isNumLimit && this.${context.formModel}[this.tableKey].length>=this.numLimit){
+					#set($toast='$'+"u.toast")
+			  		this.$toast(`${this.label}超出条数限制`);
+			  		return true;
+                }
+                return false;
+            },
+			calculation(type, index) {
+				if (type === 'upper') {
+					this.index--
+					this.actionList[index + 1].disabled = false
+					if (this.index == 0) this.actionList[index].disabled = true
+				} else {
+					this.index++
+					this.actionList[index - 1].disabled = false
+					if (this.index == this.idList.length - 1) this.actionList[index].disabled = true
+				}
+				this.${context.formModel}.${pKeyName} = this.idList[this.index]
+				this.initData()
+			},
+			 changeData(model, index) {
+				this.isEdit = false
+				this.childIndex = index
+				let modelAll = model.split("-");
+				let faceMode = "";
+				for (let i = 0; i < modelAll.length; i++) {
+					faceMode += modelAll[i];
+				}
+				 for(let key in this.ableRelation){
+					 if(key == faceMode && this.ableRelation[key]){
+						 let valueAll = this.ableRelation[key].split("-")
+						 if(valueAll.length>1){
+							 let value = this.${context.formModel}[valueAll[0]][index][valueAll[1]]
+							 if(Array.isArray(value)){
+								 this.${context.formModel}[valueAll[0]][index][valueAll[1]] = []
+							 }else{
+								 this.${context.formModel}[valueAll[0]][index][valueAll[1]] = undefined
+							 }
+						 }else{
+							 let value = this.${context.formModel}[this.ableRelation[key]]
+							 if(Array.isArray(value)){
+								 this.${context.formModel}[this.ableRelation[key]] = []
+							 }else{
+								 this.${context.formModel}[this.ableRelation[key]] = undefined
+							 }
+						 }
+					 }
+				 }
+				for (let key in this.interfaceRes) {
+					if (key != faceMode) {
+						let faceReList = this.interfaceRes[key]
+						for (let i = 0; i < faceReList.length; i++) {
+							let relationField = faceReList[i].relationField
+							let sourceType = faceReList[i].sourceType
+							if (relationField == model && sourceType == 1) {
+								let options = 'get' + key + 'Options';
+								if(this[options]){
+									this[options]()
+								}
+								this.changeData(key, index)
+							}
+						}
+					}
+				}
+			},
+			changeDataFormData(type, data, model,index,defaultValue ,edit) {
+				if(!edit) {
+					if (type == 2) {
+						for (let i = 0; i < this.${context.formModel}[data].length; i++) {
+							if (index == -1) {
+								this.${context.formModel}[data][i][model] = defaultValue
+							} else if (index == i) {
+								this.${context.formModel}[data][i][model] = defaultValue
+							}
+						}
+					} else {
+						this.${context.formModel}[data] = defaultValue
+					}
+				}
+			},
+			clickIcon(label,tipLabel) {
+				this.content = tipLabel
+				this.title = label
+				this.show = true
+			},
+        	exist() {
+				let title = [];
+				let _ruleList = this.ruleList
+				for (let k in _ruleList) {
+					let childData = this.${context.formModel}[k]
+					childData.forEach((item, index) => {
+						for (let model in _ruleList[k]) {
+							if (item[model] instanceof Array) {
+								if (item[model].length == 0) {
+									title.push(_ruleList[k][model])
+								}
+							} else if (!item[model] && item[model]!==0) {
+								title.push(_ruleList[k][model])
+							}
+						}
+					})
+				}
+				let _regList = this.regList
+				for (let k in _regList) {
+					let childData = this.${context.formModel}[k]
+					for(let n in _regList[k]){
+						for(let i=0;i<_regList[k][n].length;i++){
+							const element = _regList[k][n][i]
+							if (element.pattern) {
+								element.pattern = element.pattern.toString()
+								let start = element.pattern.indexOf('/')
+								let stop = element.pattern.lastIndexOf('/')
+								let str = element.pattern.substring(start + 1, stop)
+								let reg = new RegExp(str)
+								element.pattern = reg
+							}
+							childData.forEach((item, index) => {
+								if(item[n] && !element.pattern.test(item[n])){
+									title.push(element.message)
+								}
+							})
+						}
+					}
+				}
+				if (title.length > 0) {
+					return title[0]
+				}
+			},
+			resetForm(){
+				#if(${context.webType}=='1')
+				this.${context.formModel} = JSON.parse(JSON.stringify(this.dataValue))
+					#foreach($fieLdsModel in ${context.form})
+						#set($kingcmaioakey = "${fieLdsModel.kingcmaioaKey}")
+						#set($isEnd = "${fieLdsModel.isEnd}")
+						#set($formModel = ${fieLdsModel.formModel})
+						#set($model = "${formModel.model}")
+						#set($outermost = ${formModel.outermost})
+						#set($children = ${formModel.children})
+						#if(${layoutList.contains($kingcmaioakey)})
+							#if(${isEnd}=='0')
+								#if(${outermost}=='0')
+				this.${model}Current=${formModel.activeIndex}
+								#end
+							#end
+						#end
+					#end
+				this.dataAll()
+				#else
+				uni.navigateBack()
+				#end
+			},
+			dataAll(){
+			    #foreach($html in ${context.fields})
+			        #set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+			        #options($fieLdsModel,'')
+			    #end
+				#foreach($masetkey in $mastTableList.entrySet())
+					#set($fieldsAll = $masetkey.value)
+					#foreach($html in ${fieldsAll})
+						#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+						#options($fieLdsModel,'')
+					#end
+				#end
+			    #foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+			        #foreach($childList in ${child.childList})
+			            #set($fieLdsModel = $childList.fieLdsModel)
+						#options($fieLdsModel,$tableModel)
+			        #end
+			    #end
+				this.collapse()
+			},
+			dateTime(timeRule, timeType, timeTarget, timeValueData, dataValue) {
+			  let timeDataValue = null;
+			  let timeValue = Number(timeValueData)
+			  if (timeRule) {
+				if (timeType == 1) {
+				  timeDataValue = timeValueData?timeValue:null
+				} else if (timeType == 2) {
+				  timeDataValue = dataValue
+				} else if (timeType == 3) {
+				  timeDataValue = new Date().getTime()
+				} else if (timeType == 4) {
+				  let previousDate = '';
+				  if (timeTarget == 1 || timeTarget == 2) {
+					previousDate = getDateDay(timeTarget, timeType, timeValue)
+					timeDataValue = new Date(previousDate).getTime()
+				  } else if (timeTarget == 3) {
+					previousDate = getBeforeData(timeValue)
+					timeDataValue = new Date(previousDate).getTime()
+				  } else {
+					timeDataValue = getBeforeTime(timeTarget, timeValue).getTime()
+				  }
+				} else if (timeType == 5) {
+				  let previousDate = '';
+				  if (timeTarget == 1 || timeTarget == 2) {
+					previousDate = getDateDay(timeTarget, timeType, timeValue)
+					timeDataValue = new Date(previousDate).getTime()
+				  } else if (timeTarget == 3) {
+					previousDate = getLaterData(timeValue)
+					timeDataValue = new Date(previousDate).getTime()
+				  } else {
+					timeDataValue = getLaterTime(timeTarget, timeValue).getTime()
+				  }
+				}
+			  }
+			  return timeDataValue;
+			},
+			time(timeRule, timeType, timeTarget, timeValue, formatType, dataValue) {
+			  let format = formatType == 'HH:mm' ? 'HH:mm:00' : formatType
+			  let timeDataValue = null
+			  if (timeRule) {
+				if (timeType == 1 && timeValue) {
+				  timeDataValue = timeValue || '00:00:00'
+				  if (timeDataValue.split(':').length == 3) {
+					timeDataValue = timeDataValue
+				  } else {
+					timeDataValue = timeDataValue + ':00'
+				  }
+				} else if (timeType == 2) {
+				  timeDataValue = dataValue
+				} else if (timeType == 3) {
+				  timeDataValue = this.com.kingcmaioa.toDate(new Date(), format)
+				} else if (timeType == 4) {
+				  let previousDate = '';
+				  previousDate = getBeforeTime(timeTarget, timeValue)
+				  timeDataValue = this.com.kingcmaioa.toDate(previousDate, format)
+				} else if (timeType == 5) {
+				  let previousDate = '';
+				  previousDate = getLaterTime(timeTarget, timeValue)
+				  timeDataValue = this.com.kingcmaioa.toDate(previousDate, format)
+				}
+			  }
+			  return timeDataValue;
+			},
+            #foreach($fields in ${context.fields})
+                #set($fieLdsModel = $fields.formColumnModel.fieLdsModel)
+				#optionsData($fieLdsModel,'')
+            #end
+			#foreach($masetkey in $mastTableList.entrySet())
+				#set($fieldsAll = $masetkey.value)
+				#foreach($fields in ${fieldsAll})
+					#set($fieLdsModel = $fields.formMastTableModel.mastTable.fieLdsModel)
+					#optionsData($fieLdsModel,'')
+				#end
+			#end
+            #foreach($child in ${context.children})
+				#set($tableModel = "${child.tableModel}")
+			${tableModel}(){
+				let table = this.${context.formModel}.${tableModel}
+				let summaryField =${child.summaryField}
+				let summaryFieldName =${child.summaryFieldName}
+				#if($useFormPermission)
+				for(let i=0;i<summaryField.length;i++){
+					if(!this.${setPermission}.hasFormP("${tableModel}-"+summaryField[i],this.menuId)){
+						summaryField.splice(i)
+					}
+				}
+				#end
+				let data ={}
+				let thousandsField = ${child.thousandsField}
+				for (let i in summaryField) {
+					let map = {}
+					let val = 0
+					for (let j = 0; j < table.length; j++) {
+						let summary = table[j][summaryField[i]];
+						if (summary) {
+							let data = isNaN(summary) ? 0 :	Number(summary)
+							val += data
+						}
+					}
+					map.id = summaryField[i];
+					map.name = summaryFieldName[summaryField[i]+"_i18n"] ? this.$t(summaryFieldName[summaryField[i]+"_i18n"]):summaryFieldName[summaryField[i]];
+					map.val = (thousandsField.includes(summaryField[i]))? Number(val).toLocaleString('zh', {
+						maximumFractionDigits: '2',
+						minimumFractionDigits: '2'
+					}):  val.toFixed(2);
+					data[summaryField[i]]=map;
+				}
+				return data;
+			},
+                #foreach($childList in ${child.childList})
+					#set($tableModel = "${child.tableModel}")
+                    #set($fieLdsModel = $childList.fieLdsModel)
+					#optionsData($fieLdsModel,$tableModel)
+                #end
+            #end
+			#foreach($fieLdsModel in ${context.form})
+				#set($kingcmaioakey = "${fieLdsModel.kingcmaioaKey}")
+				#set($isEnd = "${fieLdsModel.isEnd}")
+				#set($formModel = ${fieLdsModel.formModel})
+				#set($outermost = ${formModel.outermost})
+				#if($kingcmaioakey=='tab' || $kingcmaioakey=='steps')
+					#if(${isEnd}=='0')
+						#if(${outermost}=='0')
+			${formModel.model}(index) {
+				this.${formModel.model}Current = index;
+				this.timeKey = +new Date()
+				#if($kingcmaioakey=='tab')
+				this.collapse()
+				setTimeout(() => {
+					uni.$emit('initCollapse')
+				}, 50)
+				#end
+			},
+						#end
+					#end
+				#end
+			#end
+            initData(){
+            	#set($nextTick='$'+"nextTick")
+				this.$nextTick(function(){
+					if (this.${context.formModel}.${pKeyName}) {
+						this.loading = true
+						request({
+							url: '/api/${context.module}/${context.className}/'+this.${context.formModel}.${pKeyName},
+							method: 'get',
+						}).then(res => {
+							this.dataInfo(res.data)
+							this.loading = false
+						})
+					}else {
+						this.initDefaultData()
+					}
+				})
+            },
+			beforeSubmit(){
+				const _data =this.dataList()
+				return _data
+			},
+		#if($isFlow==false)
+            submitForm(type){
+                var _data = this.dataList()
+                #set($refs = '$'+"refs")
+                this.${refs}.${context.formModel}.validate(valid => {
+                    if (!valid) return
+                    #set($ruls='$'+"u")
+                    if (!!this.exist()) return this.${ruls}.toast(
+						this.exist()
+					)
+                    this.btnLoading = true
+                    if (this.${context.formModel}.${pKeyName}) {
+                        request({
+                            url: '/api/${context.module}/${context.className}/' + this.${context.formModel}.${pKeyName},
+                            method: 'put',
+                            data: _data,
+                        }).then(res => {
+                            uni.showToast({
+                                title: res.msg,
+                                complete: () => {
+                                    setTimeout(() => {
+										if(type!=1){
+											uni.$emit('refresh')
+											uni.navigateBack()
+										}
+                                        this.btnLoading = false
+                                    }, 1500)
+                                }
+                            })
+                        }).catch(() => {
+							this.btnLoading = false
+						})
+                    }else {
+                        request({
+                            url: '/api/${context.module}/${context.className}',
+                            method: 'post',
+                            data: _data,
+                        }).then(res => {
+                            uni.showToast({
+                                title: res.msg,
+                                complete: () => {
+                                    setTimeout(() => {
+										if(type==1){
+											this.${context.formModel} = JSON.parse(JSON.stringify(this.dataValue))
+											this.initDefaultData()
+										}else{
+											uni.$emit('refresh')
+											uni.navigateBack()
+										}
+										this.btnLoading = false
+                                    }, 1500)
+                                }
+                            })
+                        }).catch(() => {
+							this.btnLoading = false
+						})
+                    }
+                });
+            },
+			#end
+			initDefaultData() {
+				#foreach($html in ${context.fields})
+					#set($fieLdsModel = $html.formColumnModel.fieLdsModel)
+					#set($formModel='this.'+${context.formModel})
+					#formDefaultData('mast',$fieLdsModel,${formModel})
+				#end
+				#foreach($masetkey in $mastTableList.entrySet())
+					#set($fieldsAll = $masetkey.value)
+					#foreach($html in ${fieldsAll})
+						#set($fieLdsModel = $html.formMastTableModel.mastTable.fieLdsModel)
+						#set($formModel='this.'+${context.formModel})
+						#formDefaultData('mastTable',$fieLdsModel,${formModel})
+					#end
+				#end
+			},
+            selfInit() {
+				useBaseStore().updateRelationData({})
+				#if($isFlow)
+				this.dataAll()
+				this.initDefaultData()
+				this.collapse()
+				#end
+            },
+			selfGetInfo(dataForm){
+				this.${context.formModel}.id = this.${context.formModel}.${pKeyName}
+				this.dataInfo(dataForm)
+			},
+            #foreach($child in ${context.children})
+				#set($tableModel = "${child.tableModel}")
+				#set($isNumLimit = "${child.isNumLimit}")
+				#set($numLimit = "${child.numLimit}")
+				#set($label = "${child.label}")
+            add${tableModel}(btnvalue){
+            	this.tableKey = '${tableModel}';
+                this.isNumLimit = ${isNumLimit};
+                this.numLimit = ${numLimit};
+                this.label = '${label}';
+                if (this.checkNumLimit()) return;
+            	let actionConfigMap ={
+					#foreach($footerList in ${child.footerBtnsList})
+						#set($btnvalue = "$footerList.value")
+						#set($btnlabel = "$footerList.label")
+						#set($btnshow = $footerList.show)
+						#set($btnType = "$footerList.btnType")
+						#set($btnIcon = "$footerList.btnIcon")
+						#set($actionConfig = "$footerList.actionConfig")
+						#if($btnvalue!='add' && $btnvalue!='batchRemove')
+					"$btnvalue":$actionConfig,
+						#end
+					#end
+				}
+				if(btnvalue == 'add'){
+					let value={
+						#foreach($childData in ${child.childList})
+							#set($fieLdsModel = ${childData.fieLdsModel})
+							#set($vModel = "${fieLdsModel.vModel}")
+							#set($config = ${fieLdsModel.config})
+							#set($dataType = "${config.dataType}")
+							#if($vModel)
+								#if($!config.valueType=='String')
+						$!{vModel} : '$!{config.defaultValue}',
+								#elseif($!config.valueType=='undefined')
+						$!{vModel} : undefined,
+								#else
+						$!{vModel} : $!{config.defaultValue},
+								#end
+								#if(${dataType}=='dictionary' || ${dataType}=='dynamic')
+						${vModel}Options:[],
+								#end
+							#end
+						#end
+					}
+					if(this.tableKey) {
+						#foreach($childData in ${child.childList})
+							#set($fieLdsModel = ${childData.fieLdsModel})
+							#set($formModel="value")
+							#formDefaultData('table',$fieLdsModel,${formModel})
+						#end
+					}
+					this.get${tableModel}(value)
+					this.childIndex = -1
+					this.collapse()
+				}else {
+					const data = {
+						actionConfig: actionConfigMap[btnvalue],
+						formData: this.${context.formModel}
+					}
+					uni.navigateTo({
+						url: '/pages/apply/tableLinkage/index?data=' + encodeURIComponent(JSON.stringify(data))
+					})
+				}
+            },
+            del${tableModel}(index,showConfirm=false) {
+                const handleRemove = ()=>{
+                    this.${context.formModel}.${tableModel}.splice(index, 1);
+                    this.collapse()
+                }
+                if(!showConfirm) return handleRemove()
+                uni.showModal({
+                    title: '提示',
+                    content: '确认删除该条信息吗？',
+                    success:  (res)=> {
+                        if (res.confirm) handleRemove()
+                    }
+                })
+            },
+            copy${tableModel}(index) {
+				this.tableKey = '${tableModel}';
+                this.isNumLimit = ${isNumLimit};
+                this.numLimit = ${numLimit};
+                this.label = '${label}';
+                if (this.checkNumLimit()) return;
+				let tableField = '$child.tableModel'
+				let result = {}
+				let item = {
+					#foreach($childData in ${child.childFieldList})
+						#set($fieLdsModel = ${childData.fieLdsModel})
+						#set($vModel = "${fieLdsModel.vModel}")
+						#set($config = ${fieLdsModel.config})
+						#set($kingcmaioakey = ${config.kingcmaioaKey})
+						#if(!${systemKingcmaioaKey.contains(${kingcmaioakey})})
+						#set($dataType = "${config.dataType}")
+						#if($vModel)
+							#if($!config.valueType=='String')
+					$!{vModel} : '$!{config.defaultValue}',
+							#elseif($!config.valueType=='undefined')
+					$!{vModel} : undefined,
+							#else
+					$!{vModel} : $!{config.defaultValue},
+							#end
+							#if(${dataType}=='dictionary' || ${dataType}=='dynamic')
+					${vModel}Options:[],
+							#end
+						#end
+					#end
+					#end
+				}
+				let data = JSON.parse(JSON.stringify(this.${context.formModel}.${tableModel}[index]))
+				for(let key in item){
+					result[key] = data[key]
+				}
+				this.${context.formModel}.${tableModel}.push(result)
+				this.collapse()
+            },
+			get${tableModel}(value){
+				let item = {
+					#foreach($childData in ${child.childList})
+						#set($fieLdsModel = ${childData.fieLdsModel})
+						#set($vModel = "${fieLdsModel.vModel}")
+						#set($config = ${fieLdsModel.config})
+						#set($dataType = "${config.dataType}")
+						#if($vModel)
+							#if($!config.valueType=='String')
+					$!{vModel} : '$!{config.defaultValue}',
+							#elseif($!config.valueType=='undefined')
+					$!{vModel} : undefined,
+							#else
+					$!{vModel} : $!{config.defaultValue},
+							#end
+							#if(${dataType}=='dictionary' || ${dataType}=='dynamic')
+					${vModel}Options:[],
+							#end
+						#end
+					#end
+				}
+				if(this.tableKey){
+					#foreach($childData in ${child.childList})
+						#set($fieLdsModel = ${childData.fieLdsModel})
+						#set($formModel="item")
+						#formDefaultData('table',$fieLdsModel,${formModel})
+					#end
+				}
+				let result = {...item,...value}
+				this.${context.formModel}.${tableModel}.push(result)
+				this.childIndex=this.${context.formModel}.${tableModel}.length-1
+				this.isEdit = true
+				#foreach($childList in ${child.childList})
+					#set($fieLdsModel = $childList.fieLdsModel)
+					#set($vModel = "${fieLdsModel.vModel}")
+					#set($field = "${fieLdsModel.vModel}")
+					#set($config = ${fieLdsModel.config})
+					#set($dataType = "${config.dataType}")
+					#if(${dataType}=='dynamic')
+				this.get${tableModel}${vModel}Options()
+					#end
+				#end
+				this.isEdit = false
+				setTimeout(() => {
+					uni.$emit('initCollapse')
+				}, 50)
+			},
+            #end
+			dataList(){
+				var _data = this.${context.formModel};
+				return _data;
+			},
+			dataInfo(dataAll){
+				let dataList = JSON.parse(JSON.stringify(dataAll))
+				#foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+				let $tableModel = JSON.parse(JSON.stringify(dataList.${tableModel}))
+				dataList.${tableModel} = []
+				#end
+				this.${context.formModel}=dataList
+				this.isEdit = true
+				this.dataAll()
+				this.isEdit = false
+				#foreach($child in ${context.children})
+					#set($tableModel = "${child.tableModel}")
+				for (let i = 0; i < ${tableModel}.length; i++) {
+					this.get${tableModel}(${tableModel}[i])
+				}
+				#end
+				this.childIndex=-1
+				this.collapse()
+				setTimeout(() => {
+					uni.$emit('initCollapse')
+				}, 50)
+			},
+			collapse(){
+				setTimeout(()=> {
+					#foreach($fieLdsModel in ${context.form})
+						#set($kingcmaioakey = "${fieLdsModel.kingcmaioaKey}")
+						#set($isEnd = "${fieLdsModel.isEnd}")
+						#set($formModel = ${fieLdsModel.formModel})
+						#set($outermost = ${formModel.outermost})
+						#set($config=$formModel.config)
+						#if(${layoutList.contains($kingcmaioakey)})
+							#if(${config.app}==true)
+								#if(${isEnd}=='0')
+									#if(${outermost}=='0')
+					this.$refs.${formModel.model}Current && this.$refs.${formModel.model}Current.init()
+									#end
+								#end
+							#end
+						#end
+					#end
+				}, 50);
+			},
+        },
+    }
+
+</script>
+<style>
+	page{
+		background-color: #f0f2f6;
+	}
+</style>

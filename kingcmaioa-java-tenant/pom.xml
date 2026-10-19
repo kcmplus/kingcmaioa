@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.kingcmaioa</groupId>
+        <artifactId>kingcmaioa-dependencies</artifactId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+
+    <artifactId>kingcmaioa-tenant</artifactId>
+
+    <properties>
+        <!--项目打包时lib目录位置, 不能使用Windows盘符D:/, /代表从磁盘根目录开始-->
+        <external-lib-out-path>${project.build.directory}/external-lib/</external-lib-out-path>
+        <!--项目启动时lib目录位置, 不能使用Windows盘符D:/, /代表从磁盘根目录开始-->
+        <external-lib-start-path>external-lib/</external-lib-start-path>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-core</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!--prometheus监测-->
+        <dependency>
+            <groupId>io.micrometer</groupId>
+            <artifactId>micrometer-registry-prometheus</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-security</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-swagger</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+    </dependencies>
+
+    <profiles>
+        <profile>
+            <id>default-package</id>
+            <activation>
+                <jdk>[,]</jdk>
+            </activation>
+            <build>
+                <finalName>kingcmaioa-tenant-${project.version}</finalName>
+                <plugins>
+                    <plugin>
+                        <groupId>org.springframework.boot</groupId>
+                        <artifactId>spring-boot-maven-plugin</artifactId>
+                        <configuration>
+                            <!-- 指定该Main Class为全局的唯一入口 -->
+                            <mainClass>com.kingcmaioa.KingcmaioaTenantApplication</mainClass>
+                            <layout>ZIP</layout>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <goals>
+                                    <goal>repackage</goal><!--可以把依赖的包都打包到生成的Jar包中-->
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+        <profile>
+            <id>external-package</id>
+            <build>
+                <finalName>kingcmaioa-tenant-${project.version}</finalName>
+                <plugins>
+                    <!-- 复制依赖到外部目录 -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-dependency-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>copy-dependencies</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>copy-dependencies</goal>
+                                </goals>
+                                <configuration>
+                                    <outputDirectory>${external-lib-out-path}</outputDirectory>
+                                    <overWriteReleases>true</overWriteReleases>
+                                    <overWriteSnapshots>true</overWriteSnapshots>
+                                    <overWriteIfNewer>true</overWriteIfNewer>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <configuration>
+                            <archive>
+                                <manifest>
+                                    <!--启动类path-->
+                                    <mainClass>com.kingcmaioa.KingcmaioaTenantApplication</mainClass>
+                                    <addClasspath>true</addClasspath>
+                                    <classpathPrefix>${external-lib-start-path}</classpathPrefix>
+                                </manifest>
+                                <manifestEntries>
+                                    <!--如果不指定，classpath 可能会找不到，加载资源有问题-->
+                                    <Class-Path>.</Class-Path>
+                                </manifestEntries>
+                            </archive>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+</project>

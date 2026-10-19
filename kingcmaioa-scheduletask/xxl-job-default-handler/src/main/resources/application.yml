@@ -1,0 +1,39 @@
+server:
+  port: ${random.int[10000,19999]}
+spring:
+  application:
+    name: xxl-job-executor-sample-springboot
+
+# 日志配置
+logging:
+  config: classpath:logback-spring.xml
+  level:
+    #自定义第三方包名日志等级
+    org.springframework.cloud.commons.util.InetUtils: DEBUG
+
+log:
+  level:
+    # 等级 TRACE,DEBUG,INFO,WARN,ERROR(不区分大小写)
+    root: INFO
+  path: log/${spring.application.name}
+
+
+# ===================== 任务调度配置 =====================
+xxl:
+  job:
+    admin:
+      addresses: http://127.0.0.1:30020/xxl-job-admin/
+      accessToken: 432e62f3b488bc861d91b0e274e850cc
+      timeout: 3
+    executor:
+      appname: xxl-job-executor-sample1
+      address: ''
+      ip: ''
+      port: ${random.int[20000,29999]}
+#      port: 39999
+      logpath: /data/applogs/xxl-job/jobhandler
+      logretentiondays: 30
+    trigger:
+      # 数据接口任务触发服务器, 多个URL"," 分割
+      url: http://127.0.0.1:30000/api/scheduletask/white/trigger
+

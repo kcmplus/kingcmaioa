@@ -1,0 +1,1 @@
+org.springframework.context.ApplicationContextInitializer=com.kingcmaioa.config.Conf2SystemConfiguration,com.kingcmaioa.util.context.SpringContext

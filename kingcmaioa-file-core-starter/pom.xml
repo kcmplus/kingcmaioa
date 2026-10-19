@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.kingcmaioa</groupId>
+        <artifactId>kingcmaioa-dependencies</artifactId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+
+    <artifactId>kingcmaioa-file-core-starter</artifactId>
+    <version>7.0.0-RELEASE</version>
+    <packaging>pom</packaging>
+
+    <modules>
+        <module>kingcmaioa-file-core-spring</module>
+        <module>kingcmaioa-file-core</module>
+    </modules>
+
+    <properties>
+        <!--这里修改JDK版本号, 8, 11, 17, 21-->
+        <!--最高版本语言特性-->
+        <maven.compiler.source>8</maven.compiler.source>
+        <!--最低运行JDK版本-->
+        <maven.compiler.target>8</maven.compiler.target>
+        
+        <!--使用5.0.0版本， 新版本使用新JDK编译， 在JDK8的情况下无法编译-->
+        <jakarata.servlet-api.version>5.0.0</jakarata.servlet-api.version>
+        <javax.servlet-api.version>4.0.1</javax.servlet-api.version>
+
+        <!--region 3rd SDK-->
+        <!--endregion-->
+
+        <!--region Maven Plugins-->
+        <!--endregion-->
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!--region 1rd-->
+            <dependency>
+                <groupId>com.kingcmaioa</groupId>
+                <artifactId>kingcmaioa-file-core-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.kingcmaioa</groupId>
+                <artifactId>kingcmaioa-file-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!--endregion-->
+        </dependencies>
+    </dependencyManagement>
+
+</project>

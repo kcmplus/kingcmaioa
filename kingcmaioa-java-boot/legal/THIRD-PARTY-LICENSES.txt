@@ -1,0 +1,2020 @@
+THIRD-PARTY LICENSES
+This file contains the license notices and copyright information for third-party software components included in this project/product.
+--------------------------------------------------------------------------------
+Component: AOP Alliance
+Artifact: aopalliance:aopalliance
+Version: 1.0
+License: Public Domain
+URL: http://aopalliance.sourceforge.net
+--------------------------------------------------------------------------------
+Component: Logback
+Artifacts: ch.qos.logback:logback-classic
+         ch.qos.logback:logback-core
+Version: 1.5.32
+License: Eclipse Public License - v 2.0
+URL: http://logback.qos.ch/logback-classic
+     http://logback.qos.ch/logback-core
+(Note: Dual-licensed under EPL 2.0 or LGPL; EPL 2.0 selected as more permissive for linking and distribution.)
+--------------------------------------------------------------------------------
+Component: EasyPOI
+Artifacts: cn.afterturn:easypoi-annotation
+         cn.afterturn:easypoi-base
+Version: 4.5.0
+License: The Apache License, Version 2.0
+URL: http://www.wupaas.com/easypoi-annotation/
+     http://www.wupaas.com/easypoi-base/
+--------------------------------------------------------------------------------
+Component: Kingbase8
+Artifact: cn.com.kingbase:kingbase8
+Version: 9.0.1
+License: The Apache License, Version 2.0
+URL: https://gitee.com/kingbasees/kingbase8
+--------------------------------------------------------------------------------
+Component: Sa-Token
+Artifacts: cn.dev33:sa-token-core
+         cn.dev33:sa-token-jackson
+         cn.dev33:sa-token-jakarta-servlet
+         cn.dev33:sa-token-jwt
+         cn.dev33:sa-token-reactor-spring-boot3-starter
+         cn.dev33:sa-token-redis-jackson
+         cn.dev33:sa-token-redis-template
+         cn.dev33:sa-token-spring-boot-reactor-v2v3v4-common
+         cn.dev33:sa-token-spring-boot-webmvc-reactor-v2v3v4-common
+         cn.dev33:sa-token-spring-boot-webmvc-v3v4-common
+         cn.dev33:sa-token-spring-boot3-starter
+Version: 1.45.0
+License: Apache 2
+URL: https://github.com/dromara/sa-token/sa-token-core
+     https://github.com/dromara/sa-token/sa-token-plugin/sa-token-jackson
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-jakarta-servlet
+     https://github.com/dromara/sa-token/sa-token-plugin/sa-token-jwt
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-reactor-spring-boot3-starter
+     https://github.com/dromara/sa-token/sa-token-plugin/sa-token-redis-jackson
+     https://github.com/dromara/sa-token/sa-token-plugin/sa-token-redis-template
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-spring-boot-reactor-v2v3v4-common
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-spring-boot-webmvc-reactor-v2v3v4-common
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-spring-boot-webmvc-v3v4-common
+     https://github.com/dromara/sa-token/sa-token-starter/sa-token-spring-boot3-starter
+--------------------------------------------------------------------------------
+Component: Hutool
+Artifact: cn.hutool:hutool-all
+Version: 5.8.44
+License: Mulan Permissive Software License，Version 2
+URL: https://github.com/looly/hutool
+--------------------------------------------------------------------------------
+Component: Adobe XMPCore
+Artifact: com.adobe.xmp:xmpcore
+Version: 6.1.11
+License: The BSD 3-Clause License (BSD3)
+URL: https://www.adobe.com/devnet/xmp/library/eula-xmp-library-java.html
+--------------------------------------------------------------------------------
+Component: Alibaba Druid & Fastjson
+Artifacts: com.alibaba:druid
+         com.alibaba:druid-spring-boot-starter
+         com.alibaba:fastjson
+Version: 1.2.27, 1.2.28, 2.0.61
+License: Apache 2
+URL: https://github.com/alibaba/druid
+     https://github.com/alibaba/fastjson2
+--------------------------------------------------------------------------------
+Component: Spring Cloud Alibaba
+Artifacts: com.alibaba.cloud:spring-alibaba-nacos-config
+         com.alibaba.cloud:spring-cloud-alibaba-commons
+         com.alibaba.cloud:spring-cloud-alibaba-sentinel-datasource
+         com.alibaba.cloud:spring-cloud-alibaba-sentinel-gateway
+         com.alibaba.cloud:spring-cloud-circuitbreaker-sentinel
+         com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-config
+         com.alibaba.cloud:spring-cloud-starter-alibaba-nacos-discovery
+         com.alibaba.cloud:spring-cloud-starter-alibaba-seata
+         com.alibaba.cloud:spring-cloud-starter-alibaba-sentinel
+         com.alibaba.cloud:spring-cloud-starter-stream-rocketmq
+Version: 2025.0.0.0
+License: Apache License, Version 2.0
+URL: https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-alibaba-nacos-config
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-alibaba-commons
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-alibaba-sentinel-datasource
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-alibaba-sentinel-gateway
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-circuitbreaker-sentinel
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-starter-alibaba-nacos-config
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-starter-alibaba-nacos-discovery
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-starter-alibaba-seata
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-starter-alibaba-sentinel
+     https://github.com/alibaba/spring-cloud-alibaba/spring-cloud-alibaba-starters/spring-cloud-starter-stream-rocketmq
+--------------------------------------------------------------------------------
+Component: Spring AI Alibaba
+Artifacts: com.alibaba.cloud.ai:spring-ai-alibaba-agent-framework
+         com.alibaba.cloud.ai:spring-ai-alibaba-dashscope
+         com.alibaba.cloud.ai:spring-ai-alibaba-graph-core
+Version: 1.1.2.3
+License: Apache 2.0
+URL: https://github.com/alibaba/spring-ai-alibaba
+--------------------------------------------------------------------------------
+Component: Alibaba Sentinel
+Artifacts: com.alibaba.csp:sentinel-annotation-aspectj
+         com.alibaba.csp:sentinel-apache-dubbo-adapter
+         com.alibaba.csp:sentinel-api-gateway-adapter-common
+         com.alibaba.csp:sentinel-cluster-client-default
+         com.alibaba.csp:sentinel-cluster-common-default
+         com.alibaba.csp:sentinel-cluster-server-default
+         com.alibaba.csp:sentinel-core
+         com.alibaba.csp:sentinel-datasource-extension
+         com.alibaba.csp:sentinel-datasource-nacos
+         com.alibaba.csp:sentinel-parameter-flow-control
+         com.alibaba.csp:sentinel-reactor-adapter
+         com.alibaba.csp:sentinel-spring-cloud-gateway-v6x-adapter
+         com.alibaba.csp:sentinel-spring-webflux-adapter
+         com.alibaba.csp:sentinel-spring-webmvc-v6x-adapter
+         com.alibaba.csp:sentinel-transport-common
+         com.alibaba.csp:sentinel-transport-simple-http
+         com.alibaba.csp:sentinel-web-adapter-common
+Version: 1.8.9
+License: Apache License, Version 2.0
+URL: https://github.com/alibaba/Sentinel/sentinel-extension/sentinel-annotation-aspectj
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-apache-dubbo-adapter
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-api-gateway-adapter-common
+     https://github.com/alibaba/Sentinel/sentinel-cluster/sentinel-cluster-client-default
+     https://github.com/alibaba/Sentinel/sentinel-cluster/sentinel-cluster-common-default
+     https://github.com/alibaba/Sentinel/sentinel-cluster/sentinel-cluster-server-default
+     https://github.com/alibaba/Sentinel/sentinel-core
+     https://github.com/alibaba/Sentinel/sentinel-extension/sentinel-datasource-extension
+     https://github.com/alibaba/Sentinel/sentinel-extension/sentinel-datasource-nacos
+     https://github.com/alibaba/Sentinel/sentinel-extension/sentinel-parameter-flow-control
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-reactor-adapter
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-spring-cloud-gateway-v6x-adapter
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-spring-webflux-adapter
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-spring-webmvc-v6x-adapter
+     https://github.com/alibaba/Sentinel/sentinel-transport/sentinel-transport-common
+     https://github.com/alibaba/Sentinel/sentinel-transport/sentinel-transport-simple-http
+     https://github.com/alibaba/Sentinel/sentinel-adapter/sentinel-web-adapter-common
+--------------------------------------------------------------------------------
+Component: Fastjson2
+Artifacts: com.alibaba.fastjson2:fastjson2
+         com.alibaba.fastjson2:fastjson2-extension
+Version: 2.0.61
+License: Apache 2
+URL: https://github.com/alibaba/fastjson2
+--------------------------------------------------------------------------------
+Component: Alibaba Nacos Client
+Artifacts: com.alibaba.nacos:logback-adapter
+         com.alibaba.nacos:nacos-auth-plugin
+         com.alibaba.nacos:nacos-client
+         com.alibaba.nacos:nacos-client-basic
+         com.alibaba.nacos:nacos-encryption-plugin
+         com.alibaba.nacos:nacos-log4j2-adapter
+         com.alibaba.nacos:nacos-logback-adapter-12
+Version: 1.1.4, 3.0.3
+License: Apache License, Version 2.0
+URL: http://nacos.io
+--------------------------------------------------------------------------------
+Component: Alibaba Cloud SDK
+Artifacts: com.aliyun:alibaba-dingtalk-service-sdk
+         com.aliyun:alibabacloud-gateway-spi
+         com.aliyun:credentials-api
+         com.aliyun:credentials-java
+         com.aliyun:darabonba-number
+         com.aliyun:dm20151123
+         com.aliyun:dysmsapi20170525
+         com.aliyun:endpoint-util
+         com.aliyun:openapiutil
+         com.aliyun:tea
+         com.aliyun:tea-fileform
+         com.aliyun:tea-openapi
+         com.aliyun:tea-util
+         com.aliyun:tea-xml
+Version: 0.0.2, 0.0.3, 0.1.6, 0.2.2, 0.2.23, 0.2.26, 0.3.10, 0.3.12, 1.0.0, 1.0.1, 1.0.2, 1.12.0, 1.4.1, 2.0.0, 4.5.0
+License: The Apache License, Version 2.0
+         Unknown (alibaba-dingtalk-service-sdk)
+URL: http://www.aliyun.com
+     https://www.aliyun.com
+     http://maven.apache.org
+     https://github.com/aliyun/alibabacloud-java-sdk
+     https://github.com/aliyun/alibabacloud-sdk
+--------------------------------------------------------------------------------
+Component: MyBatis-Plus & Dynamic Datasource & Lock4j
+Artifacts: com.baomidou:dynamic-datasource-creator
+         com.baomidou:dynamic-datasource-spring
+         com.baomidou:dynamic-datasource-spring-boot-common
+         com.baomidou:dynamic-datasource-spring-boot3-starter
+         com.baomidou:lock4j-core
+         com.baomidou:lock4j-redisson-spring-boot-starter
+         com.baomidou:mybatis-plus
+         com.baomidou:mybatis-plus-annotation
+         com.baomidou:mybatis-plus-core
+         com.baomidou:mybatis-plus-extension
+         com.baomidou:mybatis-plus-generator
+         com.baomidou:mybatis-plus-jsqlparser
+         com.baomidou:mybatis-plus-jsqlparser-common
+         com.baomidou:mybatis-plus-spring
+         com.baomidou:mybatis-plus-spring-boot-autoconfigure
+         com.baomidou:mybatis-plus-spring-boot3-starter
+Version: 2.2.7, 3.5.16, 4.5.0
+License: Apache License, Version 2.0
+URL: https://github.com/baomidou/dynamic-datasource-spring-boot-starter/
+     https://spring.io/projects/spring-boot/lock4j/lock4j-core
+     https://spring.io/projects/spring-boot/lock4j/lock4j-redisson-spring-boot-starter
+     https://github.com/baomidou/mybatis-plus
+--------------------------------------------------------------------------------
+Component: Pinyin4j
+Artifact: com.belerweb:pinyin4j
+Version: 2.5.1
+License: BSD
+URL: https://github.com/belerweb/pinyin4j
+--------------------------------------------------------------------------------
+Component: Simple XML (safe)
+Artifact: com.carrotsearch.thirdparty:simple-xml-safe
+Version: 2.7.1
+License: The Apache Software License, Version 2.0
+URL: https://github.com/dweiss/simplexml
+--------------------------------------------------------------------------------
+Component: Dameng DmJdbcDriver
+Artifact: com.dameng:DmJdbcDriver8
+Version: 8.1.5.45
+License: The Apache Software License, Version 2.0
+URL: https://gitee.com/dmedu/dm-jdbc-jars
+--------------------------------------------------------------------------------
+Component: Metadata Extractor
+Artifact: com.drewnoakes:metadata-extractor
+Version: 2.19.0
+License: The Apache Software License, Version 2.0
+URL: https://drewnoakes.com/code/exif/
+--------------------------------------------------------------------------------
+Component: EPAM Parso
+Artifact: com.epam:parso
+Version: 2.0.14
+License: Apache License v2
+URL: https://github.com/epam/parso
+--------------------------------------------------------------------------------
+Component: Kryo / MinLog / ReflectASM
+Artifacts: com.esotericsoftware:kryo
+         com.esotericsoftware:minlog
+         com.esotericsoftware:reflectasm
+Version: 1.3.1, 1.11.9, 5.6.2
+License: 3-Clause BSD License
+URL: https://github.com/EsotericSoftware/kryo/kryo
+     https://github.com/EsotericSoftware/minlog
+     https://github.com/EsotericSoftware/reflectasm
+--------------------------------------------------------------------------------
+Component: Internet Time Utility
+Artifact: com.ethlo.time:itu
+Version: 1.14.0
+License: Apache License, Version 2.0
+URL: https://github.com/ethlo/itu
+--------------------------------------------------------------------------------
+Component: Jackson ClassMate
+Artifact: com.fasterxml:classmate
+Version: 1.7.3
+License: Apache License, Version 2.0
+URL: https://github.com/FasterXML/java-classmate
+--------------------------------------------------------------------------------
+Component: Jackson Core
+Artifacts: com.fasterxml.jackson.core:jackson-annotations
+         com.fasterxml.jackson.core:jackson-core
+         com.fasterxml.jackson.core:jackson-databind
+Version: 2.19.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/FasterXML/jackson
+     https://github.com/FasterXML/jackson-core
+--------------------------------------------------------------------------------
+Component: Jackson Dataformat YAML
+Artifact: com.fasterxml.jackson.dataformat:jackson-dataformat-yaml
+Version: 2.19.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/FasterXML/jackson-dataformats-text
+--------------------------------------------------------------------------------
+Component: Jackson Datatype
+Artifacts: com.fasterxml.jackson.datatype:jackson-datatype-jdk8
+         com.fasterxml.jackson.datatype:jackson-datatype-joda
+         com.fasterxml.jackson.datatype:jackson-datatype-jsr310
+Version: 2.19.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jdk8
+     https://github.com/FasterXML/jackson-datatype-joda
+     https://github.com/FasterXML/jackson-modules-java8/jackson-datatype-jsr310
+--------------------------------------------------------------------------------
+Component: Jackson Module
+Artifacts: com.fasterxml.jackson.module:jackson-module-jsonSchema
+         com.fasterxml.jackson.module:jackson-module-parameter-names
+Version: 2.19.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/FasterXML/jackson-module-jsonSchema
+     https://github.com/FasterXML/jackson-modules-java8/jackson-module-parameter-names
+--------------------------------------------------------------------------------
+Component: juniversalchardet
+Artifact: com.github.albfernandez:juniversalchardet
+Version: 2.5.0
+License: Mozilla Public License Version 1.1
+URL: https://github.com/albfernandez/juniversalchardet
+(Note: Triple-licensed under GPL-3.0, LGPL-3.0 or MPL 1.1; MPL 1.1 selected as more permissive for linking and distribution.)
+--------------------------------------------------------------------------------
+Component: Caffeine
+Artifact: com.github.ben-manes.caffeine:caffeine
+Version: 3.2.3
+License: Apache License, Version 2.0
+URL: https://github.com/ben-manes/caffeine
+--------------------------------------------------------------------------------
+Component: WxJava
+Artifacts: com.github.binarywang:weixin-java-common
+         com.github.binarywang:weixin-java-mp
+Version: 4.6.0
+License: The Apache License, Version 2.0
+URL: https://github.com/Wechat-Group/WxJava/weixin-java-common
+     https://github.com/Wechat-Group/WxJava/weixin-java-mp
+--------------------------------------------------------------------------------
+Component: JAI ImageIO
+Artifact: com.github.jai-imageio:jai-imageio-core
+Version: 1.4.0
+License: BSD 3-clause License w/nuclear disclaimer
+URL: https://github.com/jai-imageio/jai-imageio-core
+--------------------------------------------------------------------------------
+Component: JSqlParser
+Artifact: com.github.jsqlparser:jsqlparser
+Version: 5.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/JSQLParser/JSqlParser
+(Note: Dual-licensed under LGPL v2.1 or Apache 2.0; Apache 2.0 selected as more permissive for linking and distribution.)
+--------------------------------------------------------------------------------
+Component: Java Unrar
+Artifact: com.github.junrar:junrar
+Version: 7.5.8
+License: UnRar License
+URL: https://github.com/junrar/junrar
+--------------------------------------------------------------------------------
+Component: OpenPDF
+Artifacts: com.github.librepdf:openpdf
+         com.github.librepdf:openpdf-fonts-extra
+Version: 2.0.5
+License: Mozilla Public License Version 2.0
+URL: https://github.com/LibrePDF/OpenPDF/openpdf
+     https://github.com/LibrePDF/OpenPDF/openpdf-fonts-extra
+(Note: Dual-licensed under LGPL v2.1 or MPL 2.0; MPL 2.0 selected as more permissive for linking and distribution.)
+--------------------------------------------------------------------------------
+Component: zstd-jni
+Artifacts: com.github.luben:zstd-jni
+Version: 1.5.2-2, 1.5.7-4
+License: BSD 2-Clause License
+URL: https://github.com/luben/zstd-jni
+--------------------------------------------------------------------------------
+Component: OSHI
+Artifact: com.github.oshi:oshi-core
+Version: 6.9.1
+License: MIT
+URL: https://github.com/oshi/oshi/oshi-core
+--------------------------------------------------------------------------------
+Component: PageHelper
+Artifact: com.github.pagehelper:pagehelper
+Version: 6.1.1
+License: The MIT License (MIT)
+URL: https://github.com/pagehelper/Mybatis-PageHelper
+--------------------------------------------------------------------------------
+Component: SQL Formatter
+Artifact: com.github.vertical-blank:sql-formatter
+Version: 2.0.5
+License: The MIT License
+URL: https://github.com/vertical-blank/sql-formatter
+--------------------------------------------------------------------------------
+Component: JSON Schema Generator
+Artifacts: com.github.victools:jsonschema-generator
+         com.github.victools:jsonschema-module-jackson
+         com.github.victools:jsonschema-module-swagger-2
+Version: 4.38.0
+License: The Apache License, Version 2.0
+URL: https://github.com/victools/jsonschema-generator
+     https://github.com/victools/jsonschema-generator/jsonschema-module-swagger-2
+--------------------------------------------------------------------------------
+Component: CurvesAPI
+Artifact: com.github.virtuald:curvesapi
+Version: 1.08
+License: BSD License
+URL: https://github.com/virtuald/curvesapi
+--------------------------------------------------------------------------------
+Component: Knife4j
+Artifacts: com.github.xiaoymin:knife4j-core
+         com.github.xiaoymin:knife4j-gateway-spring-boot-starter
+         com.github.xiaoymin:knife4j-openapi3-jakarta-spring-boot-starter
+         com.github.xiaoymin:knife4j-openapi3-ui
+Version: 4.5.0
+License: The Apache Software License, Version 2.0
+URL: https://gitee.com/xiaoym/knife4j/knife4j-core
+     https://gitee.com/xiaoym/knife4j/knife4j-gateway-spring-boot-starter
+     https://gitee.com/xiaoym/knife4j/knife4j-openapi3-jakarta-spring-boot-starter
+     https://gitee.com/xiaoym/knife4j/knife4j-openapi3-ui
+--------------------------------------------------------------------------------
+Component: Yitter IdGenerator
+Artifact: com.github.yitter:yitter-idgenerator
+Version: 1.0.6
+License: MIT
+URL: https://github.com/yitter/idgenerator
+--------------------------------------------------------------------------------
+Component: MyBatis-Plus-Join
+Artifacts: com.github.yulichang:mybatis-plus-join-adapter-base
+         com.github.yulichang:mybatis-plus-join-adapter-jsqlparser
+         com.github.yulichang:mybatis-plus-join-adapter-jsqlparser-v46
+         com.github.yulichang:mybatis-plus-join-adapter-v312
+         com.github.yulichang:mybatis-plus-join-adapter-v33x
+         com.github.yulichang:mybatis-plus-join-adapter-v3431
+         com.github.yulichang:mybatis-plus-join-adapter-v352
+         com.github.yulichang:mybatis-plus-join-adapter-v355
+         com.github.yulichang:mybatis-plus-join-annotation
+         com.github.yulichang:mybatis-plus-join-boot-starter
+         com.github.yulichang:mybatis-plus-join-core
+         com.github.yulichang:mybatis-plus-join-extension
+         com.github.yulichang:mybatis-plus-join-wrapper-ext
+Version: 1.5.6
+License: The Apache License, Version 2.0
+URL: https://github.com/yulichang/mybatis-plus-join
+     https://github.com/yulichang/mybatis-plus-join/plugin/mybatis-plus-join-wrapper-ext
+--------------------------------------------------------------------------------
+Component: Google Android Annotations
+Artifact: com.google.android:annotations
+Version: 4.1.1.4
+License: Apache 2.0
+URL: http://source.android.com/
+--------------------------------------------------------------------------------
+Component: FindBugs JSR305
+Artifact: com.google.code.findbugs:jsr305
+Version: 3.0.2
+License: The Apache Software License, Version 2.0
+URL: http://findbugs.sourceforge.net/
+--------------------------------------------------------------------------------
+Component: Gson
+Artifact: com.google.code.gson:gson
+Version: 2.13.2
+License: Apache-2.0
+URL: https://github.com/google/gson
+--------------------------------------------------------------------------------
+Component: Error Prone Annotations
+Artifact: com.google.errorprone:error_prone_annotations
+Version: 2.41.0
+License: Apache 2.0
+URL: https://errorprone.info/error_prone_annotations
+--------------------------------------------------------------------------------
+Component: Google Guava
+Artifacts: com.google.guava:failureaccess
+         com.google.guava:guava
+         com.google.guava:listenablefuture
+Version: 1.0.3, 33.5.0-jre, 9999.0-empty-to-avoid-conflict-with-guava
+License: Apache License, Version 2.0
+URL: https://github.com/google/guava/failureaccess
+     https://github.com/google/guava
+     https://github.com/google/guava/listenablefuture
+--------------------------------------------------------------------------------
+Component: J2ObjC Annotations
+Artifact: com.google.j2objc:j2objc-annotations
+Version: 3.1
+License: Apache License, Version 2.0
+URL: https://github.com/google/j2objc/
+--------------------------------------------------------------------------------
+Component: Protocol Buffers
+Artifacts: com.google.protobuf:protobuf-java
+         com.google.protobuf:protobuf-java-util
+Version: 3.20.1, 4.33.1
+License: BSD-3-Clause
+URL: https://developers.google.com/protocol-buffers/protobuf-java/
+     https://developers.google.com/protocol-buffers/protobuf-java-util/
+--------------------------------------------------------------------------------
+Component: ZXing
+Artifact: com.google.zxing:core
+Version: 3.5.4
+License: The Apache Software License, Version 2.0
+URL: https://github.com/zxing/zxing/core
+--------------------------------------------------------------------------------
+Component: ConcurrentLinkedHashMap
+Artifact: com.googlecode.concurrentlinkedhashmap:concurrentlinkedhashmap-lru
+Version: 1.4.2
+License: The Apache Software License, Version 2.0
+URL: http://code.google.com/p/concurrentlinkedhashmap
+--------------------------------------------------------------------------------
+Component: dd-plist
+Artifact: com.googlecode.plist:dd-plist
+Version: 1.29
+License: MIT License
+URL: http://www.github.com/3breadt/dd-plist
+--------------------------------------------------------------------------------
+Component: Jackcess
+Artifacts: com.healthmarketscience.jackcess:jackcess
+         com.healthmarketscience.jackcess:jackcess-encrypt
+Version: 4.0.3, 4.0.10
+License: Apache License, Version 2.0
+URL: https://jackcess.sourceforge.io
+     http://jackcessencrypt.sf.net
+--------------------------------------------------------------------------------
+Component: ICU4J
+Artifact: com.ibm.icu:icu4j
+Version: 61.1
+License: Unicode/ICU License
+URL: http://icu-project.org/
+--------------------------------------------------------------------------------
+Component: JsonPath
+Artifact: com.jayway.jsonpath:json-path
+Version: 2.9.0
+License: The Apache Software License, Version 2.0
+URL: https://github.com/jayway/JsonPath
+--------------------------------------------------------------------------------
+Component: KINGCMAIOA
+Artifacts: com.kingcmaioa:kingcmaioa-ai-v3-api
+         com.kingcmaioa:kingcmaioa-ai-v3-biz
+         com.kingcmaioa:kingcmaioa-ai-v3-controller
+         com.kingcmaioa:kingcmaioa-ai-v3-entity
+         com.kingcmaioa:kingcmaioa-ai-v3-mcp-server
+         com.kingcmaioa:kingcmaioa-ai-v3-skill
+         com.kingcmaioa:kingcmaioa-app-api
+         com.kingcmaioa:kingcmaioa-app-biz
+         com.kingcmaioa:kingcmaioa-app-controller
+         com.kingcmaioa:kingcmaioa-app-entity
+         com.kingcmaioa:kingcmaioa-cloud-base
+         com.kingcmaioa:kingcmaioa-common-ai
+         com.kingcmaioa:kingcmaioa-common-ai-core
+         com.kingcmaioa:kingcmaioa-common-ai-v3
+         com.kingcmaioa:kingcmaioa-common-auth
+         com.kingcmaioa:kingcmaioa-common-connector
+         com.kingcmaioa:kingcmaioa-common-core
+         com.kingcmaioa:kingcmaioa-common-database
+         com.kingcmaioa:kingcmaioa-common-dubbo
+         com.kingcmaioa:kingcmaioa-common-event
+         com.kingcmaioa:kingcmaioa-common-feign
+         com.kingcmaioa:kingcmaioa-common-file
+         com.kingcmaioa:kingcmaioa-common-i18n
+         com.kingcmaioa:kingcmaioa-common-mq
+         com.kingcmaioa:kingcmaioa-common-office
+         com.kingcmaioa:kingcmaioa-common-office-v3
+         com.kingcmaioa:kingcmaioa-common-redis
+         com.kingcmaioa:kingcmaioa-common-scheduletask
+         com.kingcmaioa:kingcmaioa-common-seata
+         com.kingcmaioa:kingcmaioa-common-security
+         com.kingcmaioa:kingcmaioa-common-sms
+         com.kingcmaioa:kingcmaioa-common-socials
+         com.kingcmaioa:kingcmaioa-common-springaop
+         com.kingcmaioa:kingcmaioa-common-swagger
+         com.kingcmaioa:kingcmaioa-common-swagger-v3
+         com.kingcmaioa:kingcmaioa-example-api
+         com.kingcmaioa:kingcmaioa-example-biz
+         com.kingcmaioa:kingcmaioa-example-controller
+         com.kingcmaioa:kingcmaioa-example-dubboservice
+         com.kingcmaioa:kingcmaioa-example-entity
+         com.kingcmaioa:kingcmaioa-extend-api
+         com.kingcmaioa:kingcmaioa-extend-biz
+         com.kingcmaioa:kingcmaioa-extend-controller
+         com.kingcmaioa:kingcmaioa-extend-entity
+         com.kingcmaioa:kingcmaioa-file-api
+         com.kingcmaioa:kingcmaioa-file-biz
+         com.kingcmaioa:kingcmaioa-file-core
+         com.kingcmaioa:kingcmaioa-file-core-spring
+         com.kingcmaioa:kingcmaioa-file-model
+         com.kingcmaioa:kingcmaioa-file-storage
+         com.kingcmaioa:kingcmaioa-file-upload
+         com.kingcmaioa:kingcmaioa-file-yozo-biz
+         com.kingcmaioa:kingcmaioa-file-yozo-controller
+         com.kingcmaioa:kingcmaioa-file-yozo-entity
+         com.kingcmaioa:kingcmaioa-flowable-api
+         com.kingcmaioa:kingcmaioa-flowable-biz
+         com.kingcmaioa:kingcmaioa-flowable-controller
+         com.kingcmaioa:kingcmaioa-flowable-entity
+         com.kingcmaioa:kingcmaioa-generater-base
+         com.kingcmaioa:kingcmaioa-message-api
+         com.kingcmaioa:kingcmaioa-message-biz
+         com.kingcmaioa:kingcmaioa-message-controller
+         com.kingcmaioa:kingcmaioa-message-entity
+         com.kingcmaioa:kingcmaioa-provider-example
+         com.kingcmaioa:kingcmaioa-provider-system
+         com.kingcmaioa:kingcmaioa-scheduletask-api
+         com.kingcmaioa:kingcmaioa-scheduletask-controller
+         com.kingcmaioa:kingcmaioa-scheduletask-service
+         com.kingcmaioa:kingcmaioa-system-api
+         com.kingcmaioa:kingcmaioa-system-biz
+         com.kingcmaioa:kingcmaioa-system-controller
+         com.kingcmaioa:kingcmaioa-system-dubboservice
+         com.kingcmaioa:kingcmaioa-system-entity
+         com.kingcmaioa:kingcmaioa-visualdata-api
+         com.kingcmaioa:kingcmaioa-visualdata-biz
+         com.kingcmaioa:kingcmaioa-visualdata-controller
+         com.kingcmaioa:kingcmaioa-visualdata-entity
+         com.kingcmaioa:kingcmaioa-visualdev-base-api
+         com.kingcmaioa:kingcmaioa-visualdev-base-biz
+         com.kingcmaioa:kingcmaioa-visualdev-base-controller
+         com.kingcmaioa:kingcmaioa-visualdev-base-entity
+         com.kingcmaioa:kingcmaioa-visualdev-generater-biz
+         com.kingcmaioa:kingcmaioa-visualdev-generater-controller
+         com.kingcmaioa:kingcmaioa-visualdev-generater-entity
+         com.kingcmaioa:kingcmaioa-visualdev-onlinedev-api
+         com.kingcmaioa:kingcmaioa-visualdev-onlinedev-biz
+         com.kingcmaioa:kingcmaioa-visualdev-onlinedev-controller
+         com.kingcmaioa:kingcmaioa-visualdev-onlinedev-entity
+         com.kingcmaioa:kingcmaioa-visualdev-portal-api
+         com.kingcmaioa:kingcmaioa-visualdev-portal-biz
+         com.kingcmaioa:kingcmaioa-visualdev-portal-controller
+         com.kingcmaioa:kingcmaioa-visualdev-portal-entity
+Version: 7.0.0-RELEASE
+License: Unknown
+URL: N/A
+--------------------------------------------------------------------------------
+Component: JTokkit
+Artifact: com.knuddels:jtokkit
+Version: 1.1.0
+License: MIT License
+URL: https://github.com/knuddelsgmbh/jtokkit
+--------------------------------------------------------------------------------
+Component: Lark Suite OAPI SDK
+Artifact: com.larksuite.oapi:oapi-sdk
+Version: 2.1.0
+License: The Apache License, Version 2.0
+URL: https://github.com/larksuite/oapi-sdk-java
+--------------------------------------------------------------------------------
+Component: Microsoft SQL Server JDBC Driver
+Artifact: com.microsoft.sqlserver:mssql-jdbc
+Version: 13.4.0.jre8
+License: MIT License
+URL: https://github.com/Microsoft/mssql-jdbc
+--------------------------------------------------------------------------------
+Component: JSON Schema Validator
+Artifact: com.networknt:json-schema-validator
+Version: 2.0.0
+License: Apache License Version 2.0
+URL: https://github.com/networknt/json-schema-validator
+--------------------------------------------------------------------------------
+Component: Nimbus JOSE+JWT
+Artifact: com.nimbusds:nimbus-jose-jwt
+Version: 10.8
+License: The Apache Software License, Version 2.0
+URL: https://bitbucket.org/connect2id/nimbus-jose-jwt
+--------------------------------------------------------------------------------
+Component: Oracle JDBC Drivers
+Artifacts: com.oracle.database.jdbc:ojdbc8
+Version: 23.8.0.25.04
+License: Oracle Free Use Terms and Conditions (FUTC)
+URL: https://www.oracle.com/database/technologies/maven-central-guide.html
+--------------------------------------------------------------------------------
+Component: Oracle NLS (orai18n)
+Artifact: com.oracle.database.nls:orai18n
+Version: 23.8.0.25.04
+License: Oracle Free Use Terms and Conditions (FUTC)
+URL: https://www.oracle.com/database/technologies/maven-central-guide.html
+--------------------------------------------------------------------------------
+Component: java-libpst
+Artifact: com.pff:java-libpst
+Version: 0.9.3
+License: The Apache Software License, Version 2.0
+URL: https://github.com/rjohnsondev/java-libpst
+--------------------------------------------------------------------------------
+Component: pgvector
+Artifact: com.pgvector:pgvector
+Version: 0.1.6
+License: MIT
+URL: https://github.com/pgvector/pgvector-java
+--------------------------------------------------------------------------------
+Component: Rome
+Artifacts: com.rometools:rome
+         com.rometools:rome-utils
+Version: 2.1.0
+License: The Apache Software License, Version 2.0
+URL: http://rometools.com/rome
+     http://rometools.com/rome-utils
+--------------------------------------------------------------------------------
+Component: OkHttp
+Artifacts: com.squareup.okhttp3:logging-interceptor
+         com.squareup.okhttp3:okhttp
+Version: 4.12.0
+License: The Apache Software License, Version 2.0
+URL: https://square.github.io/okhttp/
+--------------------------------------------------------------------------------
+Component: Okio
+Artifacts: com.squareup.okio:okio
+         com.squareup.okio:okio-jvm
+Version: 3.4.0, 3.16.4
+License: The Apache Software License, Version 2.0
+URL: https://github.com/square/okio/
+--------------------------------------------------------------------------------
+Component: Evictor
+Artifact: com.stoyanr:evictor
+Version: 1.0.0
+License: The Apache License, Version 2.0
+URL: https://github.com/stoyanr/Evictor
+--------------------------------------------------------------------------------
+Component: ISTACK Commons Runtime
+Artifact: com.sun.istack:istack-commons-runtime
+Version: 4.1.2
+License: Eclipse Distribution License - v 1.0
+URL: https://projects.eclipse.org/projects/ee4j/istack-commons/istack-commons-runtime
+--------------------------------------------------------------------------------
+Component: Tencent Cloud SDK
+Artifact: com.tencentcloudapi:tencentcloud-sdk-java
+Version: 3.1.1435
+License: Apache License, Version 2.0
+URL: https://cloud.tencent.com/
+--------------------------------------------------------------------------------
+Component: XStream
+Artifact: com.thoughtworks.xstream:xstream
+Version: 1.4.20
+License: BSD-3-Clause
+URL: http://x-stream.github.io/xstream
+--------------------------------------------------------------------------------
+Component: Typesafe Config
+Artifact: com.typesafe:config
+Version: 1.2.1
+License: Apache License, Version 2.0
+URL: https://github.com/typesafehub/config
+--------------------------------------------------------------------------------
+Component: Android JSON
+Artifact: com.vaadin.external.google:android-json
+Version: 0.0.20131108.vaadin1
+License: Apache License 2.0
+URL: http://developer.android.com/sdk
+--------------------------------------------------------------------------------
+Component: Flexmark
+Artifacts: com.vladsch.flexmark:flexmark
+         com.vladsch.flexmark:flexmark-ext-emoji
+         com.vladsch.flexmark:flexmark-ext-gfm-strikethrough
+         com.vladsch.flexmark:flexmark-ext-ins
+         com.vladsch.flexmark:flexmark-ext-superscript
+         com.vladsch.flexmark:flexmark-ext-tables
+         com.vladsch.flexmark:flexmark-ext-wikilink
+         com.vladsch.flexmark:flexmark-html2md-converter
+         com.vladsch.flexmark:flexmark-jira-converter
+         com.vladsch.flexmark:flexmark-util
+         com.vladsch.flexmark:flexmark-util-ast
+         com.vladsch.flexmark:flexmark-util-builder
+         com.vladsch.flexmark:flexmark-util-collection
+         com.vladsch.flexmark:flexmark-util-data
+         com.vladsch.flexmark:flexmark-util-dependency
+         com.vladsch.flexmark:flexmark-util-format
+         com.vladsch.flexmark:flexmark-util-html
+         com.vladsch.flexmark:flexmark-util-misc
+         com.vladsch.flexmark:flexmark-util-options
+         com.vladsch.flexmark:flexmark-util-sequence
+         com.vladsch.flexmark:flexmark-util-visitor
+Version: 0.64.8
+License: BSD 2-Clause License
+URL: https://github.com/vsch/flexmark-java/flexmark
+     https://github.com/vsch/flexmark-java/flexmark-ext-emoji
+     https://github.com/vsch/flexmark-java/flexmark-ext-gfm-strikethrough
+     https://github.com/vsch/flexmark-java/flexmark-ext-ins
+     https://github.com/vsch/flexmark-java/flexmark-ext-superscript
+     https://github.com/vsch/flexmark-java/flexmark-ext-tables
+     https://github.com/vsch/flexmark-java/flexmark-ext-wikilink
+     https://github.com/vsch/flexmark-java/flexmark-html2md-converter
+     https://github.com/vsch/flexmark-java/flexmark-jira-converter
+     https://github.com/vsch/flexmark-java/flexmark-util
+     https://github.com/vsch/flexmark-java/flexmark-util-ast
+     https://github.com/vsch/flexmark-java/flexmark-util-builder
+     https://github.com/vsch/flexmark-java/flexmark-util-collection
+     https://github.com/vsch/flexmark-java/flexmark-util-data
+     https://github.com/vsch/flexmark-java/flexmark-util-dependency
+     https://github.com/vsch/flexmark-java/flexmark-util-format
+     https://github.com/vsch/flexmark-java/flexmark-util-html
+     https://github.com/vsch/flexmark-java/flexmark-util-misc
+     https://github.com/vsch/flexmark-java/flexmark-util-options
+     https://github.com/vsch/flexmark-java/flexmark-util-sequence
+     https://github.com/vsch/flexmark-java/flexmark-util-visitor
+--------------------------------------------------------------------------------
+Component: Simple HTTP
+Artifact: com.xkcoding.http:simple-http
+Version: 1.0.5
+License: GNU Lesser General Public License v3.0
+URL: https://github.com/xkcoding/simple-http
+--------------------------------------------------------------------------------
+Component: HikariCP & SparseBitSet
+Artifacts: com.zaxxer:HikariCP
+         com.zaxxer:SparseBitSet
+Version: 1.3, 6.3.3
+License: The Apache Software License, Version 2.0
+URL: https://github.com/brettwooldridge/HikariCP
+     https://github.com/brettwooldridge/SparseBitSet
+--------------------------------------------------------------------------------
+Component: Apache Commons BeanUtils
+Artifact: commons-beanutils:commons-beanutils
+Version: 1.9.4
+License: Apache License, Version 2.0
+URL: https://commons.apache.org/proper/commons-beanutils/
+--------------------------------------------------------------------------------
+Component: Apache Commons CLI
+Artifact: commons-cli:commons-cli
+Version: 1.5.0
+License: Apache License, Version 2.0
+URL: https://commons.apache.org/proper/commons-cli/
+--------------------------------------------------------------------------------
+Component: Apache Commons Codec
+Artifact: commons-codec:commons-codec
+Version: 1.20.0
+License: Apache-2.0
+URL: https://commons.apache.org/proper/commons-codec/
+--------------------------------------------------------------------------------
+Component: Apache Commons Collections
+Artifact: commons-collections:commons-collections
+Version: 3.2.2
+License: Apache License, Version 2.0
+URL: http://commons.apache.org/collections/
+--------------------------------------------------------------------------------
+Component: Apache Commons Digester
+Artifact: commons-digester:commons-digester
+Version: 2.1
+License: The Apache Software License, Version 2.0
+URL: http://commons.apache.org/digester/
+--------------------------------------------------------------------------------
+Component: Apache Commons FileUpload
+Artifact: commons-fileupload:commons-fileupload
+Version: 1.6.0
+License: Apache-2.0
+URL: https://commons.apache.org/proper/commons-fileupload/
+--------------------------------------------------------------------------------
+Component: Apache Commons IO
+Artifact: commons-io:commons-io
+Version: 2.21.0
+License: Apache-2.0
+URL: https://commons.apache.org/proper/commons-io/
+--------------------------------------------------------------------------------
+Component: Apache Commons Lang
+Artifact: commons-lang:commons-lang
+Version: 2.6
+License: The Apache Software License, Version 2.0
+URL: http://commons.apache.org/lang/
+--------------------------------------------------------------------------------
+Component: Apache Commons Logging
+Artifact: commons-logging:commons-logging
+Version: 1.2, 1.3.6
+License: The Apache Software License, Version 2.0
+URL: http://commons.apache.org/proper/commons-logging/
+--------------------------------------------------------------------------------
+Component: Apache Commons Pool
+Artifact: commons-pool:commons-pool
+Version: 1.6
+License: The Apache Software License, Version 2.0
+URL: http://commons.apache.org/pool/
+--------------------------------------------------------------------------------
+Component: Apache Commons Validator
+Artifact: commons-validator:commons-validator
+Version: 1.7
+License: Apache License, Version 2.0
+URL: http://commons.apache.org/proper/commons-validator/
+--------------------------------------------------------------------------------
+Component: Kryo Serializers
+Artifact: de.javakaffee:kryo-serializers
+Version: 0.45
+License: The Apache Software License, Version 2.0
+URL: https://github.com/magro/kryo-serializers
+--------------------------------------------------------------------------------
+Component: LangChain4j
+Artifacts: dev.langchain4j:langchain4j
+         dev.langchain4j:langchain4j-core
+Version: 1.12.2
+License: The Apache Software License, Version 2.0
+URL: https://github.com/langchain4j/langchain4j/tree/main/langchain4j
+     https://github.com/langchain4j/langchain4j/tree/main/langchain4j-core
+--------------------------------------------------------------------------------
+Component: Picocli
+Artifact: info.picocli:picocli
+Version: 4.7.7
+License: The Apache Software License, version 2.0
+URL: https://picocli.info
+--------------------------------------------------------------------------------
+Component: A2A Java SDK
+Artifacts: io.github.a2asdk:a2a-java-sdk-client
+         io.github.a2asdk:a2a-java-sdk-common
+         io.github.a2asdk:a2a-java-sdk-spec
+Version: 0.2.5.Beta2
+License: The Apache License, Version 2.0
+URL: https://github.com/a2asdk/a2a-java-sdk/a2a-java-sdk-client
+     https://github.com/a2asdk/a2a-java-sdk/a2a-java-sdk-common
+     https://github.com/a2asdk/a2a-java-sdk/a2a-java-sdk-spec
+--------------------------------------------------------------------------------
+Component: RocketMQ Logback/SLF4J
+Artifacts: io.github.aliyunmq:rocketmq-logback-classic
+         io.github.aliyunmq:rocketmq-slf4j-api
+Version: 1.0.1
+License: Apache License, Version 2.0
+URL: http://maven.apache.org
+--------------------------------------------------------------------------------
+Component: OpenFeign
+Artifacts: io.github.openfeign:feign-core
+         io.github.openfeign:feign-form
+         io.github.openfeign:feign-form-spring
+         io.github.openfeign:feign-slf4j
+Version: 13.6.1
+License: The Apache Software License, Version 2.0
+URL: https://github.com/openfeign/feign/feign-core
+     https://github.com/openfeign/feign/feign-form
+     https://github.com/openfeign/feign/feign-form-spring
+     https://github.com/openfeign/feign/feign-slf4j
+--------------------------------------------------------------------------------
+Component: MXParser
+Artifact: io.github.x-stream:mxparser
+Version: 1.2.2
+License: Indiana University Extreme! Lab Software License
+URL: http://x-stream.github.io/mxparser
+--------------------------------------------------------------------------------
+Component: gRPC Java
+Artifacts: io.grpc:grpc-api
+         io.grpc:grpc-context
+         io.grpc:grpc-core
+         io.grpc:grpc-netty-shaded
+         io.grpc:grpc-stub
+Version: 1.53.0
+License: Apache 2.0
+URL: https://github.com/grpc/grpc-java
+--------------------------------------------------------------------------------
+Component: Micrometer
+Artifacts: io.micrometer:context-propagation
+         io.micrometer:micrometer-commons
+         io.micrometer:micrometer-core
+         io.micrometer:micrometer-jakarta9
+         io.micrometer:micrometer-observation
+Version: 1.1.4, 1.15.11
+License: The Apache Software License, Version 2.0
+URL: https://github.com/micrometer-metrics/context-propagation
+     https://github.com/micrometer-metrics/micrometer
+--------------------------------------------------------------------------------
+Component: MinIO
+Artifact: io.minio:minio
+Version: 8.6.0
+License: The Apache License, Version 2.0
+URL: https://github.com/minio/minio-java
+--------------------------------------------------------------------------------
+Component: Model Context Protocol Java SDK
+Artifacts: io.modelcontextprotocol.sdk:mcp
+         io.modelcontextprotocol.sdk:mcp-core
+         io.modelcontextprotocol.sdk:mcp-json-jackson2
+         io.modelcontextprotocol.sdk:mcp-spring-webmvc
+Version: 0.18.3
+License: MIT License
+URL: https://github.com/modelcontextprotocol/java-sdk
+--------------------------------------------------------------------------------
+Component: Netty
+Artifacts: io.netty:netty-all
+         io.netty:netty-buffer
+         io.netty:netty-codec
+         io.netty:netty-codec-dns
+         io.netty:netty-codec-haproxy
+         io.netty:netty-codec-http
+         io.netty:netty-codec-http2
+         io.netty:netty-codec-memcache
+         io.netty:netty-codec-mqtt
+         io.netty:netty-codec-redis
+         io.netty:netty-codec-smtp
+         io.netty:netty-codec-socks
+         io.netty:netty-codec-stomp
+         io.netty:netty-codec-xml
+         io.netty:netty-common
+         io.netty:netty-handler
+         io.netty:netty-handler-proxy
+         io.netty:netty-handler-ssl-ocsp
+         io.netty:netty-resolver
+         io.netty:netty-resolver-dns
+         io.netty:netty-resolver-dns-classes-macos
+         io.netty:netty-resolver-dns-native-macos
+         io.netty:netty-transport
+         io.netty:netty-transport-classes-epoll
+         io.netty:netty-transport-classes-kqueue
+         io.netty:netty-transport-native-epoll
+         io.netty:netty-transport-native-kqueue
+         io.netty:netty-transport-native-unix-common
+         io.netty:netty-transport-rxtx
+         io.netty:netty-transport-sctp
+         io.netty:netty-transport-udt
+Version: 4.1.132.Final
+License: Apache License, Version 2.0
+URL: https://netty.io/netty-all/
+     https://netty.io/netty-buffer/
+     https://netty.io/netty-codec/
+     https://netty.io/netty-codec-dns/
+     https://netty.io/netty-codec-haproxy/
+     https://netty.io/netty-codec-http/
+     https://netty.io/netty-codec-http2/
+     https://netty.io/netty-codec-memcache/
+     https://netty.io/netty-codec-mqtt/
+     https://netty.io/netty-codec-redis/
+     https://netty.io/netty-codec-smtp/
+     https://netty.io/netty-codec-socks/
+     https://netty.io/netty-codec-stomp/
+     https://netty.io/netty-codec-xml/
+     https://netty.io/netty-common/
+     https://netty.io/netty-handler/
+     https://netty.io/netty-handler-proxy/
+     https://netty.io/netty-handler-ssl-ocsp/
+     https://netty.io/netty-resolver/
+     https://netty.io/netty-resolver-dns/
+     https://netty.io/netty-resolver-dns-classes-macos/
+     https://netty.io/netty-resolver-dns-native-macos/
+     https://netty.io/netty-transport/
+     https://netty.io/netty-transport-classes-epoll/
+     https://netty.io/netty-transport-classes-kqueue/
+     https://netty.io/netty-transport-native-epoll/
+     https://netty.io/netty-transport-native-kqueue/
+     https://netty.io/netty-transport-native-unix-common/
+     https://netty.io/netty-transport-rxtx/
+     https://netty.io/netty-transport-sctp/
+     https://netty.io/netty-transport-udt/
+--------------------------------------------------------------------------------
+Component: OpenTelemetry Java
+Artifacts: io.opentelemetry:opentelemetry-api
+         io.opentelemetry:opentelemetry-context
+         io.opentelemetry:opentelemetry-exporter-common
+         io.opentelemetry:opentelemetry-exporter-logging
+         io.opentelemetry:opentelemetry-exporter-logging-otlp
+         io.opentelemetry:opentelemetry-exporter-otlp
+         io.opentelemetry:opentelemetry-exporter-otlp-common
+         io.opentelemetry:opentelemetry-exporter-prometheus
+         io.opentelemetry:opentelemetry-exporter-sender-okhttp
+         io.opentelemetry:opentelemetry-sdk
+         io.opentelemetry:opentelemetry-sdk-common
+         io.opentelemetry:opentelemetry-sdk-extension-autoconfigure-spi
+         io.opentelemetry:opentelemetry-sdk-logs
+         io.opentelemetry:opentelemetry-sdk-metrics
+         io.opentelemetry:opentelemetry-sdk-trace
+Version: 1.29.0-alpha, 1.49.0
+License: The Apache License, Version 2.0
+URL: https://github.com/open-telemetry/opentelemetry-java
+--------------------------------------------------------------------------------
+Component: PerfMark
+Artifact: io.perfmark:perfmark-api
+Version: 0.25.0
+License: Apache 2.0
+URL: https://github.com/perfmark/perfmark
+--------------------------------------------------------------------------------
+Component: Reactor Core
+Artifact: io.projectreactor:reactor-core
+Version: 3.7.18
+License: Apache License, Version 2.0
+URL: https://github.com/reactor/reactor-core
+--------------------------------------------------------------------------------
+Component: Reactor Extra
+Artifact: io.projectreactor.addons:reactor-extra
+Version: 3.5.4
+License: Apache License, Version 2.0
+URL: https://github.com/reactor/reactor-addons
+--------------------------------------------------------------------------------
+Component: Reactor Netty
+Artifacts: io.projectreactor.netty:reactor-netty-core
+         io.projectreactor.netty:reactor-netty-http
+Version: 1.2.17
+License: The Apache Software License, Version 2.0
+URL: https://github.com/reactor/reactor-netty
+--------------------------------------------------------------------------------
+Component: Prometheus Java Simpleclient
+Artifacts: io.prometheus:simpleclient
+         io.prometheus:simpleclient_tracer_common
+         io.prometheus:simpleclient_tracer_otel
+         io.prometheus:simpleclient_tracer_otel_agent
+Version: 0.16.0
+License: The Apache Software License, Version 2.0
+URL: http://github.com/prometheus/client_java/simpleclient
+     http://github.com/prometheus/client_java/simpleclient_tracer/simpleclient_tracer_common
+     http://github.com/prometheus/client_java/simpleclient_tracer/simpleclient_tracer_otel
+     http://github.com/prometheus/client_java/simpleclient_tracer/simpleclient_tracer_otel_agent
+--------------------------------------------------------------------------------
+Component: RxJava
+Artifacts: io.reactivex.rxjava3:rxjava
+Version: 3.1.12
+License: The Apache Software License, Version 2.0
+URL: https://github.com/ReactiveX/RxJava
+--------------------------------------------------------------------------------
+Component: Swagger Core (Jakarta)
+Artifacts: io.swagger.core.v3:swagger-annotations-jakarta
+         io.swagger.core.v3:swagger-core-jakarta
+         io.swagger.core.v3:swagger-models-jakarta
+Version: 2.2.43
+License: Apache License 2.0
+URL: https://github.com/swagger-api/swagger-core/modules/swagger-annotations-jakarta
+     https://github.com/swagger-api/swagger-core/modules/swagger-core-jakarta
+     https://github.com/swagger-api/swagger-core/modules/swagger-models-jakarta
+--------------------------------------------------------------------------------
+Component: Jakarta Activation API
+Artifacts: jakarta.activation:jakarta.activation-api
+Version: 2.1.4
+License: EDL 1.0
+URL: https://github.com/jakartaee/jaf-api
+--------------------------------------------------------------------------------
+Component: Jakarta Annotations API
+Artifacts: jakarta.annotation:jakarta.annotation-api
+Version: 2.1.1
+License: EPL 2.0 (GPL2 w/ CPE)
+URL: https://projects.eclipse.org/projects/ee4j.ca
+--------------------------------------------------------------------------------
+Component: Jakarta Servlet
+Artifacts: jakarta.servlet:jakarta.servlet-api
+Version: 6.0.0
+License: EPL 2.0 (GPL2 w/ CPE)
+URL: https://projects.eclipse.org/projects/ee4j.servlet
+--------------------------------------------------------------------------------
+Component: Jakarta Bean Validation API
+Artifacts: jakarta.validation:jakarta.validation-api
+Version: 3.0.2
+License: Apache License 2.0
+URL: https://beanvalidation.org
+--------------------------------------------------------------------------------
+Component: Jakarta XML Binding API
+Artifacts: jakarta.xml.bind:jakarta.xml.bind-api
+Version: 4.0.4
+License: Eclipse Distribution License - v 1.0
+URL: https://github.com/jakartaee/jaxb-api/jakarta.xml.bind-api
+--------------------------------------------------------------------------------
+Component: JavaBeans Activation Framework (JAF)
+Artifacts: javax.activation:activation
+Version: 1.1
+License: Common Development and Distribution License (CDDL) v1.0
+URL: http://java.sun.com/products/javabeans/jaf/index.jsp
+--------------------------------------------------------------------------------
+Component: JSR107 API and SPI
+Artifacts: javax.cache:cache-api
+Version: 1.1.1
+License: Apache License, Version 2.0
+URL: https://github.com/jsr107/jsr107spec
+--------------------------------------------------------------------------------
+Component: JavaMail API
+Artifacts: javax.mail:mail
+Version: 1.4
+License: Common Development and Distribution License (CDDL) v1.0
+URL: https://glassfish.dev.java.net/javaee5/mail/
+--------------------------------------------------------------------------------
+Component: Bean Validation API
+Artifacts: javax.validation:validation-api
+Version: 1.1.0.Final
+License: The Apache Software License, Version 2.0
+URL: http://beanvalidation.org
+--------------------------------------------------------------------------------
+Component: Joda-Time
+Artifacts: joda-time:joda-time
+Version: 2.12.7
+License: Apache License, Version 2.0
+URL: https://www.joda.org/joda-time/
+--------------------------------------------------------------------------------
+Component: Apache Log4j 1.x
+Artifacts: log4j:log4j
+Version: 1.2.15
+License: The Apache Software License, Version 2.0
+URL: http://logging.apache.org:80/log4j/1.2/
+--------------------------------------------------------------------------------
+Component: JustAuth
+Artifacts: me.zhyd.oauth:JustAuth
+Version: 1.16.7
+License: MIT
+URL: https://gitee.com/yadong.zhang/JustAuth
+--------------------------------------------------------------------------------
+Component: Byte Buddy (without dependencies)
+Artifacts: net.bytebuddy:byte-buddy
+Version: 1.17.8
+License: Apache License, Version 2.0
+URL: https://bytebuddy.net/byte-buddy
+--------------------------------------------------------------------------------
+Component: thumbnailator
+Artifacts: net.coobird:thumbnailator
+Version: 0.4.21
+License: MIT License
+URL: https://github.com/coobird/thumbnailator
+--------------------------------------------------------------------------------
+Component: Java Native Access (JNA)
+Artifacts: net.java.dev.jna:jna
+         net.java.dev.jna:jna-platform
+Version: 5.18.1
+License: Apache-2.0 (LGPL-2.1-or-later)
+URL: https://github.com/java-native-access/jna
+(Note: Dual-licensed under Apache License 2.0 and LGPL-2.1-or-later; Apache License 2.0 selected as more permissive for commercial use and distribution.)
+--------------------------------------------------------------------------------
+Component: Zip4j
+Artifacts: net.lingala.zip4j:zip4j
+Version: 2.11.6
+License: Apache License, Version 2.0
+URL: https://github.com/srikanth-lingala/zip4j
+--------------------------------------------------------------------------------
+Component: Logstash Logback Encoder
+Artifacts: net.logstash.logback:logstash-logback-encoder
+Version: 9.0
+License: Apache License, Version 2.0 (MIT License)
+URL: https://github.com/logfellow/logstash-logback-encoder
+(Note: Dual-licensed under Apache License 2.0 and MIT License; Apache License 2.0 selected.)
+--------------------------------------------------------------------------------
+Component: JSON Small and Fast Parser (json-smart)
+Artifacts: net.minidev:accessors-smart
+         net.minidev:json-smart
+Version: 2.5.2
+License: The Apache Software License, Version 2.0
+URL: https://urielch.github.io/
+--------------------------------------------------------------------------------
+Component: OGNL - Object Graph Navigation Library
+Artifacts: ognl:ognl
+Version: 3.2.6
+License: The Apache Software License, Version 2.0
+URL: http://ognl.org
+--------------------------------------------------------------------------------
+Component: abego TreeLayout Core
+Artifacts: org.abego.treelayout:org.abego.treelayout.core
+Version: 1.0.3
+License: BSD 3-Clause "New" or "Revised" License (BSD-3-Clause)
+URL: http://treelayout.sourceforge.net
+--------------------------------------------------------------------------------
+Component: ANTLR (StringTemplate 4, ANTLR 3 Runtime, ANTLR 4 Tool, ANTLR 4 Runtime)
+Artifacts: org.antlr:ST4
+         org.antlr:antlr-runtime
+         org.antlr:antlr4
+         org.antlr:antlr4-runtime
+Version: ST4 4.3, 4.3.4
+         antlr-runtime 3.5.2, 3.5.3
+         antlr4 4.8
+         antlr4-runtime 4.8, 4.13.1
+License: The BSD License, BSD-3-Clause, Unknown (ST4 4.3)
+URL: http://nexus.sonatype.org/oss-repository-hosting.html/ST4
+     http://www.antlr.org
+     https://www.antlr.org/antlr4-runtime/
+(Note: ST4 4.3 is marked with an unknown license in its POM metadata; ST4 4.3.4 and the ANTLR runtimes are licensed under BSD / BSD-3-Clause. The BSD license is applied where the license is identified.)
+--------------------------------------------------------------------------------
+Component: Apache Commons
+Artifacts: org.apache.commons:commons-collections4
+         org.apache.commons:commons-compress
+         org.apache.commons:commons-csv
+         org.apache.commons:commons-exec
+         org.apache.commons:commons-lang3
+         org.apache.commons:commons-math3
+         org.apache.commons:commons-pool2
+         org.apache.commons:commons-text
+Version: commons-collections4 4.5.0
+         commons-compress 1.28.0
+         commons-csv 1.14.1
+         commons-exec 1.3
+         commons-lang3 3.20.0
+         commons-math3 3.6.1
+         commons-pool2 2.13.1
+         commons-text 1.15.0
+License: Apache-2.0
+URL: https://commons.apache.org/proper/commons-collections/
+     https://commons.apache.org/proper/commons-compress/
+     https://commons.apache.org/proper/commons-csv/
+     http://commons.apache.org/proper/commons-exec/
+     https://commons.apache.org/proper/commons-lang/
+     http://commons.apache.org/proper/commons-math/
+     https://commons.apache.org/proper/commons-pool/
+     https://commons.apache.org/proper/commons-text
+--------------------------------------------------------------------------------
+Component: Apache Dubbo
+Artifacts: org.apache.dubbo:dubbo
+         org.apache.dubbo:dubbo-spring-boot
+         org.apache.dubbo:dubbo-spring-boot-autoconfigure
+         org.apache.dubbo:dubbo-spring-boot-autoconfigure-compatible
+         org.apache.dubbo:dubbo-spring-boot-starter
+         org.apache.dubbo:hessian-lite
+Version: dubbo 3.3.6, dubbo-spring-boot 3.3.6, dubbo-spring-boot-autoconfigure 3.3.6, dubbo-spring-boot-autoconfigure-compatible 3.3.6, dubbo-spring-boot-starter 3.3.6, hessian-lite 4.0.4
+License: Apache License, Version 2.0
+URL: https://github.com/apache/dubbo/dubbo
+     https://github.com/apache/dubbo/dubbo-spring-boot-project/dubbo-spring-boot
+     https://github.com/apache/dubbo/dubbo-spring-boot-project/dubbo-spring-boot-autoconfigure
+     https://github.com/apache/dubbo/dubbo-spring-boot-project/dubbo-spring-boot-compatible/dubbo-spring-boot-autoconfigure-compatible
+     https://github.com/apache/dubbo/dubbo-spring-boot-project/dubbo-spring-boot-starters/dubbo-spring-boot-starter
+     https://github.com/dubbo/hessian-lite/hessian-lite
+--------------------------------------------------------------------------------
+Component: Apache Dubbo Extensions
+Artifacts: org.apache.dubbo.extensions:dubbo-filter-seata
+Version: 1.0.2
+License: Apache License, Version 2.0
+URL: https://www.apache.org/extensions-parent/dubbo-filter-extensions/dubbo-filter-seata/
+--------------------------------------------------------------------------------
+Component: Apache HttpComponents (4.x)
+Artifacts: org.apache.httpcomponents:httpclient
+         org.apache.httpcomponents:httpcore
+         org.apache.httpcomponents:httpmime
+Version: httpclient 4.5.13, 4.5.14
+         httpcore 4.4.16
+         httpmime 4.5.14
+License: Apache License, Version 2.0
+URL: http://hc.apache.org/httpcomponents-client
+     http://hc.apache.org/httpcomponents-client-ga
+     http://hc.apache.org/httpcomponents-core-ga
+--------------------------------------------------------------------------------
+Component: Apache HttpComponents Client 5
+Artifacts: org.apache.httpcomponents.client5:httpclient5
+Version: 5.5.2
+License: Apache License, Version 2.0
+URL: https://hc.apache.org/httpcomponents-client-5.5.x/5.5.2/httpclient5/
+--------------------------------------------------------------------------------
+Component: Apache HttpComponents Core 5
+Artifacts: org.apache.httpcomponents.core5:httpcore5
+         org.apache.httpcomponents.core5:httpcore5-h2
+Version: 5.3.6
+License: Apache License, Version 2.0
+URL: https://hc.apache.org/httpcomponents-core-5.3.x/5.3.6/httpcore5/
+     https://hc.apache.org/httpcomponents-core-5.3.x/5.3.6/httpcore5-h2/
+--------------------------------------------------------------------------------
+Component: Apache James Mime4j
+Artifacts: org.apache.james:apache-mime4j-core
+         org.apache.james:apache-mime4j-dom
+Version: 0.8.13
+License: Apache-2.0
+URL: http://james.apache.org/mime4j/apache-mime4j-core
+     http://james.apache.org/mime4j/apache-mime4j-dom
+--------------------------------------------------------------------------------
+Component: Apache Log4j 2
+Artifacts: org.apache.logging.log4j:log4j-api
+         org.apache.logging.log4j:log4j-to-slf4j
+Version: 2.24.3
+License: Apache-2.0
+URL: https://logging.apache.org/log4j/2.x/log4j/log4j-api/
+     https://logging.apache.org/log4j/2.x/log4j/log4j-to-slf4j/
+--------------------------------------------------------------------------------
+Component: Apache OpenNLP Tools
+Artifacts: org.apache.opennlp:opennlp-tools
+Version: 2.3.3
+License: Apache-2.0
+URL: https://www.apache.org/opennlp/opennlp-tools/
+--------------------------------------------------------------------------------
+Component: Apache PDFBox
+Artifacts: org.apache.pdfbox:fontbox
+         org.apache.pdfbox:jbig2-imageio
+         org.apache.pdfbox:jempbox
+         org.apache.pdfbox:pdfbox
+         org.apache.pdfbox:pdfbox-io
+         org.apache.pdfbox:pdfbox-tools
+         org.apache.pdfbox:xmpbox
+Version: fontbox 3.0.7, jbig2-imageio 3.0.4, jempbox 1.8.17, pdfbox 3.0.7, pdfbox-io 3.0.7, pdfbox-tools 3.0.7, xmpbox 3.0.7
+License: Apache License, Version 2.0
+URL: http://pdfbox.apache.org/
+     https://www.apache.org/jbig2-imageio/
+     http://www.apache.org/pdfbox-parent/jempbox/
+     https://www.apache.org/pdfbox-parent/pdfbox/
+     https://www.apache.org/pdfbox-parent/pdfbox-io/
+     https://www.apache.org/pdfbox-parent/pdfbox-tools/
+     https://www.apache.org/pdfbox-parent/xmpbox/
+--------------------------------------------------------------------------------
+Component: Apache POI
+Artifacts: org.apache.poi:poi
+         org.apache.poi:poi-ooxml
+         org.apache.poi:poi-ooxml-full
+         org.apache.poi:poi-ooxml-lite
+         org.apache.poi:poi-ooxml-schemas
+         org.apache.poi:poi-scratchpad
+Version: poi 5.5.0, poi-ooxml 5.5.0, poi-ooxml-full 5.5.0, poi-ooxml-lite 5.5.0, poi-ooxml-schemas 4.1.2, poi-scratchpad 5.5.0
+License: Apache License, Version 2.0
+URL: https://poi.apache.org/
+     http://poi.apache.org/
+--------------------------------------------------------------------------------
+Component: Apache RocketMQ
+Artifacts: org.apache.rocketmq:rocketmq-acl
+         org.apache.rocketmq:rocketmq-client
+         org.apache.rocketmq:rocketmq-common
+         org.apache.rocketmq:rocketmq-proto
+         org.apache.rocketmq:rocketmq-remoting
+         org.apache.rocketmq:rocketmq-rocksdb
+         org.apache.rocketmq:rocketmq-srvutil
+Version: rocketmq-acl 5.3.1, rocketmq-client 5.3.1, rocketmq-common 5.3.1, rocketmq-proto 2.0.3, rocketmq-remoting 5.3.1, rocketmq-rocksdb 1.0.2, rocketmq-srvutil 5.3.1
+License: Apache License 2.0 (GNU General Public License, version 2)
+URL: http://rocketmq.apache.org/rocketmq-acl/
+     http://rocketmq.apache.org/rocketmq-client/
+     http://rocketmq.apache.org/rocketmq-common/
+     https://www.apache.org/rocketmq-proto/
+     http://rocketmq.apache.org/rocketmq-remoting/
+     https://rocksdb.org
+     http://rocketmq.apache.org/rocketmq-srvutil/
+(Note: rocketmq-rocksdb is dual-licensed under Apache License 2.0 and GPL v2; Apache License 2.0 selected as more permissive. All other RocketMQ modules are licensed under Apache License 2.0.)
+--------------------------------------------------------------------------------
+Component: Apache Seata
+Artifacts: org.apache.seata:seata-all
+         org.apache.seata:seata-spring-autoconfigure-client
+         org.apache.seata:seata-spring-autoconfigure-core
+         org.apache.seata:seata-spring-boot-starter
+Version: 2.5.0
+License: Apache License, Version 2.0
+URL: https://seata.apache.org
+--------------------------------------------------------------------------------
+Component: Apache SkyWalking APM Toolkit (Logback 1.x)
+Artifacts: org.apache.skywalking:apm-toolkit-logback-1.x
+Version: 9.6.0
+License: The Apache Software License, Version 2.0
+URL: https://github.com/apache/skywalking-java/apm-application-toolkit/apm-toolkit-logback-1.x
+--------------------------------------------------------------------------------
+Component: Apache Tika
+Artifacts: org.apache.tika:tika-core
+         org.apache.tika:tika-parser-apple-module
+         org.apache.tika:tika-parser-audiovideo-module
+         org.apache.tika:tika-parser-cad-module
+         org.apache.tika:tika-parser-code-module
+         org.apache.tika:tika-parser-crypto-module
+         org.apache.tika:tika-parser-digest-commons
+         org.apache.tika:tika-parser-font-module
+         org.apache.tika:tika-parser-html-module
+         org.apache.tika:tika-parser-image-module
+         org.apache.tika:tika-parser-mail-commons
+         org.apache.tika:tika-parser-mail-module
+         org.apache.tika:tika-parser-microsoft-module
+         org.apache.tika:tika-parser-miscoffice-module
+         org.apache.tika:tika-parser-news-module
+         org.apache.tika:tika-parser-ocr-module
+         org.apache.tika:tika-parser-pdf-module
+         org.apache.tika:tika-parser-pkg-module
+         org.apache.tika:tika-parser-text-module
+         org.apache.tika:tika-parser-webarchive-module
+         org.apache.tika:tika-parser-xml-module
+         org.apache.tika:tika-parser-xmp-commons
+         org.apache.tika:tika-parser-zip-commons
+         org.apache.tika:tika-parsers-standard-package
+Version: 3.3.0
+License: Apache-2.0
+URL: https://tika.apache.org/
+     https://tika.apache.org/tika-parser-apple-module/
+     https://tika.apache.org/tika-parser-audiovideo-module/
+     https://tika.apache.org/tika-parser-cad-module/
+     https://tika.apache.org/tika-parser-code-module/
+     https://tika.apache.org/tika-parser-crypto-module/
+     https://tika.apache.org/tika-parser-digest-commons/
+     https://tika.apache.org/tika-parser-font-module/
+     https://tika.apache.org/tika-parser-html-module/
+     https://tika.apache.org/tika-parser-image-module/
+     https://tika.apache.org/tika-parser-mail-commons/
+     https://tika.apache.org/tika-parser-mail-module/
+     https://tika.apache.org/tika-parser-microsoft-module/
+     https://tika.apache.org/tika-parser-miscoffice-module/
+     https://tika.apache.org/tika-parser-news-module/
+     https://tika.apache.org/tika-parser-ocr-module/
+     https://tika.apache.org/tika-parser-pdf-module/
+     https://tika.apache.org/tika-parser-pkg-module/
+     https://tika.apache.org/tika-parser-text-module/
+     https://tika.apache.org/tika-parser-webarchive-module/
+     https://tika.apache.org/tika-parser-xml-module/
+     https://tika.apache.org/tika-parser-xmp-commons/
+     https://tika.apache.org/tika-parser-zip-commons/
+     https://tika.apache.org/tika-parsers/tika-parsers-standard/tika-parsers-standard-package/
+--------------------------------------------------------------------------------
+Component: Apache Tomcat Annotations API
+Artifacts: org.apache.tomcat:annotations-api
+Version: 6.0.53
+License: Apache License, Version 2.0
+URL: http://tomcat.apache.org/
+--------------------------------------------------------------------------------
+Component: Apache Tomcat Embed
+Artifacts: org.apache.tomcat.embed:tomcat-embed-core
+         org.apache.tomcat.embed:tomcat-embed-el
+         org.apache.tomcat.embed:tomcat-embed-websocket
+Version: 10.1.54
+License: Apache License, Version 2.0
+URL: https://tomcat.apache.org/
+--------------------------------------------------------------------------------
+Component: Apache Velocity - Engine
+Artifacts: org.apache.velocity:velocity-engine-core
+Version: 2.4.1
+License: Apache-2.0
+URL: http://velocity.apache.org/engine/devel/velocity-engine-core/
+--------------------------------------------------------------------------------
+Component: Apache XmlBeans
+Artifacts: org.apache.xmlbeans:xmlbeans
+Version: 5.3.0
+License: The Apache Software License, Version 2.0
+URL: https://xmlbeans.apache.org/
+--------------------------------------------------------------------------------
+Component: Apache XML Graphics (Batik & Commons)
+Artifacts: org.apache.xmlgraphics:batik-constants
+         org.apache.xmlgraphics:batik-css
+         org.apache.xmlgraphics:batik-i18n
+         org.apache.xmlgraphics:batik-shared-resources
+         org.apache.xmlgraphics:batik-util
+         org.apache.xmlgraphics:xmlgraphics-commons
+Version: batik-* 1.19, xmlgraphics-commons 2.11
+License: The Apache Software License, Version 2.0
+URL: http://xmlgraphics.apache.org/batik/batik-constants/
+     http://xmlgraphics.apache.org/batik/batik-css/
+     http://xmlgraphics.apache.org/batik/batik-i18n/
+     http://xmlgraphics.apache.org/batik/batik-shared-resources/
+     http://xmlgraphics.apache.org/batik/batik-util/
+     http://xmlgraphics.apache.org/commons/
+--------------------------------------------------------------------------------
+Component: AspectJ Weaver
+Artifacts: org.aspectj:aspectjweaver
+Version: 1.9.25.1
+License: Eclipse Public License - v 2.0
+URL: https://www.eclipse.org/aspectj/
+--------------------------------------------------------------------------------
+Component: Awaitility
+Artifacts: org.awaitility:awaitility
+Version: 4.2.2
+License: Apache 2.0
+URL: http://awaitility.org
+--------------------------------------------------------------------------------
+Component: Bouncy Castle
+Artifacts: org.bouncycastle:bcjmail-jdk18on
+         org.bouncycastle:bcpkix-jdk18on
+         org.bouncycastle:bcprov-jdk18on
+         org.bouncycastle:bcutil-jdk18on
+Version: 1.84
+License: Bouncy Castle Licence
+URL: https://www.bouncycastle.org/download/bouncy-castle-java/
+--------------------------------------------------------------------------------
+Component: Brotli Java Decoder
+Artifacts: org.brotli:dec
+Version: 0.1.2
+License: MIT License
+URL: http://brotli.org/dec
+--------------------------------------------------------------------------------
+Component: Checker Qual
+Artifacts: org.checkerframework:checker-qual
+Version: 3.52.0
+License: The MIT License
+URL: https://checkerframework.org/
+--------------------------------------------------------------------------------
+Component: Animal Sniffer Annotations
+Artifacts: org.codehaus.mojo:animal-sniffer-annotations
+Version: 1.21
+License: MIT license
+URL: https://www.mojohaus.org/animal-sniffer/animal-sniffer-annotations
+--------------------------------------------------------------------------------
+Component: JHighlight
+Artifacts: org.codelibs:jhighlight
+Version: 1.1.1
+License: CDDL, v1.0 (LGPL, v2.1 or later)
+URL: https://github.com/codelibs/jhighlight
+(Note: Dual-licensed under CDDL v1.0 and LGPL v2.1 (or later); LGPL v2.1 selected as more permissive, permitting dynamic linking with proprietary software.)
+--------------------------------------------------------------------------------
+Component: commonmark-java core
+Artifacts: org.commonmark:commonmark
+Version: 0.27.1
+License: BSD-2-Clause
+URL: https://github.com/commonmark/commonmark-java/commonmark
+--------------------------------------------------------------------------------
+Component: dom4j
+Artifacts: org.dom4j:dom4j
+Version: 2.2.0
+License: BSD 3-clause New License
+URL: http://dom4j.github.io/
+--------------------------------------------------------------------------------
+Component: Eclipse Angus (Activation & Mail)
+Artifacts: org.eclipse.angus:angus-activation
+         org.eclipse.angus:jakarta.mail
+Version: angus-activation 2.0.3, jakarta.mail 2.0.5
+License: EDL 1.0 (EPL 2.0) (GPL2 w/ CPE)
+URL: https://github.com/eclipse-ee4j/angus-activation/angus-activation
+     http://eclipse-ee4j.github.io/angus-mail/jakarta.mail
+(Note: angus-activation is licensed under EDL 1.0; jakarta.mail is tri-licensed under EDL 1.0, EPL 2.0 and GPL2 with Classpath Exception. EDL 1.0 (a BSD-style license) is selected as the most permissive option.)
+--------------------------------------------------------------------------------
+Component: Vorbis Java
+Artifacts: org.gagravarr:vorbis-java-core
+         org.gagravarr:vorbis-java-tika
+Version: 0.8
+License: The Apache Software License, Version 2.0
+URL: https://github.com/Gagravarr/VorbisJava
+--------------------------------------------------------------------------------
+Component: JSR 353 (JSON Processing) Default Provider
+Artifacts: org.glassfish:javax.json
+Version: 1.0.4
+License: Dual license consisting of the CDDL v1.1 and GPL v2
+URL: http://jsonp.java.net
+(Note: Dual-licensed under CDDL v1.1 and GPL v2; CDDL v1.1 selected as more permissive for combining with proprietary software.)
+--------------------------------------------------------------------------------
+Component: Eclipse JAXB (Implementation)
+Artifacts: org.glassfish.jaxb:jaxb-core
+         org.glassfish.jaxb:jaxb-runtime
+         org.glassfish.jaxb:txw2
+Version: 4.0.6
+License: Eclipse Distribution License - v 1.0
+URL: https://eclipse-ee4j.github.io/jaxb-ri/
+--------------------------------------------------------------------------------
+Component: GraalVM JavaScript Engine
+Artifacts: org.graalvm.js:js
+         org.graalvm.js:js-language
+Version: 25.0.2
+License: MIT License (Universal Permissive License, Version 1.0)
+URL: https://www.graalvm.org/javascript
+(Note: Dual-licensed under MIT License and UPL 1.0; MIT License selected as more permissive.)
+--------------------------------------------------------------------------------
+Component: GraalVM Polyglot
+Artifacts: org.graalvm.polyglot:polyglot
+Version: 25.0.2
+License: Universal Permissive License, Version 1.0
+URL: https://github.com/oracle/graal
+--------------------------------------------------------------------------------
+Component: GraalVM Regex (Tregex)
+Artifacts: org.graalvm.regex:regex
+Version: 25.0.2
+License: Universal Permissive License, Version 1.0
+URL: http://www.graalvm.org/
+--------------------------------------------------------------------------------
+Component: GraalVM SDK
+Artifacts: org.graalvm.sdk:collections
+         org.graalvm.sdk:graal-sdk
+         org.graalvm.sdk:jniutils
+         org.graalvm.sdk:nativeimage
+         org.graalvm.sdk:word
+Version: 25.0.2
+License: Universal Permissive License, Version 1.0
+URL: https://github.com/oracle/graal
+--------------------------------------------------------------------------------
+Component: GraalVM Shadowed (icu4j, xz)
+Artifacts: org.graalvm.shadowed:icu4j
+         org.graalvm.shadowed:xz
+Version: 25.0.2
+License: Unicode/ICU License, Universal Permissive License, Version 1.0
+URL: http://openjdk.java.net/projects/graal
+(Note: icu4j is licensed under the Unicode/ICU License; xz is licensed under UPL 1.0. Both are permissive licenses; licenses are applied per artifact.)
+--------------------------------------------------------------------------------
+Component: GraalVM Truffle
+Artifacts: org.graalvm.truffle:truffle-api
+         org.graalvm.truffle:truffle-compiler
+         org.graalvm.truffle:truffle-runtime
+Version: 25.0.2
+License: Universal Permissive License, Version 1.0
+URL: http://openjdk.java.net/projects/graal
+--------------------------------------------------------------------------------
+Component: Hamcrest
+Artifacts: org.hamcrest:hamcrest
+Version: 3.0
+License: BSD-3-Clause
+URL: http://hamcrest.org/JavaHamcrest/
+--------------------------------------------------------------------------------
+Component: HdrHistogram
+Artifacts: org.hdrhistogram:HdrHistogram
+Version: 2.2.2
+License: BSD-2-Clause (Public Domain, per Creative Commons CC0)
+URL: http://hdrhistogram.github.io/HdrHistogram
+(Note: Dual-licensed under BSD-2-Clause and CC0 (Public Domain); CC0 / Public Domain selected as the most permissive.)
+--------------------------------------------------------------------------------
+Component: Hibernate Validator Engine
+Artifacts: org.hibernate.validator:hibernate-validator
+Version: 8.0.1.Final
+License: Apache License 2.0
+URL: http://hibernate.org/validator/hibernate-validator
+--------------------------------------------------------------------------------
+Component: HtmlUnit NekoHtml
+Artifacts: org.htmlunit:neko-htmlunit
+Version: 4.11.0
+License: Apache License, Version 2.0
+URL: https://www.htmlunit.org
+--------------------------------------------------------------------------------
+Component: ini4j
+Artifacts: org.ini4j:ini4j
+Version: 0.5.4
+License: Apache 2.0
+URL: http://www.ini4j.org
+--------------------------------------------------------------------------------
+Component: JaCoCo :: Agent
+Artifacts: org.jacoco:org.jacoco.agent
+Version: 0.8.4
+License: Eclipse Public License v1.0
+URL: http://org.jacoco.agent
+--------------------------------------------------------------------------------
+Component: Javassist
+Artifacts: org.javassist:javassist
+Version: 3.20.0-GA, 3.21.0-GA, 3.30.2-GA
+License: Apache License 2.0 (LGPL 2.1) (MPL 1.1)
+URL: http://www.javassist.org/
+         https://www.javassist.org/
+(Note: Tri-licensed under Apache License 2.0, LGPL 2.1 and MPL 1.1; Apache License 2.0 selected as the most permissive.)
+--------------------------------------------------------------------------------
+Component: JBoss Logging 3
+Artifacts: org.jboss.logging:jboss-logging
+Version: 3.6.3.Final
+License: Apache License, Version 2.0
+URL: https://www.jboss.org
+--------------------------------------------------------------------------------
+Component: JDOM
+Artifacts: org.jdom:jdom2
+Version: 2.0.6.1
+License: Similar to Apache License but with the acknowledgment clause removed
+URL: http://www.jdom.org
+--------------------------------------------------------------------------------
+Component: IntelliJ IDEA Annotations
+Artifacts: org.jetbrains:annotations
+Version: 13.0
+License: The Apache Software License, Version 2.0
+URL: http://www.jetbrains.org
+--------------------------------------------------------------------------------
+Component: Kotlin Standard Library
+Artifacts: org.jetbrains.kotlin:kotlin-stdlib
+         org.jetbrains.kotlin:kotlin-stdlib-jdk7
+         org.jetbrains.kotlin:kotlin-stdlib-jdk8
+Version: 1.9.25
+License: The Apache License, Version 2.0
+URL: https://kotlinlang.org/
+--------------------------------------------------------------------------------
+Component: Jodd Util
+Artifacts: org.jodd:jodd-util
+Version: 6.3.0
+License: BSD-2-Clause
+URL: https://util.jodd.org
+--------------------------------------------------------------------------------
+Component: jsoup Java HTML Parser
+Artifacts: org.jsoup:jsoup
+Version: 1.15.4
+License: The MIT License
+URL: https://jsoup.org/
+--------------------------------------------------------------------------------
+Component: JSpecify annotations
+Artifacts: org.jspecify:jspecify
+Version: 1.0.0
+License: The Apache Software License, Version 2.0
+URL: http://jspecify.org/
+--------------------------------------------------------------------------------
+Component: LatencyUtils
+Artifacts: org.latencyutils:LatencyUtils
+Version: 2.0.3
+License: Public Domain, per Creative Commons CC0
+URL: http://latencyutils.github.io/LatencyUtils
+--------------------------------------------------------------------------------
+Component: ip2region
+Artifacts: org.lionsoul:ip2region
+Version: 3.1.1
+License: The Apache Software License, Version 2.0
+URL: https://github.com/lionsoul2014/ip2region
+--------------------------------------------------------------------------------
+Component: LZ4 and xxHash
+Artifacts: org.lz4:lz4-java
+Version: 1.8.0
+License: The Apache Software License, Version 2.0
+URL: https://github.com/lz4/lz4-java
+--------------------------------------------------------------------------------
+Component: MariaDB JDBC Driver
+Artifacts: org.mariadb.jdbc:mariadb-java-client
+Version: 3.5.9
+License: LGPL-2.1-or-later
+URL: https://mariadb.com/kb/en/mariadb/about-mariadb-connector-j/
+--------------------------------------------------------------------------------
+Component: MyBatis
+Artifacts: org.mybatis:mybatis
+         org.mybatis:mybatis-spring
+Version: mybatis 3.5.19, mybatis-spring 3.0.5
+License: The Apache Software License, Version 2.0
+URL: https://www.mybatis.org/mybatis-3/
+     https://www.mybatis.org/spring/
+--------------------------------------------------------------------------------
+Component: MyBatis Dynamic SQL
+Artifacts: org.mybatis.dynamic-sql:mybatis-dynamic-sql
+Version: 1.4.0
+License: The Apache Software License, Version 2.0
+URL: https://www.mybatis.org/mybatis-dynamic-sql/
+--------------------------------------------------------------------------------
+Component: jwarc
+Artifacts: org.netpreserve:jwarc
+Version: 0.35.0
+License: Apache License, Version 2.0
+URL: https://github.com/iipc/jwarc
+--------------------------------------------------------------------------------
+Component: Objenesis
+Artifacts: org.objenesis:objenesis
+Version: 3.4
+License: Apache License, Version 2.0
+URL: https://objenesis.org/objenesis
+--------------------------------------------------------------------------------
+Component: ASM (ObjectWeb)
+Artifacts: org.ow2.asm:asm
+Version: 9.9.1
+License: BSD-3-Clause
+URL: http://asm.ow2.io/
+--------------------------------------------------------------------------------
+Component: OWASP AntiSamy
+Artifacts: org.owasp.antisamy:antisamy
+Version: 1.7.8
+License: BSD-3-Clause
+URL: https://github.com/nahsra/antisamy
+--------------------------------------------------------------------------------
+Component: PostgreSQL JDBC Driver
+Artifacts: org.postgresql:postgresql
+Version: 42.7.10
+License: BSD-2-Clause
+URL: https://jdbc.postgresql.org
+--------------------------------------------------------------------------------
+Component: Project Lombok
+Artifacts: org.projectlombok:lombok
+Version: 1.18.42
+License: The MIT License
+URL: https://projectlombok.org
+--------------------------------------------------------------------------------
+Component: Quartz Scheduler
+Artifacts: org.quartz-scheduler:quartz
+Version: 2.5.2
+License: Apache License, Version 2.0
+URL: https://www.quartz-scheduler.org/
+--------------------------------------------------------------------------------
+Component: Reactive Streams
+Artifacts: org.reactivestreams:reactive-streams
+Version: 1.0.4
+License: MIT-0
+URL: http://www.reactive-streams.org/
+--------------------------------------------------------------------------------
+Component: Redisson
+Artifacts: org.redisson:redisson
+         org.redisson:redisson-spring-boot-starter
+         org.redisson:redisson-spring-data-35
+Version: 3.52.0
+License: Apache v2
+URL: https://redisson.pro
+     https://redisson.pro/redisson-spring-boot-starter
+     https://redisson.pro/redisson-spring-data/redisson-spring-data-35
+--------------------------------------------------------------------------------
+Component: Reflections
+Artifacts: org.reflections:reflections
+Version: 0.9.11
+License: The New BSD License (WTFPL)
+URL: http://github.com/ronmamo/reflections
+(Note: Dual-licensed under the New BSD License and the WTFPL; the WTFPL is selected as the most permissive, effectively placing the code in the public domain.)
+--------------------------------------------------------------------------------
+Component: SLF4J
+Artifacts: org.slf4j:jcl-over-slf4j
+         org.slf4j:jul-to-slf4j
+         org.slf4j:slf4j-api
+Version: 2.0.17
+License: Apache v2, MIT
+URL: http://www.slf4j.org
+(Note: jcl-over-slf4j is licensed under Apache v2; jul-to-slf4j and slf4j-api are licensed under MIT. Both are permissive licenses; licenses are applied per artifact.)
+--------------------------------------------------------------------------------
+Component: MCP Java SDK - Annotations
+Artifacts: org.springaicommunity:mcp-annotations
+Version: 0.9.0
+License: MIT
+URL: https://github.com/spring-ai-community/mcp-annotations
+--------------------------------------------------------------------------------
+Component: springdoc-openapi
+Artifacts: org.springdoc:springdoc-openapi-starter-common
+         org.springdoc:springdoc-openapi-starter-webmvc-api
+         org.springdoc:springdoc-openapi-starter-webmvc-ui
+Version: 2.8.16
+License: The Apache License, Version 2.0
+URL: https://springdoc.org/springdoc-openapi-starter-common/
+     https://springdoc.org/springdoc-openapi-starter-webmvc-api/
+     https://springdoc.org/springdoc-openapi-starter-webmvc-ui/
+--------------------------------------------------------------------------------
+Component: Spring Framework
+Artifacts: org.springframework:spring-aop
+         org.springframework:spring-beans
+         org.springframework:spring-context
+         org.springframework:spring-context-support
+         org.springframework:spring-core
+         org.springframework:spring-expression
+         org.springframework:spring-jcl
+         org.springframework:spring-jdbc
+         org.springframework:spring-messaging
+         org.springframework:spring-oxm
+         org.springframework:spring-tx
+         org.springframework:spring-web
+         org.springframework:spring-webflux
+         org.springframework:spring-webmvc
+         org.springframework:spring-websocket
+Version: 6.2.18
+License: Apache License, Version 2.0
+URL: https://github.com/spring-projects/spring-framework
+--------------------------------------------------------------------------------
+Component: Spring AI
+Artifacts: org.springframework.ai:spring-ai-autoconfigure-mcp-client-common
+         org.springframework.ai:spring-ai-autoconfigure-mcp-client-httpclient
+         org.springframework.ai:spring-ai-autoconfigure-mcp-server-common
+         org.springframework.ai:spring-ai-autoconfigure-mcp-server-webmvc
+         org.springframework.ai:spring-ai-autoconfigure-model-chat-client
+         org.springframework.ai:spring-ai-autoconfigure-model-chat-observation
+         org.springframework.ai:spring-ai-autoconfigure-model-embedding-observation
+         org.springframework.ai:spring-ai-autoconfigure-model-image-observation
+         org.springframework.ai:spring-ai-autoconfigure-model-tool
+         org.springframework.ai:spring-ai-autoconfigure-retry
+         org.springframework.ai:spring-ai-client-chat
+         org.springframework.ai:spring-ai-commons
+         org.springframework.ai:spring-ai-deepseek
+         org.springframework.ai:spring-ai-mcp
+         org.springframework.ai:spring-ai-mcp-annotations
+         org.springframework.ai:spring-ai-model
+         org.springframework.ai:spring-ai-openai
+         org.springframework.ai:spring-ai-pgvector-store
+         org.springframework.ai:spring-ai-rag
+         org.springframework.ai:spring-ai-retry
+         org.springframework.ai:spring-ai-starter-mcp-client
+         org.springframework.ai:spring-ai-starter-mcp-server
+         org.springframework.ai:spring-ai-starter-mcp-server-webmvc
+         org.springframework.ai:spring-ai-template-st
+         org.springframework.ai:spring-ai-vector-store
+         org.springframework.ai:spring-ai-zhipuai
+Version: 1.1.8
+License: Apache 2.0
+URL: https://github.com/spring-projects/spring-ai
+--------------------------------------------------------------------------------
+Component: Spring Boot
+Artifacts: org.springframework.boot:spring-boot
+         org.springframework.boot:spring-boot-actuator
+         org.springframework.boot:spring-boot-actuator-autoconfigure
+         org.springframework.boot:spring-boot-autoconfigure
+         org.springframework.boot:spring-boot-configuration-metadata
+         org.springframework.boot:spring-boot-configuration-processor
+         org.springframework.boot:spring-boot-properties-migrator
+         org.springframework.boot:spring-boot-starter
+         org.springframework.boot:spring-boot-starter-actuator
+         org.springframework.boot:spring-boot-starter-aop
+         org.springframework.boot:spring-boot-starter-cache
+         org.springframework.boot:spring-boot-starter-data-redis
+         org.springframework.boot:spring-boot-starter-jdbc
+         org.springframework.boot:spring-boot-starter-json
+         org.springframework.boot:spring-boot-starter-logging
+         org.springframework.boot:spring-boot-starter-mail
+         org.springframework.boot:spring-boot-starter-reactor-netty
+         org.springframework.boot:spring-boot-starter-tomcat
+         org.springframework.boot:spring-boot-starter-validation
+         org.springframework.boot:spring-boot-starter-web
+         org.springframework.boot:spring-boot-starter-webflux
+         org.springframework.boot:spring-boot-starter-websocket
+Version: 3.5.14
+License: Apache License, Version 2.0
+URL: https://spring.io/projects/spring-boot
+--------------------------------------------------------------------------------
+Component: Spring Cloud
+Artifacts: org.springframework.cloud:spring-cloud-commons
+         org.springframework.cloud:spring-cloud-context
+         org.springframework.cloud:spring-cloud-function-context
+         org.springframework.cloud:spring-cloud-function-core
+         org.springframework.cloud:spring-cloud-gateway-server
+         org.springframework.cloud:spring-cloud-loadbalancer
+         org.springframework.cloud:spring-cloud-openfeign-core
+         org.springframework.cloud:spring-cloud-starter
+         org.springframework.cloud:spring-cloud-starter-bootstrap
+         org.springframework.cloud:spring-cloud-starter-gateway
+         org.springframework.cloud:spring-cloud-starter-loadbalancer
+         org.springframework.cloud:spring-cloud-starter-openfeign
+         org.springframework.cloud:spring-cloud-stream
+Version: spring-cloud-commons 4.3.2, spring-cloud-context 4.3.2, spring-cloud-function-context 4.3.2, spring-cloud-function-core 4.3.2, spring-cloud-gateway-server 4.3.4, spring-cloud-loadbalancer 4.3.2, spring-cloud-openfeign-core 4.3.2, spring-cloud-starter 4.3.2, spring-cloud-starter-bootstrap 4.3.2, spring-cloud-starter-gateway 4.3.4, spring-cloud-starter-loadbalancer 4.3.2, spring-cloud-starter-openfeign 4.3.2, spring-cloud-stream 4.3.2
+License: Apache License, Version 2.0
+URL: https://projects.spring.io/spring-cloud/spring-cloud-commons/
+     https://projects.spring.io/spring-cloud/spring-cloud-context/
+     https://github.com/spring-cloud/spring-cloud-function/spring-cloud-function-context
+     https://github.com/spring-cloud/spring-cloud-function/spring-cloud-function-core
+     https://github.com/spring-cloud/spring-cloud-gateway/spring-cloud-gateway-server
+     https://projects.spring.io/spring-cloud/spring-cloud-loadbalancer/
+     https://github.com/spring-cloud/spring-cloud-openfeign/spring-cloud-openfeign-core
+     https://projects.spring.io/spring-cloud
+     https://projects.spring.io/spring-cloud
+     https://github.com/spring-cloud/spring-cloud-stream/spring-cloud-stream-core/spring-cloud-stream
+--------------------------------------------------------------------------------
+Component: Spring Data
+Artifacts: org.springframework.data:spring-data-commons
+         org.springframework.data:spring-data-keyvalue
+         org.springframework.data:spring-data-redis
+Version: 3.5.11
+License: Apache License, Version 2.0
+URL: https://spring.io/projects/spring-data
+     https://www.spring.io/spring-data/spring-data-keyvalue
+     https://spring.io/projects/spring-data-redis
+--------------------------------------------------------------------------------
+Component: Spring Integration
+Artifacts: org.springframework.integration:spring-integration-core
+         org.springframework.integration:spring-integration-jmx
+Version: 6.5.8
+License: Apache License, Version 2.0
+URL: https://github.com/spring-projects/spring-integration
+--------------------------------------------------------------------------------
+Component: Spring Retry
+Artifacts: org.springframework.retry:spring-retry
+Version: 2.0.12
+License: Apache 2.0
+URL: https://github.com/spring-projects/spring-retry
+--------------------------------------------------------------------------------
+Component: Spring Security Crypto
+Artifacts: org.springframework.security:spring-security-crypto
+Version: 6.5.10
+License: Apache License, Version 2.0
+URL: https://spring.io/projects/spring-security
+--------------------------------------------------------------------------------
+Component: JMatIO
+Artifacts: org.tallison:jmatio
+Version: 1.5
+License: BSD
+URL: https://github.com/tballison/jmatio
+--------------------------------------------------------------------------------
+Component: XZ for Java
+Artifacts: org.tukaani:xz
+Version: 1.12
+License: 0BSD
+URL: https://tukaani.org/xz/java.html
+--------------------------------------------------------------------------------
+Component: WebJars (Swagger UI, webjars-locator-lite)
+Artifacts: org.webjars:swagger-ui
+         org.webjars:webjars-locator-lite
+Version: swagger-ui 5.32.0, webjars-locator-lite 1.1.3
+License: Apache-2.0, MIT
+URL: https://www.webjars.org
+     https://webjars.org
+(Note: swagger-ui is licensed under Apache-2.0; webjars-locator-lite is licensed under MIT. Both are permissive licenses; licenses are applied per artifact.)
+--------------------------------------------------------------------------------
+Component: snappy-java
+Artifacts: org.xerial.snappy:snappy-java
+Version: 1.1.10.8
+License: Apache-2.0
+URL: https://github.com/xerial/snappy-java
+--------------------------------------------------------------------------------
+Component: SnakeYAML
+Artifacts: org.yaml:snakeyaml
+Version: 2.4
+License: Apache License, Version 2.0
+URL: https://bitbucket.org/snakeyaml/snakeyaml
+--------------------------------------------------------------------------------
+Component: Jackson (core & databind)
+Artifacts: tools.jackson.core:jackson-core
+         tools.jackson.core:jackson-databind
+Version: 3.0.1
+License: The Apache Software License, Version 2.0
+URL: https://github.com/FasterXML/jackson-core
+     https://github.com/FasterXML/jackson
+--------------------------------------------------------------------------------
+Component: Xerces2-j
+Artifacts: xerces:xercesImpl
+Version: 2.12.2
+License: The Apache Software License, Version 2.0
+URL: https://xerces.apache.org/xerces2-j/
+--------------------------------------------------------------------------------
+Component: XML Commons External Components (XML APIs)
+Artifacts: xml-apis:xml-apis
+         xml-apis:xml-apis-ext
+Version: xml-apis 1.4.01, xml-apis-ext 1.3.04
+License: The Apache Software License, Version 2.0 (The SAX License) (The W3C License)
+URL: http://xml.apache.org/commons/components/external/
+(Note: Multi-licensed under the Apache Software License 2.0, the SAX License and the W3C License; Apache Software License 2.0 selected as the most permissive.)
+--------------------------------------------------------------------------------
+Component: XML Pull Parsing API
+Artifacts: xmlpull:xmlpull
+Version: 1.1.3.1
+License: Public Domain
+URL: http://www.xmlpull.org
+--------------------------------------------------------------------------------
+NOTICE:
+The inclusion of third-party software components in this distribution does not imply endorsement or affiliation with their authors or licensors. All third-party trademarks, logos, and copyrights are the property of their respective owners.

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <artifactId>kingcmaioa-dependencies</artifactId>
+        <groupId>com.kingcmaioa</groupId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+
+    <artifactId>kingcmaioa-scheduletask-starter</artifactId>
+    <packaging>pom</packaging>
+    <version>7.0.0-RELEASE</version>
+
+    <description>任务调度项目，集成xxl-job</description>
+
+    <modules>
+        <module>xxl-job-core</module>
+        <module>xxl-job-admin</module>
+        <module>xxl-job-default-handler</module>
+    </modules>
+
+    <properties>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+        </dependency>
+    </dependencies>
+
+</project>

@@ -1,0 +1,27 @@
+{
+	"string": [{
+			"name": "app_name",
+			"value": "kingcmaioa java vue3"
+		},
+		{
+			"name": "Voice",
+			"value": "用于语音聊天"
+		},
+		{
+			"name": "Camera",
+			"value": "用于拍照"
+		},
+		{
+			"name": "permissionsReason",
+			"value": "用于发送当前位置"
+		},
+		{
+			"name": "SaveFile",
+			"value": "用于保存下载后的文件"
+		},
+		{
+			"name": "mkdir",
+			"value": "用于创建目录"
+		}
+	]
+}

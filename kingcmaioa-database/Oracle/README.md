@@ -1,0 +1,15 @@
+
+> 兼容 Oracle 11g，适用于 `7.0.x` 版本
+
+## 目录说明
+
+- kingcmaioa_db_init.sql 初始库，含DEMO数据
+- kingcmaioa_db_init_null.sql 初始库，不含DEMO数据
+- kingcmaioa_flow_init.sql 工作流引擎初始库
+- kingcmaioa_ssomgt_init.sql YmUIAM统一认证管理系统初始库脚本
+- KINGCMAIOA_SUNDIAL_INIT.sql .NET版本任务调度初始库
+- kingcmaioa_tenant_init.sql 租户管理初始库
+- kingcmaioa_tenantmgt_init.sql YmTenant企业租户管理系统初始库脚本
+- KINGCMAIOA_XXJOB_INIT.sql Java版本任务调度初始脚本
+- KINGCMAIOA-Oracle.sql 多租户创库脚本（请勿重命名，无需导入数据库）
+- Update 更新脚本 (按时间顺序执行)

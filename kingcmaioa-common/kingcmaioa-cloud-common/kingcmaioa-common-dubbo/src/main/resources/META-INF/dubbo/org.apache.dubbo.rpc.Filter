@@ -1,0 +1,2 @@
+kingcmaioaDubboToken=com.kingcmaioa.filter.MyDubboTokenFilter
+kingcmaioaDubboRequest=com.kingcmaioa.filter.MyDubboRequestFilter

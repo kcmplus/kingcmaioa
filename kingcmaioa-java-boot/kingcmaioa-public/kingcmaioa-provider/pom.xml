@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <artifactId>kingcmaioa-java-boot</artifactId>
+        <groupId>com.kingcmaioa</groupId>
+        <version>7.0.0-RELEASE</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+
+    <artifactId>kingcmaioa-provider</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-all</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-permission-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-system-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-message-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-flowable-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-extend-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-file-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-visualdev-base-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-visualdev-onlinedev-entity</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.kingcmaioa</groupId>
+            <artifactId>kingcmaioa-common-sms</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <artifactId>kingcmaioa-common-scheduletask</artifactId>
+            <groupId>com.kingcmaioa</groupId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <artifactId>oapi-sdk</artifactId>
+            <groupId>com.larksuite.oapi</groupId>
+        </dependency>
+    </dependencies>
+
+
+
+</project>

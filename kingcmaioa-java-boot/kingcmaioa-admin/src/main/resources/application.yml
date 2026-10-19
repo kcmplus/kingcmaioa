@@ -1,0 +1,199 @@
+# ==============================================================================
+# 智能oa工作台 核心配置文件
+# 包含：Spring框架配置、系统域名、文件存储、多租户、功能限制、安全、日志等核心配置
+# 环境区分：dev(开发)、test(测试)、preview(预生产)、prod(生产)
+# ==============================================================================
+spring:
+  # 应用基本配置
+  application:
+    name: kingcmaioa-java-boot # 应用名称，用于服务注册/发现、日志目录等标识
+  profiles:
+    # 指定激活的环境配置文件（默认加载 application-{active}.yml）
+    # 可选值：dev(开发环境-默认)、test(测试环境)、preview(预生产)、prod(生产环境)
+    active: dev
+  # 文件上传配置（Spring Servlet 多文件上传）
+  servlet:
+    multipart:
+      max-file-size: 2048MB    # 单个上传文件大小限制（供应商附件等大文件场景放开限制）
+      max-request-size: 2048MB # 单次请求总文件大小限制（供应商附件等大文件场景放开限制）
+      enabled: true           # 启用分段上传支持
+  # Spring MVC 核心配置
+  mvc:
+    # ===================== 只允许前端域名访问-Start =====================
+    #    csrf-origins: ${config.FrontDomain} # CSRF跨域请求伪造防护
+    #    # 跨域资源共享(CORS)配置
+    #    cors:
+    #      allowed-origins: ${config.FrontDomain} # 允许跨域的域名
+    #      allowed-methods: "*"  # 允许的HTTP请求方法（GET/POST/PUT/DELETE等）
+    #      allowed-headers: "*"  # 允许的请求头（Content-Type/Authorization等）
+    #      options-max-age: 18000  # OPTIONS预检请求缓存时长（秒）
+    # ===================== 只允许前端域名访问-End =====================
+    # ===================== 允许所有域名访问-Start =====================
+    # 跨域资源共享(CORS)配置
+    cors:
+      allowed-origin-patterns: '**'  # 允许跨域的域名正则匹配（** 表示全部匹配，适配带凭据的跨域请求）
+      allowed-methods: "*"  # 允许的HTTP请求方法（GET/POST/PUT/DELETE等）
+      allowed-headers: "*"  # 允许的请求头（Content-Type/Authorization等）
+      options-max-age: 18000  # OPTIONS预检请求缓存时长（秒）
+    # ===================== 允许所有域名访问-End =====================
+    # HTTP响应头安全配置
+    headers:
+      server-name: ''  # 自定义Server响应头（为空则不返回）
+      x-frame-options: sameorigin  # 允许同域名下的frame嵌套（防止点击劫持） DISABLED, DENY, SAMEORIGIN
+      x-content-type-options: disabled  # 关闭MIME类型嗅探（提升安全性） DISABLED, NOSNIFF
+      x-xss-protection: enabled_mode_block  # 启用XSS防护并拦截攻击 DISABLED, ENABLED, ENABLED_MODE_BLOCK
+    # 隐式HTTP方法转换（支持表单提交PUT/DELETE）
+    hiddenmethod:
+      filter:
+        enabled: true # 默认开启，适配表单不支持PUT/DELETE的场景
+  # Jackson JSON序列化/反序列化配置
+  jackson:
+    # write-dates-as-timestamps 需要改为false才生效
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8 # 时区配置（东八区，适配国内时间）
+    serialization:
+      fail-on-empty-beans: false
+      write-dates-as-timestamps: true # 日期类型序列化为时间戳（毫秒）
+    parser:
+      allow-single-quotes: true
+  main:
+    allow-bean-definition-overriding: true # 允许同名Bean覆盖（默认开启）
+    allow-circular-references: false # 禁止Bean循环依赖（默认关闭，降低耦合）
+# 自定义业务配置（系统核心参数）
+config:
+  # ------------------------------ 域名配置（各端/服务访问地址） ------------------------------
+  ApiDomain: http://127.0.0.1:30000 # 后端接口域名（消息跳转、第三方登录回调、工作流数据流转）
+  FrontDomain: http://127.0.0.1:3000 # 前端页面域名（Web端访问地址）
+  AppDomain: http://127.0.0.1:8080 # APP/H5端访问域名
+  FlowDomain: http://127.0.0.1:31000 # 流程引擎服务(kingcmaioa-workflow)接口地址
+  ReportDomain: http://127.0.0.1:32000 # Univer报表服务(kingcmaioa-java-datareport-univer)接口地址
+  OldReportDomain: http://127.0.0.1:30007 # UReport报表服务(kingcmaioa-datareport)接口地址（兼容历史功能）
+
+  # ------------------------------ 静态资源目录映射 ------------------------------
+  WebAnnexFilePath: WebAnnexFile       # 网页附件存储目录
+  DataBackupFilePath: DataBackupFile   # 数据备份文件存储目录
+  TemporaryFilePath: TemporaryFile     # 临时文件存储目录
+  SystemFilePath: SystemFile           # 系统级文件存储目录
+  TemplateFilePath: TemplateFile       # 模板文件存储目录
+  EmailFilePath: EmailFile             # 邮件附件存储目录
+  DocumentFilePath: DocumentFile       # 文档文件存储目录
+  DocumentPreviewPath: DocumentPreview # 文档预览临时目录
+  UserAvatarFilePath: UserAvatar       # 用户头像存储目录
+  IMContentFilePath: IMContentFile     # 即时通讯内容文件目录
+  CodeTempPath: CodeTemp               # 代码生成临时目录
+  TemplateCodePathVue3: TemplateCodeVue3       # 模板代码存储目录
+  ZipPackagePath: ZipFileTemp          # ZIP打包文件夹
+  SignaturePath: Signature             # 电子签章路径
+  BiVisualPath: BiVisualPath           # BI可视化文件存储目录
+  AiFilePath: AiFile                   # AI文件目录
+  ProjectLogoFilePath: ProjectLogo     # 内置项目Logo目录
+  AvatarFilePath: Avatar               # 内置头像目录
+  AiModelIconFilePath: AiModelIcon     # 内置AILogo目录
+  DatabaseIconFilePath: DatabaseIcon   # 内置数据库Logo目录
+
+  # ------------------------------ 文件上传/预览限制 ------------------------------
+  DocumentFileType: txt,doc,docx,odt,rtf,html,md,epub,mobi,xls,xlsx,ppt,pptx,csv # 文档中心允许的文档类型
+  ImageFileType: jpg,gif,png,bmp,jpeg,tiff,webp,svg,heif,heic,raw,ico,psd # 文档中心允许的图片类型
+  AllowUploadFileType: jpg,gif,png,bmp,jpeg,doc,docx,ppt,pptx,xls,xlsx,pdf,txt,rar,zip,csv,mp3,aac,svg,html  # 允许上传的文件类型（逗号分隔，限制后缀名）
+  AllowPreviewFileType: doc,docx,xls,xlsx,ppt,pptx,pdf,jpg,gif,png,bmp,jpeg,txt  # 允许在线预览的文件类型（逗号分隔）
+  PreviewType: kkfile  # 文件预览方式：1.yozo(永中) 2.kkfile(默认)
+  kkFileUrl: http://127.0.0.1:30090/FileServer/ # kkfile预览服务接口地址
+
+  # ------------------------------ 多租户配置 ------------------------------
+  MultiTenancy: false # 是否开启多租户模式（true=开启，false=关闭）
+  MultiTenancyUrl: http://127.0.0.1:30006/api/tenant/DbName/ # 多租户服务（kingcmaioa-java-tenant）接口地址
+  # MultiTenancyUrl: http://127.0.0.1:30013/api/Saas/tenant/ # YM企业多租户模式接口地址（备用）
+  MultiTenancyVersion: 1 # 多租户版本：1=多租户模式（kingcmaioa-java-tenant），2=YM企业多租户模式
+  MultiTenancyAppCode:  # YM企业多租户模式下的应用编码（开启新租户时必填）：应用唯一编码
+  MultiTenantIgnoreTable:  # 库隔离、字段隔离拼接租户忽略表, 多表使用[,]分割
+
+  # ------------------------------ 系统信息&错误反馈 ------------------------------
+  SoftName: kingcmaioa-java-boot       # 项目标识名（英文）
+  SoftFullName: 智能oa工作台   # 项目全称（中文）
+  SoftVersion: V7.0.0            # 系统版本号
+  Email: surrpot@kcm123.com  # 系统错误报告接收邮箱
+
+  # ------------------------------ APP配置 ------------------------------
+  AppVersion: V7.0.0    # APP版本号
+  AppUpdateContent: ;   # APP更新说明（分号分隔）
+
+  # ------------------------------ 永中Office在线预览配置 ------------------------------
+  YozoDomain: //dcsapi.com/          # 永中API域名
+  YozoDomainKey: 57462250284462899305150 # 域名授权Key
+  YozoCloudDomain: //dmc.yozocloud.cn # 永中云预览域名
+  YozoAppId: yozoAgR41jgC0062        # 永中应用ID
+  YozoAppKey: fc3134a9ba8bc6f4c69d635f9adf # 永中应用秘钥
+  YozoEditDomain: //eic.yozocloud.cn # 永中云编辑域名
+
+  # ------------------------------ 系统功能配置 ------------------------------
+  EnableLogicDelete: false # 逻辑删除兼容配置（已弃用，改用mybatis-plus配置）
+  CodeCertificateTimeout: 180 # 验证码有效期（秒）
+  check-file-pdf: false # 是否校验上传PDF文件的安全性（防恶意脚本）
+
+# ==============================================================================
+# 安全配置（security前缀）
+# 涵盖加密、接口鉴权、接口加密等
+# ==============================================================================
+security:
+  security-key: EY8WePvjM5GGwQzn # AES加密秘钥（接口加密/数据脱敏）
+  enable-pre-auth: true # 是否开启接口前置鉴权（Token/权限校验）
+  enable-rest-encrypt: true # 是否开启接口参数加密（请求/响应加密）
+
+# ==============================================================================
+# 事件配置（event前缀）
+# 系统事件发布/监听模式配置
+# ==============================================================================
+event:
+  # 事件发布渠道：local(本地)、redis(redis广播)、mq(消息队列)
+  event-publish-type: redis
+  # Redis监听模式：current(当前实例)、all(所有实例)
+  redis-publish-type: current
+
+# ==============================================================================
+# 网关配置（gateway前缀）
+# 接口黑白名单、IP白名单等访问控制
+# ==============================================================================
+gateway:
+  block-url: # 禁止访问的接口列表（示例：/api/admin/**）
+  ## 配置示例
+  # 放行这个接口
+  #- /api/message/Notice
+  # 放行Users后面一级接口
+  #- /api/permission/Users/*
+  # 放行Login后面所有层级的接口
+  #- /api/oauth/Login/**
+  # 不验证Token, 放行接口（默认记录日志）
+  white-url: # 免Token校验的放行接口（默认记录访问日志）
+  ## 配置示例：
+  # - /api/message/Notice # 放行单个接口
+  # - /api/permission/Users/* # 放行Users下一级接口
+  # - /api/oauth/Login/** # 放行Login下所有层级接口
+  exclude-url: # 免Token且不记录日志的放行接口
+  white-ip: # 允许访问block-url的IP白名单（支持网段，如192.168.）
+  ## 配置示例：
+  # - 192.168.
+  # - 127.0.0.1
+  app-secret-url: # 使用用户个人中心的AppSecret验证的接口
+    - ${spring.ai.mcp.server.streamable-http.mcp-endpoint}
+    - ${spring.ai.mcp.server.sse-endpoint}
+    - ${spring.ai.mcp.server.sse-message-endpoint}
+
+# ==============================================================================
+# 日志配置
+# 包含日志框架、级别、存储路径等
+# ==============================================================================
+logging:
+  config: classpath:logback-spring.xml # 日志框架配置文件（logback）
+  level:
+    # 第三方包日志级别定制（降低Redis相关日志冗余）
+    org.redisson.command.RedisExecutor: ERROR
+    org.springframework.data.redis.core.RedisConnectionUtils: ERROR
+    # Druid连接池SQL日志（解除注释可打印SQL语句）
+    druid.sql.Statement: debug
+    # druid.sql.DataSource: debug
+    # druid.sql.Connection: debug
+    # druid.sql.ResultSet: debug
+log:
+  level:
+    root: info # 根日志级别（TRACE/DEBUG/INFO/WARN/ERROR）
+  path: log/${spring.application.name} # 日志文件存储路径（基于应用名）

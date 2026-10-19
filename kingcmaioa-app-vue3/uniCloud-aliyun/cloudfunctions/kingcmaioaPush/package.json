@@ -1,0 +1,8 @@
+{
+  "name": "kingcmaioaPush",
+  "dependencies": {},
+  "extensions": {
+    "uni-cloud-push": {},
+    "uni-cloud-jql": {}
+  }
+}

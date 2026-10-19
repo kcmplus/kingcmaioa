@@ -1,0 +1,1998 @@
+##通用参数
+#parse("PublicMacro/ConstantMarco.vm")
+#ConstantParams()
+##  编辑-表单渲染通用模块
+#macro(FormRendering)
+#foreach($fieLdsModel in ${context.form})
+    #set($kingcmaioaKey = "${fieLdsModel.kingcmaioaKey}")
+    #set($isEnd = "${fieLdsModel.isEnd}")
+    #set($formModel = ${fieLdsModel.formModel})
+    #set($config=$formModel.config)
+    #set($span=$config.span)
+    #set($outermost = ${formModel.outermost})
+    #set($borderType = ${formModel.borderType})
+    #set($borderColor = ${formModel.borderColor})
+    #set($borderWidth = ${formModel.borderWidth})
+    #set($pcshow = $config.pc)
+    #if(${kingcmaioaKey}=='row' && $pcshow == true)
+        #if(${isEnd}=='0')
+        <a-col :span="${formModel.span}" class="ant-col-item">
+        <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+        #else
+        </a-row>
+        </a-col>
+        #end
+    #elseif(${kingcmaioaKey}=='card' && $pcshow == true)
+        #if(${isEnd}=='0')
+        <a-col  #if(${span}) :span="${span}" #else :span="24" #end class="ant-col-item">
+        <a-card class="mb-20"   #if(${formModel.shadow}=='hover') hoverable #end>
+            #if(${formModel.header} || ${formModel.headerI18nCode})
+                <template #title>#if(${formModel.headerI18nCode}) {{$t('${formModel.headerI18nCode}','${formModel.header}')}} #else ${formModel.header} #end
+                    #if((${formModel.header} || ${formModel.headerI18nCode}) && ( ${config.tipLabel} ||  ${config.tipLabelI18nCode}))
+                        <BasicHelp #if(${config.tipLabelI18nCode}) :text="$t('${config.tipLabelI18nCode}','${config.tipLabel}')" #else text="${config.tipLabel}" #end  />
+                    #end
+                </template>
+            #end
+            <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+        #else
+            </a-row>
+        </a-card>
+        </a-col>
+        #end
+    #elseif(${kingcmaioaKey}=='tab' && $pcshow == true)
+        #set($tabs = "a-tabs")
+        #if(${outermost}=='1')
+            #set($tabs = "a-tab-pane")
+        #end
+        #if(${isEnd}=='0')
+            #if(${outermost}=='0')
+            <a-col :span="${formModel.span}" class="ant-col-item">
+                <${tabs}  v-model:activeKey="state.${formModel.model}" #if($formModel.type)type="${formModel.type}"#end tabPosition="${formModel.tabPosition}" class="mb-20" >
+            #else
+                <${tabs}  #if(${formModel.titleI18nCode}):tab="$t('${formModel.titleI18nCode}','${formModel.title}')" #else tab="${formModel.title}"#end key="${formModel.name}" forceRender>
+                <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+            #end
+        #else
+            #if(${outermost}=='0')
+            </${tabs}>
+            </a-col>
+            #else
+            </a-row>
+            </${tabs} >
+            #end
+        #end
+    #elseif(${kingcmaioaKey}=='tableGrid' || ${kingcmaioaKey}=='tableGridTd' || ${kingcmaioaKey}=='tableGridTr')
+        #set($tabs = "tbody")
+        #set($tableGrid = "table")
+        #set($needRow = false)
+        #if(${kingcmaioaKey}=='tableGridTr')
+            #set($tabs = "tr")
+        #elseif(${kingcmaioaKey}=='tableGridTd')
+            #set($tabs = "")
+            #if(${config.merged}==false)
+                #set($tabs = "td")
+                #set($needRow = true)
+            #end
+        #end
+        #if(${config.pc}==true)
+            #if(${isEnd}=='0')
+                #if(${kingcmaioaKey}=='tableGrid')
+                <${tableGrid} class="table-grid-box" :style='{"--borderType":"${borderType}","--borderColor":"${borderColor}","--borderWidth":"${borderWidth}px"}'>
+                #end
+                #if($tabs)
+                <${tabs}#if(${config.colspan}) colspan="${config.colspan}"#end#if(${config.rowspan}) rowspan="${config.rowspan}"#end
+                    #if($!{config.backgroundColor}) :style="{ '--backgroundColor': '${config.backgroundColor}' }"#end>
+                    #if($needRow)
+                    <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+                    #end
+                #end
+            #else
+                #if($tabs)
+                    #if($needRow)
+                    </a-row>
+                    #end
+                </${tabs}>
+                #end
+                #if(${kingcmaioaKey}=='tableGrid')
+                </${tableGrid}>
+                #end
+            #end
+        #end
+    #elseif(${kingcmaioaKey}=='collapse' && $pcshow == true)
+        #set($collapse = "a-collapse")
+        #if(${outermost}=='1')
+            #set($collapse = "a-collapse-panel")
+        #end
+        #if(${isEnd}=='0')
+            #if(${outermost}=='0')
+            <a-col :span="${formModel.span}" class="ant-col-item">
+                <${collapse} ghost expandIconPosition="right"  :accordion="${formModel.accordion}" v-model:activeKey="state.${formModel.model}" class="mb-[20px]">
+            #else
+                <${collapse} #if(${formModel.titleI18nCode}):header="$t('${formModel.titleI18nCode}','${formModel.title}')" #else header="${formModel.title}"#end key="${formModel.name}" forceRender>
+                    <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+            #end
+        #else
+            #if(${outermost}=='0')
+            </${collapse}>
+            </a-col>
+            #else
+                </a-row>
+            </${collapse}>
+            #end
+        #end
+    #elseif(${kingcmaioaKey}=='steps' && $pcshow == true)
+        #set($step = "a-steps")
+        #if(${outermost}=='1')
+            #set($step = "a-step")
+        #end
+        #if(${isEnd}=='0')
+            #if(${outermost}=='0')
+            <a-col :span="${formModel.span}" class="ant-col-item">
+                <a-steps type=#if($!{formModel.simple}) 'navigation' #else 'default' #end  status="${formModel.processStatus}" v-model:current="state.${formModel.model}" class="mb-[10px]">
+                    #foreach($itemStep in $config.children)
+                    <a-step #if(${itemStep.titleI18nCode}):title="$t('${itemStep.titleI18nCode}','${itemStep.title}')" #else title="${itemStep.title}"#end key="${itemStep.name}">
+                    #if($!{itemStep.icon})
+                        <template #icon>
+                            <span class="${itemStep.icon} custom-icon"></span>
+                        </template>
+                    #end
+                    </a-step>
+                    #end
+                </a-steps>
+            #else
+                <a-row key="${formModel.name}" class="!pt-[12px] w-full" v-show="${config.childNum} == state.${formModel.model}" :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+            #end
+        #else
+            #if(${outermost}=='0')
+            </a-col>
+            #else
+                </a-row>
+            #end
+        #end
+    #elseif(${kingcmaioaKey}=='groupTitle' || ${kingcmaioaKey}=='text'|| ${kingcmaioaKey} == 'button' || ${kingcmaioaKey} == 'link' || ${kingcmaioaKey} == 'alert'|| ${kingcmaioaKey} == 'divider'
+            ||${kingcmaioaKey}=='carousel')
+        #if($pcshow== true)
+        <a-col :span="${span}" class="ant-col-item">
+            <a-form-item>
+                <${config.tag}
+                #if($formModel.style) :style='${formModel.style}'#end
+                #if($formModel.href) href = "$formModel.href"#end
+                #if($formModel.target) target = "$formModel.target"#end
+                #if($formModel.showIcon) :show-icon= "$formModel.showIcon"#end
+                #if($formModel.align) align="${formModel.align}" #end
+                #if($formModel.disabled) :disabled="${formModel.disabled}" #end
+                #if($formModel.buttonText || $formModel.buttonTextI18nCode) #if(${formModel.buttonTextI18nCode}) :buttonText="$t('${formModel.buttonTextI18nCode}', '${formModel.buttonText}')"
+                #else buttonText="${formModel.buttonText}" #end#end
+                #if($formModel.type) type="${formModel.type}" #end
+                #if($formModel.textStyle) :textStyle='${formModel.textStyle}'#end
+                #if($formModel.contentPosition) contentPosition="${formModel.contentPosition}" #end
+                #if(${kingcmaioaKey} == 'alert' && $!{formModel.closable}) :closable= "$formModel.closable" #end
+                #if($formModel.title || $formModel.titleI18nCode) #if(${formModel.titleI18nCode}) :title="$t('${formModel.titleI18nCode}', '${formModel.title}')"
+                #else title="${formModel.title}" #end#end
+                #if($formModel.closeText || $formModel.closeTextI18nCode) #if(${formModel.closeTextI18nCode}) :closeText="$t('${formModel.closeTextI18nCode}', '${formModel.closeText}')"
+                #else closeText="${formModel.closeText}" #end#end
+                #if($formModel.description || $formModel.descriptionI18nCode) #if(${formModel.descriptionI18nCode}) :description="$t('${formModel.descriptionI18nCode}', '${formModel.description}')"
+                #else description="${formModel.description}" #end#end
+                #if(${formModel.helpMessage} || ${formModel.helpMessageI18nCode}) #if(${formModel.helpMessageI18nCode}) :helpMessage ="$t('${formModel.helpMessageI18nCode}', '${formModel.helpMessage}')"
+                #else helpMessage ="${formModel.helpMessage}" #end #end
+                #if(${formModel.content} || ${formModel.contentI18nCode}) #if(${formModel.contentI18nCode}) :content ="$t('${formModel.contentI18nCode}', '${formModel.content}')"
+                #else content ="${formModel.content}" #end #end
+##              轮播属性
+                #if($formModel.direction) direction="${formModel.direction}" #end
+                #if($formModel.height) :height='${formModel.height}'#end
+                #if($formModel.imgList) :imgList="state.carousel.${config.formId}"#end
+                #if($formModel.autoplay) :autoplay='${formModel.autoplay}'#end
+                #if($formModel.interval) :interval='${formModel.interval}'#end
+                #if($formModel.indicatorPosition) indicatorPosition='${formModel.indicatorPosition}'#end
+                #if($formModel.arrow) arrow='${formModel.arrow}'#end
+                #if($formModel.imageFillStyle) imageFillStyle='${formModel.imageFillStyle}'#end>
+            </${config.tag}>
+            </a-form-item>
+        </a-col>
+        #end
+    #elseif(${kingcmaioaKey}=='qrcode' || ${kingcmaioaKey}=='barcode')
+        #if($pcshow== true)
+        <a-col :span="${span}" class="ant-col-item">
+            <a-form-item>
+                #if($config.showLabel)<template #label>#if(${config.labelI18nCode}) {{$t('${config.labelI18nCode}','${config.label}')}} #else${config.label} #end
+                    #if((${config.label} || ${config.labelI18nCode}) && ${context.labelSuffix})${context.labelSuffix}#end
+                    #if((${config.label} || ${config.labelI18nCode}) && (${config.tipLabel} || ${config.tipLabelI18nCode}))
+                        <BasicHelp #if(${config.tipLabelI18nCode}) :text="$t('${config.tipLabelI18nCode}','${config.tipLabel}')" #else text="${config.tipLabel}" #end />#end</template> #end
+                <${config.tag} #if(${formModel.format}) format='${formModel.format}'#end
+                #if(${formModel.lineColor}) lineColor = "${formModel.lineColor}"#end
+                #if(${formModel.colorLight}) colorLight = "${formModel.colorLight}"#end
+                #if(${formModel.colorDark}) colorDark = "${formModel.colorDark}"#end
+                #if(${formModel.background}) background = "${formModel.background}"#end
+                #if(${formModel.width}) :width = "${formModel.width}"#end
+                #if(${formModel.height}) :height = "${formModel.height}"#end
+                #if(${formModel.dataType} == 'relation') dataType='${formModel.dataType}' :formData="${context.formModel}" relationField = "${formModel.relationField}"
+                #else staticText = "${formModel.staticText}"#end >
+            </${config.tag}>
+            </a-form-item>
+        </a-col>
+        #end
+    #elseif(${kingcmaioaKey}=='mast' || ${kingcmaioaKey}=='mastTable')
+        #EachItemRender(${kingcmaioaKey})
+    #elseif($kingcmaioaKey == 'table')
+        #CreateChildTable()
+    #end
+#end
+#end
+##  编辑-主表副表-字段渲染
+#macro(EachItemRender $tableType)
+    #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+    #set($beforeVmodel =${html.vModel})
+##    副表参数
+    #if($tableType=='mastTable')
+        #set($html = $fieLdsModel.formMastTableModel.mastTable.fieLdsModel)
+        #set($beforeVmodel =${fieLdsModel.formMastTableModel.vModel})
+    #end
+    #set($vModel = "${html.vModel}")
+    #set($mastModel="${context.formModel}.${beforeVmodel}")
+    #set($config = $html.config)
+    #set($mastKey = "${config.kingcmaioaKey}")
+    #set($show = $config.noShow)
+    #set($pcshow = $config.pc)
+    #set($startTime=${html.startTime})
+    #set($endTime=${html.endTime})
+##    时间处理
+    #if(${mastKey}=='datePicker'||${mastKey}=='timePicker')
+        #GetStartAndEndTime($mastKey,$config,$html,$startTime,$endTime)
+    #end
+    #if(($context.isFlow || $show == false) && $pcshow == true && !$NoGenerate.contains($mastKey))
+    <a-col :span="${config.span}" class="ant-col-item" #if($context.isFlow)  #if(${vModel})  v-if="judgeShow('${beforeVmodel}')"
+            #elseif($mastKey == 'relationFormAttr' || $mastKey == 'popupAttr') v-if="judgeShow('${html.relationField}')" #end
+        #elseif(${context.columnData.useFormPermission}) #if(${vModel}) v-if="hasFormP('${beforeVmodel}')"
+            #elseif($mastKey == 'relationFormAttr' || $mastKey == 'popupAttr') v-if="hasFormP('${html.relationField}')" #end  #end >
+        <a-form-item #if($config.showLabel == true)  #if($config.labelWidth && ${context.labelPosition}!="top") :labelCol="{ style: { width: '${config.labelWidth}px' } }"#end
+        #else :labelCol="{ style: { width: '0px' } }"#end #if($vModel) name="${beforeVmodel}" #end>
+            #if($config.showLabel)<template #label>#if(${config.labelI18nCode}) {{$t('${config.labelI18nCode}','${config.label}')}} #else${config.label} #end
+                #if((${config.label} || ${config.labelI18nCode}) && ${context.labelSuffix})${context.labelSuffix}#end
+                #if((${config.label} || ${config.labelI18nCode}) && (${config.tipLabel} || ${config.tipLabelI18nCode}))
+                        <BasicHelp #if(${config.tipLabelI18nCode}) :text="$t('${config.tipLabelI18nCode}','${config.tipLabel}')" #else text="${config.tipLabel}" #end />#end</template> #end
+            #CreateFieldTag($mastKey,$html,$config,$mastModel,$beforeVmodel,-1,true)
+        </a-form-item>
+    </a-col>
+    #end
+#end
+##  编辑-生成字段标签
+#macro(CreateFieldTag $mastKey,$html,$config,$mastModel,$beforeVmodel,$index,$isChangeData)
+    #set($tableModel = ${config.parentVModel})
+<${config.tag}  #if($html.vModel)  v-model:value="${mastModel}" #if($isChangeData) @change="changeData('${beforeVmodel}',${index})" #end #end
+    #if($mastKey!='text')
+        #if(${html.placeholder} || ${html.placeholderI18nCode}) #if(${html.placeholderI18nCode}) :placeholder="$t('${html.placeholderI18nCode}', '${html.placeholder}')"
+        #else placeholder="${html.placeholder}" #end #end
+    #end
+    #if(!$context.lineEdit && ($mastKey =='popupSelect' || $mastKey =='popupTableSelect'))
+    #if($index == 'index') :rowIndex="index"#end :formData="${context.formModel}"
+    #end
+    #if($mastKey== 'uploadFile' || $mastKey== 'uploadImg')
+        #if(${html.fileSize}) :fileSize="${html.fileSize}" #end  #end
+    #if($html.maxlength) :maxlength="${html.maxlength}" #end
+    #if($html.readonly == true ) readonly #end
+    #if($context.isFlow)
+        #if($mastKey== 'popupAttr'||$mastKey== 'relationFormAttr')
+            #set($judgeWriteName="${html.relationField}")
+        #else
+            #set($judgeWriteName="${beforeVmodel}")
+        #end
+##      子表，xxxlist-input
+        #if($index == 'index')
+            #if($mastKey== 'popupAttr'||$mastKey== 'relationFormAttr')
+                #set($judgeWriteName= "${tableModel}-${html.relationField}")
+            #else
+                #set($judgeWriteName= "${tableModel}-${html.vModel}")
+            #end
+        #end
+    :disabled="#if($index == 'index')judgeWrite('${tableModel}') || #end judgeWrite('${judgeWriteName}')"
+    #else
+    #if($html.disabled == true ):disabled="${html.disabled}"#end
+    #end
+    #if($html.expression) :expression ='${html.expression}' #end
+    #if($html.templateJson && $InterfaceHasJson.contains($mastKey) && !$context.lineEdit) :templateJson="state.interfaceRes.${beforeVmodel}"#end
+    #if($!html.clearable || $html.clearable=='false') :allowClear='${html.clearable}' #end
+    #if($html.prefixIcon) prefix-icon='${html.prefixIcon}' #end
+    #if($html.suffixIcon) suffix-icon='${html.suffixIcon}' #end
+    #if($html.style) :style='${html.style}'#end
+    #if($html.showWordLimit == true ) ${html.showWordLimit} #end
+    #if($html.size) size="${html.size}" #end
+    #if($html.min) :min="${html.min}" #end
+    #if($html.max) :max="${html.max}" #end
+    #if($html.count) :count="${html.count}" #end
+    #if($html.type) type="${html.type}" #end
+    #if($html.showLevel) showLevel="${html.showLevel}" #end
+    #if($html.autoSize) :autoSize='${html.autoSize}' #end
+    #if($html.step) :step="${html.step}" #end
+    #if($html.precision) :precision="${html.precision}" #end
+    #if($html.stepstrictly==true) stepstrictly #end
+    #if($html.textStyle) :textStyle='${html.textStyle}' #end
+    #if($html.lineHeight) :lineHeight="${html.lineHeight}" #end
+    #if($html.fontSize) :fontSize="${html.fontSize}" #end
+    #if($html.showChinese) :showChinese="${html.showChinese}" #end
+    #if($html.showPassword) show-password #end
+    #if($html.filterable || $html.filterable=='false') :showSearch='${html.filterable}' #end
+    #if($html.multiple) :multiple="${html.multiple}" #end
+    #if($html.separator) separator="${html.separator}" #end
+    #if($html.isrange==true) is-range #end
+    #if($html.rangeseparator) range-separator="${html.rangeseparator}" #end
+    #if($html.format) format="${html.format}" #end
+    #if($html.colorformat) color-format="${html.colorformat}" #end
+    #if($html.valueformat) value-format="${html.valueformat}" #end
+    #if($!html.activecolor) active-color="${html.activecolor}" #end
+    #if($!html.inactivecolor) inactive-color="${html.inactivecolor}" #end
+    #if($!html.activevalue) :checkedValue="${html.activevalue}" #end
+    #if($!html.inactivevalue) :unCheckedValue="${html.inactivevalue}" #end
+##    #if($!html.activeTxt) checkedChildren="${html.activeTxt}" #end
+##    #if($!html.inactiveTxt) unCheckedChildren="${html.inactiveTxt}" #end
+    #if($html.showScore == true ) show-score #end
+    #if($html.showText == true ) show-text #end
+    #if($html.allowhalf == true ) allow-half #end
+    #if($html.showAlpha == true ) show-alpha #end
+    #if($html.showStops == true ) show-stops #end
+    #if($html.range == true ) range #end
+    #if($html.showTip == true ) :showTip="${html.showTip}" #end
+    #if($html.accept) accept="${html.accept}" #end
+    #if($html.sizeUnit) sizeUnit="${html.sizeUnit}" #end
+    #if($html.limit) :limit="${html.limit}" #end
+    #if($html.pathType) pathType="${html.pathType}" #end
+    #if($html.showType) showType="${html.showType}" #end
+    #if($html.sortRule) :sortRule='${html.sortRule}' #end
+    #if($html.timeFormat) timeFormat="${html.timeFormat}" #end
+    #if($html.folder) folder="${html.folder}" #end
+    #if($html.buttonText || $html.buttonTextI18nCode) #if(${html.buttonTextI18nCode}) :buttonText="$t('${html.buttonTextI18nCode}', '${html.buttonText}')"
+    #else buttonText="${html.buttonText}" #end#end
+    #if($html.contentposition) content-position="${html.contentposition}" #end
+    #if($!html.level || $html.level=='0') :level=${html.level} #end
+    #if($html.isAmountChinese) isAmountChinese #end
+    #if($html.thousands) thousands #end
+    #if($html.addonAfter) addonAfter="${html.addonAfter}" #end
+    #if($html.addonBefore) addonBefore="${html.addonBefore}" #end
+    #if($html.controls) :controls="${html.controls}" #end
+    #if($startTime) :startTime="${startTime}" #end
+    #if($endTime) :endTime="${endTime}" #end
+    #if($html.tipText) tipText="${html.tipText}" #end
+    #if($html.href) href = "$html.href"#end
+    #if($html.height) :height = "$html.height"#end
+    #if($html.useMask) :useMask = "${html.useMask}"#end
+    #if($html.maskConfig) :maskConfig = "maskConfig.${beforeVmodel}"#end
+    #if($html.autoLocation) :autoLocation = "$html.autoLocation" #end
+    #if($html.enableLocationScope) :enableLocationScope = "$html.enableLocationScope" #end
+    #if($html.adjustmentScope) :adjustmentScope = "$html.adjustmentScope" #end
+    #if($html.enableDesktopLocation) :enableDesktopLocation = "$html.enableDesktopLocation" #end
+    #if($html.locationScope) :locationScope = "state.locationScope.${beforeVmodel}" #end
+    #if($html.showCount || $html.showCount == 'false') :showCount = "${html.showCount}" #end
+    #if($html.borderType) borderType = "$html.borderType" #end
+    #if($html.borderColor) borderColor = "$html.borderColor" #end
+    #if($html.borderWidth) :borderWidth = "$html.borderWidth" #end
+    #if($html.isInvoke) :isInvoke="$html.isInvoke" #end
+    #if($mastKey == 'relationFormAttr' || $mastKey == 'popupAttr')
+        #set($lineEidtRelationField = $html.relationField)
+##        行内格式是guanlianbiaodan_kingcmaioaTable_test_salesordecopy_copy11==刚好没有子表删除表格
+        #if($html.relationField && $html.relationField.contains("_kingcmaioaTable_"))
+            #if($html.relationField.contains("$config.tableName"))
+##              主表
+                #set($lineEidtRelationField = $html.relationField.split("_kingcmaioaTable_")[0])
+            #else
+##              副表
+                #set($lineEidtRelationField = "kingcmaioa_"+$config.tableName+"_kingcmaioa_"+$html.relationField.split("_kingcmaioaTable_")[0])
+            #end
+        #end
+        #if($html.relationField) :relationField=#if(${index}=="index") "'${lineEidtRelationField}'+index" #else "'${lineEidtRelationField}'" #end#end
+        #if($html.showField) showField="${html.showField}" #end
+        #if($html.isStorage) isStorage=${html.isStorage} #end
+    #end
+    #if($html.selectType) selectType="$html.selectType" #end
+    #if($html.selectType == 'custom' || $mastKey == 'signature')
+        #if($html.ableDepIds) :ableDepIds = 'ableAll.${beforeVmodel}ableDepIds' #end
+        #if($html.ablePosIds) :ablePosIds = 'ableAll.${beforeVmodel}ablePosIds' #end
+        #if($html.ableUserIds) :ableUserIds = 'ableAll.${beforeVmodel}ableUserIds' #end
+        #if($html.ableRoleIds) :ableRoleIds = 'ableAll.${beforeVmodel}ableRoleIds' #end
+        #if($html.ableGroupIds) :ableGroupIds = 'ableAll.${beforeVmodel}ableGroupIds' #end
+        #if($html.ableIds) :ableIds = 'ableAll.${beforeVmodel}ableIds' #end
+    #elseif($html.selectType == 'org' || $html.selectType == 'pos' || $html.selectType == 'role' || $html.selectType == 'group')
+        #set($ableRelationIds="dataForm.${html.relationField}")
+        #if($html.relationChild)
+            #set($ableRelationIds="record.${html.relationField}")
+        #end
+        #if($html.relationField)
+        :ableRelationIds="Array.isArray(${ableRelationIds}) ? ${ableRelationIds} : [${ableRelationIds}]"
+        #end
+    #end
+    #if($mastKey == 'relationForm') :field=#if(${index}=="index")"'${html.vModel}'+index"#else"'${beforeVmodel}'"#end modelId ="${html.modelId}"
+            :columnOptions="optionsObj.${beforeVmodel}columnOptions" relationField="${html.relationField}" popupWidth="${html.popupWidth}" propsValue="${html.propsValue}"
+            #if($html.hasPage) hasPage :pageSize="$html.pageSize" #end :queryType=#if(${html.queryType})"${html.queryType}"#else"0"#end #end
+    #if($mastKey == 'popupSelect' || $mastKey =='popupTableSelect') :field=#if(${index}=="index")"'${html.vModel}'+index"#else"'${beforeVmodel}'"#end interfaceId="${html.interfaceId}"
+        :columnOptions="optionsObj.${beforeVmodel}columnOptions" propsValue="${html.propsValue}" relationField="${html.relationField}" popupType="${html.popupType}"
+        #if(${html.popupTitle}) popupTitle="${html.popupTitle}" #end popupWidth="${html.popupWidth}" #if($html.hasPage) hasPage :pageSize="$html.pageSize" #end  #end
+    #if($mastKey=='cascader' || $mastKey=='treeSelect' || $mastKey=='checkbox'|| $mastKey=='radio'|| $mastKey=='select')
+        ##有index时说明时子表，子表动态可选值 取当前行内option
+        #if(${index}=="index" && ${config.dataType}=="dynamic"):options="record.${beforeVmodel}Options" #else :options="optionsObj.${beforeVmodel}Options"  #end
+        :fieldNames="optionsObj.${beforeVmodel}Props"
+        #if(${html.direction}) direction="${html.direction}" #end
+        #if(${html.optionType}) optionType="${html.optionType}" #end
+    #end
+    #if($mastKey == 'autoComplete')
+    relationField="${html.relationField}"
+    interfaceId="${html.interfaceId}"
+    #if(${html.total}) :total="${html.total}" #end
+    #if($index == 'index') :rowIndex="index" #end
+    :formData="${context.formModel}"
+    #end
+    #if($index != 'index' && ($mastKey == 'relationForm' || $mastKey == 'popupSelect'))
+    :extraOptions = "state.extraOptions.${beforeVmodel}"
+    #end>
+    #if($mastKey!='checkbox' && $mastKey!='radio' && $mastKey!='select')
+        #if($html.slot.prepend)
+        <template slot="prepend">${html.slot.prepend}</template>
+        #end
+        #if($html.slot.append)
+        <template slot="append">${html.slot.append}</template>
+        #end
+    #end
+</${config.tag}>
+#end
+##  编辑-子表生成
+#macro(CreateChildTable)
+#set($child = $fieLdsModel.childList)
+#set($tableModel = ${child.tableModel})
+
+<a-col :span="${child.span}" class="ant-col-item  mb-[20px]"  #if($context.isFlow) v-if="judgeShow('${tableModel}')" #else
+       #if(${context.columnData.useFormPermission})v-if="hasFormP('${child.tableModel}')"#end #end >
+#if($!{child.layoutType} == 'list')
+## 子表平铺
+    <div class="kingcmaioa-child-list" >
+        <a-collapse expandIconPosition="right" :bordered="false" class="outer-collapse" v-model:activeKey="state.${tableModel}outerActiveKey">
+            <a-collapse-panel forceRender>
+                <template #header>
+                    <span class="min-h-[22px] inline-block">#if($child.showTitle== true)#if(${child.labelI18nCode}) {{$t('${child.labelI18nCode}','${child.label}')}} #else ${child.label} #end#end</span>
+                    #if($child.showTitle== true && $child.tipLabel)<BasicHelp #if(${child.tipLabelI18nCode}) :text="$t('${child.tipLabelI18nCode}','${child.tipLabel}')" #else text="${child.tipLabel}" #end />#end
+                </template>
+                <a-collapse :bordered="false" v-model:activeKey="state.${tableModel}innerActiveKey">
+                    <template #expandIcon="{ isActive }">
+                        <CaretRightOutlined :rotate="isActive ? 90 : 0" />
+                    </template>
+                    <a-collapse-panel v-for="(record, index) in dataForm.${tableModel}" :key="record.kingcmaioaId" forceRender>
+                        <template #header>
+                            <span class="min-h-[22px] inline-block">#if(${child.labelI18nCode}) {{$t('${child.labelI18nCode}','${child.label}')}} #else ${child.label} #end({{ index + 1 }})</span>
+                        </template>
+                        <template #extra #if($context.isFlow) v-if="!judgeWrite('${tableModel}')" #end>
+                            <a-space>
+                                #foreach($item in $child.columnBtnsList)
+                                    #if(${item.value} == "copy" && ${item.show})
+                                        <a-button class="action-btn" type="link" @click.stop="copy${tableModel}Row(index)" size="small">#if(${item.labelI18nCode})
+                                            {{$t('${item.labelI18nCode}','${item.label}')}} #else ${item.label}#end</a-button>
+                                    #end
+                                    #if(${item.value} == "remove" && ${item.show})
+                                        <a-button class="action-btn" type="link" color="error" @click.stop="remove${tableModel}Row(index,${item.showConfirm})" size="small">#if(${item.labelI18nCode})
+                                            {{$t('${item.labelI18nCode}','${item.label}')}} #else ${item.label}#end</a-button>
+                                    #end
+                                #end
+                            </a-space>
+                        </template>
+                        <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+                        #foreach($itemModel in ${child.childList})
+                            #set($fieLdsModel = ${itemModel.fieLdsModel})
+                            #set($config = ${fieLdsModel.config})
+                            #set($mastKey = "${config.kingcmaioaKey}")
+                            #set($vModel="${fieLdsModel.vModel}")
+                            #set($mastModel="dataForm.${tableModel}[index].${vModel}")
+                            #set($beforeVmodel ="${tableModel}${fieLdsModel.vModel}")
+                            #set($startTime=${fieLdsModel.startTime})
+                            #set($endTime=${fieLdsModel.endTime})
+                            #if(${mastKey}=='datePicker'||${mastKey}=='timePicker')
+                                #GetStartAndEndTime($mastKey,$config,$fieLdsModel,$startTime,$endTime)
+                            #end
+                            #if(($context.isFlow || ${config.noShow} == false)  && ${config.pc}==true && ${config.kingcmaioaKey}!='calculate' && ${config.kingcmaioaKey}!='dateCalculate')
+                            <a-col :span="${config.span}" class="ant-col-item" #if($context.isFlow) v-if="judgeShow('${tableModel}-${fieLdsModel.vModel}')" #else
+                                   #if(${context.columnData.useFormPermission})v-if="hasFormP('${tableModel}-${fieLdsModel.vModel}')"#end #end >
+                                <a-form-item #if($config.labelWidth && ${context.labelPosition}!="top") :labelCol="{ style: { width: '${config.labelWidth}px' } }"#end
+                                #if($vModel) :name="['${tableModel}', index, '${vModel}']"  #end>
+##                                  子表各字段标题生成
+                                    <template #label>
+                                    #if(${context.isFlow})
+                                        #if($mastKey== 'popupAttr'||$mastKey== 'relationFormAttr')
+                                            #set($judgeWriteName= "${tableModel}-${fieLdsModel.relationField}")
+                                        #else
+                                            #set($judgeWriteName= "${tableModel}-${fieLdsModel.vModel}")
+                                        #end
+                                        <span class="required-sign" v-if="judgeRequired('${judgeWriteName}')">*</span>
+                                    #else
+                                        #if(${config.required})
+                                        <span class="required-sign">*</span>
+                                        #end
+                                    #end
+                                        #if(${config.labelI18nCode}) {{$t('${config.labelI18nCode}','${config.label}')}} #else ${config.label} #end
+                                        #if((${config.label} || ${config.labelI18nCode}) && (${config.tipLabel} || ${config.tipLabelI18nCode}))
+                                                <BasicHelp #if(${config.tipLabelI18nCode}) :text="$t('${config.tipLabelI18nCode}','${config.tipLabel}')"#else text="${config.tipLabel}"#end />#end
+                                    </template>
+##                           子表标签生成
+                             #CreateFieldTag($mastKey,$fieLdsModel,$config,$mastModel,$beforeVmodel,'index',true)
+                               </a-form-item>
+                            </a-col>
+                            #end
+                        #end
+                        </a-row>
+                    </a-collapse-panel>
+                    #if($child.showSummary)
+                        #set($childSummary=true)
+                        #set($summaryField = '[]')
+                        #if(${child.summaryField})
+                            #set($summaryField = ${child.summaryField})
+                        #end
+                    <a-collapse-panel key="summary" v-if="dataForm.${tableModel}?.length">
+                        <template #header>
+                            <span class="min-h-[22px] inline-block">{{ $t('component.table.summary') }}</span>
+                        </template>
+                        <a-row :gutter="#if(${context.formStyle}=='word-form')0#else${context.gutter}#end">
+                            <template v-for="(column, cIndex) in ${tableModel}Columns" :key="column.key">
+                                <a-col :span="column.span" class="ant-col-item" v-if='${summaryField}.includes(column.key)'>
+                                    <a-form-item #if(${context.labelPosition}!="top") :labelCol="{ style: { width: (column.labelWidth||'${context.labelWidth}')+'px' } }"#end>
+                                        <template #label>{{column.title}}<BasicHelp v-if="column.title && column.tipLabel"  :text="column.tipLabel" /></template>
+                                        <KingcmaioaInput :value="get${tableModel}ColumnSum[cIndex]" disabled :style="column.style"  />
+                                    </a-form-item>
+                                </a-col>
+                            </template>
+                        </a-row>
+                    </a-collapse-panel>
+                     #end
+                </a-collapse>
+                #if($child.footerBtnsList.size()>0)
+                #if($child.footerBtnsList.size()>2)#set($isSelectDialog = true) #end
+                <a-space class="input-table-footer-btn"  #if($context.isFlow) v-if="!judgeWrite('${tableModel}')" #end>
+                    #foreach($footerBtn in ${child.footerBtnsList})
+                        #set($btnName="openSelectDialog('${tableModel}','$!{footerBtn.value}')")
+                        #if($footerBtn.value =="add")
+                            #set($btnName="add${tableModel}Row")
+                        #end
+                        #if($footerBtn.show && $footerBtn.value !="batchRemove" && $footerBtn.actionType!=2)
+                                <a-button type =#if(${footerBtn.btnType} == 'text')'link'#else'${footerBtn.btnType}'#end preIcon="${footerBtn.btnIcon}"
+                            @click="$btnName">#if(${footerBtn.labelI18nCode}) {{$t('${footerBtn.labelI18nCode}','${footerBtn.label}')}} #else ${footerBtn.label}#end</a-button>
+                        #end
+                    #end
+                </a-space>
+                #end
+            </a-collapse-panel>
+        </a-collapse>
+    </div>
+#else
+## 子表表格
+<a-form-item>
+    #if($child.showTitle== true)
+        <KingcmaioaGroupTitle #if(${child.labelI18nCode}) :content="$t('${child.labelI18nCode}', '${child.label}')" #else content="${child.label}" #end :bordered="false"
+                        #if(${child.tipLabelI18nCode}) :helpMessage="$t('${child.tipLabelI18nCode}', '${child.tipLabel}')" #else helpMessage="${child.tipLabel}" #end />
+    #end
+<a-table :data-source="dataForm.${tableModel}"  #if(${child.complexHeaderList.size()}>0) :bordered="true" #end
+         :columns="${tableModel}Columns" size="small" :pagination="false" :scroll="{ x: 'max-content' }"
+         :rowSelection="get${tableModel}RowSelection" rowKey="kingcmaioaId">
+    <template #headerCell="{ column }">
+        <span class="required-sign" v-if="column.required">*</span>
+        {{ column.title }}
+        <BasicHelp :text="column.tipLabel" v-if="column.tipLabel && column.title" />
+    </template>
+##    子表字段
+<template #bodyCell="{ column, index, record }">
+    <template v-if="column.key === 'index'">{{ index + 1 }}</template>
+    #foreach($itemModel in ${child.childList})
+        #set($fieLdsModel = ${itemModel.fieLdsModel})
+        #set($config = ${fieLdsModel.config})
+        #set($mastKey = "${config.kingcmaioaKey}")
+        #set($beforeVmodel ="${tableModel}${fieLdsModel.vModel}")
+        #set($mastModel="record.${fieLdsModel.vModel}")
+        #set($startTime=${fieLdsModel.startTime})
+        #set($endTime=${fieLdsModel.endTime})
+        #if(${mastKey}=='datePicker'||${mastKey}=='timePicker')
+            #GetStartAndEndTime($mastKey,$config,$fieLdsModel,$startTime,$endTime)
+        #end
+        #if(!$NoGenerate.contains($mastKey))
+    <template v-if="column.key === #if($!{fieLdsModel.vModel}) '${fieLdsModel.vModel}' #else '${config.formId}' #end">
+##      子表标签生成
+        #CreateFieldTag($mastKey,$fieLdsModel,$config,$mastModel,$beforeVmodel,'index',true)
+    </template>
+        #end
+    #end
+##      判断子表行内有几个按键---底下生成子表字段信息时也要使用这个变量
+#set($hasLineBtnNum = 0)
+#foreach($item in $child.columnBtnsList)
+    #if($item.show)
+        #set($hasLineBtnNum = ${hasLineBtnNum} + 50)
+    #end
+#end
+##    子表行操作按键生成
+#if($hasLineBtnNum>0)
+    <template v-if="column.key === 'action'">
+        <a-space>
+    #foreach($item in $child.columnBtnsList)
+        #if(${item.value} == "copy" && ${item.show})
+            <a-button class="action-btn" type="link" @click="copy${tableModel}Row(index)" size="small">#if(${item.labelI18nCode})
+                {{$t('${item.labelI18nCode}', '${item.label}')}} #else ${item.label} #end</a-button>
+        #end
+        #if(${item.value} == "remove" && ${item.show})
+            <a-button class="action-btn" type="link" color="error" @click="remove${tableModel}Row(index,${item.showConfirm})" size="small">#if(${item.labelI18nCode})
+                {{$t('${item.labelI18nCode}', '${item.label}')}} #else ${item.label} #end</a-button>
+        #end
+    #end
+        </a-space>
+    </template>
+#end
+
+</template>
+##    子表合计
+#if($child.showSummary)
+    #set($childSummary=true)
+<template #summary v-if="dataForm.${tableModel}?.length">
+    <a-table-summary fixed>
+        <a-table-summary-row>
+            <a-table-summary-cell :index="0">{{ $t('component.table.summary') }}</a-table-summary-cell>
+            <a-table-summary-cell v-for="(item, index) in get${tableModel}ColumnSum" :key="index" :index="index + 1" :align="get${tableModel}SummaryCellAlign(index)">{{ item }}</a-table-summary-cell>
+            <a-table-summary-cell #if($context.isFlow) v-if="!judgeWrite('${tableModel}')"#end :index="get${tableModel}ColumnSum.length + 1"></a-table-summary-cell>
+        </a-table-summary-row>
+    </a-table-summary>
+</template>
+#end
+</a-table>
+    #if($child.footerBtnsList.size()>0)
+        #if($child.footerBtnsList.size()>2)#set($isSelectDialog = true) #end
+    <a-space class="input-table-footer-btn"  #if($context.isFlow) v-if="!judgeWrite('${tableModel}')" #end>
+    #foreach($footerBtn in ${child.footerBtnsList})
+        #set($btnName="openSelectDialog('${tableModel}','$!{footerBtn.value}')")
+        #if($footerBtn.value =="add")
+            #set($btnName="add${tableModel}Row")
+        #elseif($footerBtn.value =="batchRemove")
+            #set($btnName="batchRemove${tableModel}Row($!{footerBtn.showConfirm})")
+        #end
+        #if($footerBtn.show && $footerBtn.actionType!=2)
+        <a-button type =#if(${footerBtn.btnType} == 'text')'link'#else'${footerBtn.btnType}'#end preIcon="${footerBtn.btnIcon}"
+            @click="$btnName">#if(${footerBtn.labelI18nCode}) {{$t('${footerBtn.labelI18nCode}','${footerBtn.label}')}} #else ${footerBtn.label} #end</a-button>
+        #end
+    #end
+    </a-space>
+    #end
+</a-form-item>
+#end
+</a-col>
+#end
+##  子表字段对象列表生成
+#macro(GetChildTableColumns)
+#if($isNumLimitSwitch)
+const tableLimit={
+    #foreach($child in ${context.children})
+    ${child.tableModel}:{
+        isNumLimit:${child.isNumLimit},
+        numLimit:${child.numLimit},
+        tableTitle: #if(${child.labelI18nCode}) $t('${child.labelI18nCode}', '${child.label}') #else '${child.label}' #end
+    },
+    #end
+}
+#end
+##  子表列表字段属性
+    #foreach($itemModel in ${context.children})
+        #set($tableModel = ${itemModel.tableModel})
+        #set($hasLineBtnNum = 0)
+        #foreach($item in $itemModel.columnBtnsList)
+            #if($item.show)
+                #set($hasLineBtnNum = ${hasLineBtnNum} + 50)
+            #end
+        #end
+        #set($itemChildHasBatch = false)
+        #foreach($itemBtn in ${itemModel.footerBtnsList})
+            #if(${itemBtn.value} == 'batchRemove')
+                #set($itemChildHasBatch = true)
+            #end
+        #end
+    const ${tableModel}Columns = computed(() => {
+        let list = [
+            #set($childList = ${itemModel.childList})
+            #foreach($html in ${childList})
+                #set($fieLdsModel = ${html.fieLdsModel})
+                #set($config = ${fieLdsModel.config})
+        #if(($context.isFlow || !${config.noShow}) && ${config.kingcmaioaKey}!='calculate' && ${config.kingcmaioaKey}!='dateCalculate')
+        {
+            title: #if(${config.labelI18nCode}) $t('${config.labelI18nCode}','${config.label}') #else '${config.label}' #end,
+            dataIndex: #if($!{fieLdsModel.vModel}) '${fieLdsModel.vModel}' #else '${config.formId}' #end,
+            key: #if($!{fieLdsModel.vModel}) '${fieLdsModel.vModel}' #else '${config.formId}' #end,
+            #if($!{config.columnWidth})
+            width: $!{config.columnWidth},
+            #end
+            labelWidth:#if($!{config.labelWidth})'$!{config.labelWidth}' #else '' #end,
+            span:'$!{config.span}',
+            tipLabel: #if($!{config.tipLabel}|| ${config.tipLabelI18nCode})#if(${config.tipLabelI18nCode}) $t('${config.tipLabelI18nCode}','${config.tipLabel}') #else '${config.tipLabel}' #end #else '' #end,
+            #set($vModelRequired="#if($!{fieLdsModel.vModel})${tableModel}-${fieLdsModel.vModel}#else${tableModel}-${config.formId}#end")
+            required: #if($context.isFlow)judgeRequired('$vModelRequired'), #else ${config.required},#end
+            #if($!{fieLdsModel.thousands}==true)
+            thousands: ${fieLdsModel.thousands},
+            #end
+            style: #if(${fieLdsModel.style})${fieLdsModel.style} #else ''#end,
+            align: #if($!{config.tableAlign}) '$!{config.tableAlign}'#else 'left'#end ,
+            fixed: #if($!{config.tableFixed} == 'left' || $!{config.tableFixed} == 'right') '$!{config.tableFixed}' #else false #end,
+            formP: #if($!{fieLdsModel.vModel}) '${fieLdsModel.vModel}' #else '${fieLdsModel.relationField}' #end,
+        },
+        #end
+            #end
+        ];
+##子表行内按键操作字段判断是否生成。及其宽度
+    #if($context.isFlow)
+        list = list.filter(o => judgeShow('${tableModel}-' + o.formP));
+        #if($hasLineBtnNum>0)
+        if (!judgeWrite('${tableModel}')) {
+            list.push({ title: $t('component.table.action'), showLabel: true, dataIndex: 'action', key: 'action', align: 'center', fixed: 'right', width: $hasLineBtnNum });
+        }
+        #end
+    #else
+        #if(${context.columnData.useFormPermission})list = list.filter(o => hasFormP('${tableModel}-' + o.formP)); #end
+        #if($hasLineBtnNum>0)list.push({ title: $t('component.table.action'), showLabel: true, dataIndex: 'action', key: 'action', align: 'center', fixed: 'right', width: $hasLineBtnNum });#end
+    #end
+##      表格子表和平铺子表代码区别
+        #if($!{itemModel.layoutType} == 'list')
+        return list;
+        #else
+        const indexColumn = { title: $t('component.table.index'), showLabel: true, dataIndex: 'index', key: 'index', align: 'center', fixed: 'left', width: 50 };
+        //子表复杂表头-处理
+        let columnList = list;
+        let complexHeaderList: any[] = #if(${itemModel.complexHeaderList}) ${itemModel.complexHeaderList}; #else []; #end
+        if (complexHeaderList.length) {
+            let childColumns: any[] = [];
+            let firstChildColumns: string[] = [];
+            for (let i = 0; i < complexHeaderList.length; i++) {
+                const e = complexHeaderList[i];
+                e.title = e.fullNameI18nCode ? $t(e.fullNameI18nCode,e.fullName) : e.fullName;
+                e.align = e.align;
+                e.children = [];
+                e.kingcmaioaKey = 'complexHeader';
+                if (e.childColumns?.length) {
+                    childColumns.push(...e.childColumns);
+                    for (let k = 0; k < e.childColumns.length; k++) {
+                        const item = e.childColumns[k];
+                        for (let j = 0; j < list.length; j++) {
+                            const o:any = list[j];
+                            if (o.key == item && o.fixed !== 'left' && o.fixed !== 'right') e.children.push({ ...o });
+                        }
+                    }
+                }
+                if (e.children.length) firstChildColumns.push(e.children[0].key);
+            }
+            complexHeaderList = complexHeaderList.filter(o => o.children.length);
+            let newList: any[] = [];
+            for (let i = 0; i < list.length; i++) {
+                const e:any = list[i];
+                if (!childColumns.includes(e.key) || e.fixed === 'left' || e.fixed === 'right') {
+                    newList.push(e);
+                } else {
+                    if (firstChildColumns.includes(e.key)) {
+                        const item = complexHeaderList.find(o => o.childColumns.includes(e.key));
+                        newList.push(item);
+                    }
+                }
+            }
+            columnList = newList;
+        }
+        let columns =  [indexColumn, ...columnList]
+        const leftFixedList = columns.filter(o => o.fixed === 'left');
+        const rightFixedList = columns.filter(o => o.fixed === 'right');
+        const noFixedList = columns.filter(o => o.fixed !== 'left' && o.fixed !== 'right');
+        return [...leftFixedList, ...noFixedList, ...rightFixedList];
+        #end
+    });
+
+##   子表选择框是否展示
+    const get${tableModel}HasBatchBtn = computed(() =>{
+        let flist:any[] = #if(${itemModel.footerBtnsList})${itemModel.footerBtnsListStr}#else []  #end
+        return flist?.length && flist.some(o => o.value == 'batchRemove' && !!o.show)
+    });
+
+    const get${tableModel}RowSelection = computed(() => {
+        if (!unref(get${tableModel}HasBatchBtn )) return undefined;
+        const rowSelection = {
+            selectedRowKeys: state.selected${tableModel}RowKeys,
+            onChange: (selectedRowKeys: string[]) => {
+                state.selected${tableModel}RowKeys = selectedRowKeys;
+            },
+        };
+        return rowSelection;
+    });
+
+##  子表合计参数
+    #if($itemModel.showSummary)
+    //子表合计字段
+    const ${tableModel}SummaryColumn = computed(() => {
+        let defaultColumns = unref(${tableModel}Columns);//子表字段
+        let columns: any[] = [];
+        for (let i = 0; i < defaultColumns.length; i++) {
+            const e = defaultColumns[i];
+            if (e.kingcmaioaKey === 'table' || e.kingcmaioaKey === 'complexHeader') {
+                if (e.children?.length)  columns.push(...e.children);
+            } else {
+                columns.push(e);
+            }
+            if (e.fixed && e.children?.length) {
+                for (let j = 0; j < e.children.length; j++) {
+                    e.children[j].fixed = e.fixed;
+                }
+            }
+        }
+        return columns.filter(o => o?.key != 'index' && o?.key != 'action');
+    });
+    //合计方法
+    const get${tableModel}ColumnSum = computed(() => {
+        const sums: any[] = [];
+        const summaryField: any[] = #if(${itemModel.summaryField}) ${itemModel.summaryField} #else [] #end;
+        const useThousands = key => unref(${tableModel}SummaryColumn).some(o => o.key === key && o.thousands);
+        const isSummary = key => summaryField.includes(key);
+        const list = unref(${tableModel}SummaryColumn).filter(o => o.key !== 'index' && o.key !== 'action');
+        list.forEach((column, index) => {
+            let sumVal = state.dataForm.${tableModel}.reduce((sum, d) => sum + Number(getCmpValOfRow(d, column.key, summaryField || [])), 0);
+            if (!isSummary(column.key)) sumVal = '';
+            sumVal = Number.isNaN(sumVal) ? '' : sumVal;
+            const realVal = sumVal && !Number.isInteger(Number(sumVal)) ? Number(sumVal).toFixed(2) : sumVal;
+            sums[index] = useThousands(column.key) ? thousandsFormat(realVal) : realVal.toString();
+        });
+        #if($!{itemModel.layoutType} != 'list')
+        if (unref(get${tableModel}HasBatchBtn )) sums.unshift('');
+        #end
+        return sums;
+    });
+    //合计对齐
+    function get${tableModel}SummaryCellAlign(index) {
+        if (!unref(${tableModel}SummaryColumn).length) return;
+        if ($itemChildHasBatch) index--;
+        return unref(${tableModel}SummaryColumn)[index]?.align || 'left';
+    }
+    #end
+    #end
+#end
+##  子表方法生成
+#macro(CreateChildTableMethod)
+    #foreach($itemModel in ${context.children})
+        #set($tableModel =$!{itemModel.tableModel})
+        #set($childList = ${itemModel.childList})
+## 子表非弹窗生成添加方法
+    function add${tableModel}Row(){
+        #if($isNumLimitSwitch)
+        if (checkNumLimit(tableLimit['${tableModel}'],state.dataForm.${tableModel}.length)) return;
+        #end
+        let item = {
+            #foreach($html in $childList)
+                #set($fieLdsModel = ${html.fieLdsModel})
+                #set($vModel = "${html.fieLdsModel.vModel}")
+                #set($config = ${html.fieLdsModel.config})
+                #set($jk = $html.fieLdsModel.config.kingcmaioaKey)
+                #set($dataType = "$!{config.dataType}")
+                #set($defaultCurrent = $html.fieLdsModel.config.defaultCurrent)
+                #set($defult = $html.fieLdsModel.config.defaultValue)
+                #set($format = $html.fieLdsModel.format)
+                #if($vModel)
+                    #GetFeildDefaultValue($!{tableModel},true)
+                #end
+            #end
+            kingcmaioaId: buildUUID(),
+        }
+        state.dataForm.${tableModel}.push(item)
+        state.childIndex=state.dataForm.${tableModel}.length-1
+            #foreach($childList in$childList)
+                #set($fieLdsModel = $childList.fieLdsModel)
+                #set($vModel = "${fieLdsModel.vModel}")
+                #set($field = "${fieLdsModel.vModel}")
+                #set($config = ${fieLdsModel.config})
+                #set($dataType = "$!{config.dataType}")
+                #if(${dataType}=='dynamic')
+                get${tableModel}${vModel}Options()
+                #end
+            #end
+        state.childIndex = -1
+        #if($!{itemModel.layoutType} == 'list' && $!{itemModel.defaultExpandAll} )
+        state.${tableModel}innerActiveKey.push(item.kingcmaioaId);
+        #end
+    }
+
+    function remove${tableModel}Row(index,showConfirm=false){
+        if(showConfirm){
+            createConfirm({
+                iconType: 'warning',
+                title: '提示',
+                content: '此操作将永久删除该数据, 是否继续?',
+                onOk: () => {
+                    state.dataForm.${tableModel}.splice(index, 1);
+                },
+            });
+        }else{
+            state.dataForm.${tableModel}.splice(index, 1);
+        }
+    }
+
+    function copy${tableModel}Row(index){
+        #if($isNumLimitSwitch)
+        if (checkNumLimit(tableLimit['${tableModel}'],state.dataForm.${tableModel}.length)) return;
+        #end
+        let item = cloneDeep(state.dataForm.${tableModel}[index]);
+##      系统控件置空
+        #foreach($html in $childList)
+            #set($fieLdsModel = ${html.fieLdsModel})
+            #set($vModel = "${html.fieLdsModel.vModel}")
+            #set($config = ${html.fieLdsModel.config})
+            #set($jk = $html.fieLdsModel.config.kingcmaioaKey)
+            #set($dataType = "$!{config.dataType}")
+            #set($defaultCurrent = $html.fieLdsModel.config.defaultCurrent)
+            #set($defult = $html.fieLdsModel.config.defaultValue)
+            #set($format = $html.fieLdsModel.format)
+            #if($vModel)
+                #if(${systemKingcmaioaKey.contains(${jk})})
+                    item.${vModel} = '';
+                #end
+            #end
+        #end
+        let copyData = {};
+        for (let i = 0; i < unref(${tableModel}Columns).length; i++) {
+            const cur:any = unref(${tableModel}Columns)[i];
+            if (cur.key != 'index' && cur.key != 'action') {
+                if (cur.children?.length && cur.kingcmaioaKey == 'complexHeader') {
+                    for (let j = 0; j < cur.children.length; j++) {
+                        copyData[cur.children[j].key] = item[cur.children[j].key];
+                    }
+                } else {
+                    copyData[cur.key] = item[cur.key];
+                }
+            }
+        }
+        const copyItem = { ...copyData, kingcmaioaId: buildUUID() };
+        state.dataForm.${tableModel}.push(copyItem);
+        #if($!{itemModel.layoutType} == 'list' && $!{itemModel.defaultExpandAll} )
+        state.${tableModel}innerActiveKey.push(copyItem.kingcmaioaId);
+        #end
+        state.childIndex=state.dataForm.${tableModel}.length-1
+            #foreach($childList in$childList)
+                #set($fieLdsModel = $childList.fieLdsModel)
+                #set($vModel = "${fieLdsModel.vModel}")
+                #set($field = "${fieLdsModel.vModel}")
+                #set($config = ${fieLdsModel.config})
+                #set($dataType = "$!{config.dataType}")
+                #if(${dataType}=='dynamic')
+                get${tableModel}${vModel}Options()
+                #end
+            #end
+        state.childIndex = -1
+    }
+
+    function batchRemove${tableModel}Row(showConfirm=false){
+        if (!state.selected${tableModel}RowKeys.length) return createMessage.error('请选择一条数据');
+        const handleRemove = ()=>{
+            state.dataForm.${tableModel} = state.dataForm.${tableModel}.filter(
+                o => !state.selected${tableModel}RowKeys.includes(o.kingcmaioaId),
+            );
+            nextTick(() => {
+                state.selected${tableModel}RowKeys = [];
+            });
+         }
+        if(showConfirm){
+            createConfirm({
+                iconType: 'warning',
+                title: '提示',
+                content: '此操作将永久删除该数据, 是否继续?',
+                onOk: ()=>{
+                    handleRemove()
+                },
+            });
+        }else{
+            handleRemove()
+        }
+    }
+
+##  非流程的子表必填验证方法
+    #if(!$context.isFlow)
+    function ${tableModel}Exist(){
+        let isOk = true;
+        for(let i=0;i<state.dataForm.${tableModel}.length;i++){
+            const e = state.dataForm.${tableModel}[i];
+    #foreach($childListAll in ${itemModel.childList})
+            #set($html = $childListAll.fieLdsModel)
+            #set($model = "${html.vModel}")
+            #set($config = ${html.config})
+            #set($kingcmaioaKey = "${config.kingcmaioaKey}")
+            #set($takeEnd = true)
+            #set($req = $config.required)
+            #set($regular = ${config.regList})
+            #if($multipleUnit.contains($mastKey))
+                #set($messages="$t('sys.validate.arrayRequiredPrefix	','请至少选择一个')")
+            #else
+                #set($messages="$t('sys.validate.textRequiredSuffix','不能为空')")
+            #end
+            #if(${model} && ${req}==true  && !${DonotJudgeNull.contains(${kingcmaioaKey})})
+                #if(${kingcmaioaKey}=='cascader'||${kingcmaioaKey}=='checkbox' || ${kingcmaioaKey}=='areaSelect'|| ${kingcmaioaKey} == 'organizeSelect' ||
+                    ${kingcmaioaKey}=='uploadImg'||${kingcmaioaKey}=='uploadFile' || ${kingcmaioaKey}=='timeRange' || ${kingcmaioaKey}=='dateRange')
+                if (!e.${model} || !e.${model}.length) {
+                #elseif(${kingcmaioaKey}=='select' || ${kingcmaioaKey}=='userSelect'|| ${kingcmaioaKey}=='depSelect' || ${kingcmaioaKey}=='posSelect' ||
+                    ${kingcmaioaKey}=='treeSelect'|| ${kingcmaioaKey}=='roleSelect'|| ${control}=='groupSelect'|| ${control}=='popupTableSelect')
+                    #if(${html.multiple}=='true')
+                if (!e.${model} || !e.${model}.length) {
+                    #else
+                if (!e.${model}) {
+                    #end
+                #elseif(${control}!='switch')
+                if (!e.${model}) {
+                #else
+                    #set($takeEnd = false)
+                #end
+                    createMessage.error(#if(${config.labelI18nCode}) $t('${config.labelI18nCode}','${config.label}') #else '${config.label}' #end + $messages);
+                    isOk = false;
+                    break;
+                #if($takeEnd == true)
+                }
+                #end
+            #end
+            #if(${model} && ${regular})
+            if (e.${model}) {
+                var regPos = ${regular}
+                for (let i = 0; i < regPos.length; i++) {
+                    const element = regPos[i];
+                    if (element.pattern && !eval(element.pattern).test(e.${model})) {
+                        let msg = element.messageI18nCode ? $t(element.messageI18nCode,element.message) : element.message;
+                        createMessage.error(msg);
+                        isOk = false;
+                        break;
+                    }
+                }
+            }
+            #end
+        #end
+        }
+        return isOk;
+    }
+    #end
+
+##   平铺布局时设置默认展开
+    #if(${itemModel.layoutType} == 'list')
+    // 平铺布局时设置默认展开
+    function set${tableModel}ActiveKey() {
+    state.${tableModel}outerActiveKey = [0];
+    state.${tableModel}innerActiveKey = [];
+        #if(${itemModel.defaultExpandAll})
+        state.${tableModel}innerActiveKey = ['summary'];
+        if (!state.dataForm.${tableModel}.length) return;
+        for (let i = 0; i < state.dataForm.${tableModel}.length; i++) {
+            state.${tableModel}innerActiveKey.push(state.dataForm.${tableModel}[i].kingcmaioaId);
+        }
+        #end
+    }
+    #end
+    #end
+##  子表校验超出条数限制
+#if(true)
+// 校验超出条数限制
+function checkNumLimit(config,listLength) {
+    if (config.isNumLimit && listLength >= config.numLimit) {
+        createMessage.warning(config.tableTitle+'超出条数限制');
+        return true;
+    }
+    return false;
+}
+#end
+#end
+##  dataform属性生成
+#macro(CreateDataform)
+#foreach($fieLdsModel in ${context.fields})
+    #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+    #set($fieLdsModel =$fieLdsModel.formColumnModel.fieLdsModel)
+    #set($vModel = "${html.vModel}")
+    #if($vModel !='')
+        #set($config = $html.config)
+        #set($jk = $html.config.kingcmaioaKey)
+        #set($dataType = "$!{config.dataType}")
+        #set($defaultCurrent = $config.defaultCurrent)
+        #set($defult = $config.defaultValue)
+        #set($format = $html.format)
+        #if($jk!='text' && $jk!='divider')
+            #GetFeildDefaultValue("",true)
+        #end
+    #end
+#end
+#foreach($mast in ${context.mastTable})
+    #set($mastField = $mast.formMastTableModel.mastTable.fieLdsModel)
+    #set($fieLdsModel = $mast.formMastTableModel.mastTable.fieLdsModel)
+    #set($config =$mastField.config)
+    #set($jk = ${config.kingcmaioaKey})
+    #set($vModel = ${mast.formMastTableModel.vModel})
+    #set($dataType = "$!{config.dataType}")
+    #set($defaultCurrent = $config.defaultCurrent)
+    #set($defult = $config.defaultValue)
+    #set($format = $mastField.format)
+    #if($jk!='text' && $jk!='divider')
+        #GetFeildDefaultValue("",true)
+    #end
+#end
+#foreach($child in ${context.children})
+    #set($tableModel = "${child.tableModel}")
+    ${tableModel}:[],
+#end
+#if($context.version)
+version: 0,
+#end
+#end
+##  字段-默认值取值方法
+#macro(GetFeildDefaultValue $tableModel,$needOptions)
+    #set($multiple=${fieLdsModel.multiple})
+    #set($selectType=${fieLdsModel.selectType})
+    #if(${jk}=='datePicker' && ${defaultCurrent} == true)
+        ${vModel}:dayjs().startOf(getDateTimeUnit('${format}')).valueOf(),
+    #elseif($jk=='timePicker')
+        #if(${defaultCurrent} == true)
+        ${vModel}:dayjs().format('${format}'),
+        #else
+        ${vModel}:'$!{defult}',
+        #end
+    #elseif(${jk}=='areaSelect' && ${defult} =='[]')
+        ${vModel}:[],
+    #elseif(${jk}=='depSelect' && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}: userInfo.departmentId?[userInfo.departmentId]:[],
+        #else
+            ${vModel}: userInfo.departmentId?userInfo.departmentId:'',
+        #end
+    #elseif(${jk}=='organizeSelect' && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}:  userInfo.organizeIds?.length?userInfo.organizeIds:[],
+        #else
+            ${vModel}: userInfo.organizeId?userInfo.organizeId:'',
+        #end
+    #elseif((${jk}=='userSelect' || ${jk}=='usersSelect') && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}: userInfo.userId?[userInfo.userId]:[],
+        #else
+            ${vModel}: userInfo.userId?userInfo.userId:'',
+        #end
+    #elseif(${jk}=='posSelect' && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}:userInfo.positionIds?.length?userInfo.positionIds:[],
+        #else
+            ${vModel}: userInfo.positionId?userInfo.positionId:'',
+        #end
+    #elseif(${jk}=='roleSelect' && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}: userInfo.roleIds.length?userInfo.roleIds:[],
+        #else
+            ${vModel}: userInfo.roleIds.length?userInfo.roleIds[0]:'',
+        #end
+    #elseif(${jk}=='groupSelect' && ${defaultCurrent} == true)
+        #if($multiple == true)
+            ${vModel}: userInfo.groupIds.length?userInfo.groupIds:[],
+        #else
+            ${vModel}: userInfo.groupIds.length?userInfo.groupIds[0]:'',
+        #end
+    #elseif(${jk}=='sign' && ${defaultCurrent} == true)
+        ${vModel}: userInfo.signImg?userInfo.signImg: #if(${defult}) ${defult} #else '' #end,
+    #elseif(${defult} == "")
+        ${vModel}:'',
+    #elseif(${defult} =='[]')
+        ${vModel}:[],
+    #elseif(${defult} || ${defult}=='0')
+        #if(${jk}=='input' || ${jk}=='colorPicker'|| ${jk}=='editor'|| ${jk}=='radio'|| ${jk}=='textarea'
+        || ${jk}=='popupSelect' || ${jk}=='popupAttr' || ${jk}=='relationForm' || ${jk}=='relationFormAttr' || ${jk}=='sign'
+        || ${jk}=='autoComplete' || ${jk}=='location')
+        ${vModel}:'$!{defult}',
+        #elseif($multiple == false && $multipleUnit.contains(${jk}) && ${jk}!='checkbox' && ${jk}!='areaSelect' && ${jk}!='cascader')
+        ${vModel}:'${defult}',
+        #else
+        ${vModel}:${defult},
+        #end
+    #else
+        ${vModel}:undefined,
+    #end
+    #if($needOptions)
+    #if(${dataType}=='dynamic' && $!{tableModel})
+        $!{tableModel}${vModel}Options:[],
+    #elseif((${dataType}=='static'  || ${dataType}=='dictionary') && $!{tableModel})
+        $!{tableModel}${vModel}Options:state.optionsObj.$!{tableModel}${vModel}Options,
+    #end
+    #end
+#end
+##  生成表单参数  -interface State  值any  const state 值类型
+#macro(createStateParam $any)
+dataForm: #if($any) $any; #else
+{
+    #CreateDataform()
+},
+#end
+tableRows:#if($any) $any; #else
+{
+    #foreach($child in ${context.children})
+        #set($tableModel = "${child.tableModel}")
+        ${tableModel}:{
+        #foreach($html in ${child.childList})
+            #set($fieLdsModel = ${html.fieLdsModel})
+            #set($vModel = "${html.fieLdsModel.vModel}")
+            #set($config = ${html.fieLdsModel.config})
+            #set($jk = $html.fieLdsModel.config.kingcmaioaKey)
+            #set($dataType = "$!{config.dataType}")
+            #set($defaultCurrent = $html.fieLdsModel.config.defaultCurrent)
+            #set($defult = $html.fieLdsModel.config.defaultValue)
+            #set($format = $html.fieLdsModel.format)
+            #if($vModel)
+                #GetFeildDefaultValue($!{tableModel},false)
+            #end
+        #end
+    enabledmark:undefined
+    },
+    #end
+},
+#end
+dataRule: #if($any) $any; #else
+{
+    #foreach($fieLdsModel in ${context.fields})
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($vModel = "${html.vModel}")
+        #set($config = $html.config)
+        #set($mastKey = "${config.kingcmaioaKey}")
+        #set($listSize=$!{config.regList})
+        #set($defaultValue=${config.defaultValue})
+        #set($defaultValueSize=$!{config.defaultValue})
+        #set($trigger = ${config.trigger})
+        #if(${trigger.substring(0,1)}!='[')
+            #set($trigger = "'"+ ${config.trigger}+ "'")
+        #end
+        #if($mastKey!='text' && $mastKey!='divider')
+            #if($multipleUnit.contains($mastKey))
+                #set($messages="$t('sys.validate.arrayRequiredPrefix	','请至少选择一个')")
+            #else
+                #set($messages="$t('sys.validate.textRequiredSuffix','不能为空')")
+            #end
+            #if($config.required==true || (${listSize} && $listSize.size()>0))
+                ${vModel}: [
+                #if($config.required==true)
+                {
+                required: true,
+                message: $!{messages},
+                trigger: ${trigger}
+                },
+                #end
+                #if($listSize.size()>0)
+                    #foreach($regList in ${config.regList})
+                    {
+                    pattern: ${regList.pattern},
+                    message: #if(${regList.messageI18nCode}) $t('${regList.messageI18nCode}','${regList.message}'), #else '${regList.message}',#end
+                    trigger: ${trigger}
+                    },
+                    #end
+                #end
+            ],
+            #end
+        #end
+    #end
+    #foreach($ChildField in ${context.columnChildren})
+        #foreach($FormMastTableModel in ${ChildField.fieLdsModelList})
+            #set($html = ${FormMastTableModel.mastTable.fieLdsModel})
+            #set($vModel = "${html.vModel}")
+            #set($config = $html.config)
+            #set($mastKey = "${config.kingcmaioaKey}")
+            #set($listSize=$!{config.regList})
+            #set($defaultValue=${config.defaultValue})
+            #set($defaultValueSize=$!{config.defaultValue})
+            #set($trigger = ${config.trigger})
+            #if(${trigger.substring(0,1)}!='[')
+                #set($trigger = "'"+ ${config.trigger}+ "'")
+            #end
+            #if($mastKey!='text' && $mastKey!='divider' && $mastKey!='switch')
+                #if($multipleUnit.contains($mastKey))
+                    #set($messages="$t('sys.validate.arrayRequiredPrefix	','请至少选择一个')")
+                #else
+                    #set($messages="$t('sys.validate.textRequiredSuffix','不能为空')")
+                #end
+                #if($config.required==true|| (${listSize} && $listSize.size()>0))
+                    ${FormMastTableModel.vModel}: [
+                    #if($config.required==true)
+                    {
+                    required: true,
+                    message: $!{messages},
+                    trigger: ${trigger}
+                    },
+                    #end
+                    #if($listSize.size()>0)
+                        #foreach($regList in ${config.regList})
+                        {
+                        pattern: ${regList.pattern},
+                        message: #if(${regList.messageI18nCode}) $t('${regList.messageI18nCode}','${regList.message}'), #else '${regList.message}',#end
+                        trigger: ${trigger}
+                        },
+                        #end
+                    #end
+                ],
+                #end
+            #end
+        #end
+    #end
+},
+#end
+optionsObj:#if($any) $any; #else
+{
+    #foreach($fieLdsModel in ${context.fields})
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($vModel = "${html.vModel}")
+        #set($config = $html.config)
+        #set($kingcmaioakey = $config.kingcmaioaKey)
+        #if($!{config.dataType}=='dictionary'||$!{config.dataType}=='dynamic')
+            ${vModel}Options:[],
+        #elseif($!{config.dataType} == "static")
+            #if($html.slot.options)
+                ${vModel}Options:${html.slot.options},
+            #elseif($html.options)
+                ${vModel}Options:${html.options},
+            #end
+        #end
+        #if($kingcmaioakey == "relationForm" || $kingcmaioakey == "popupSelect" || $kingcmaioakey== "popupTableSelect")
+            ${vModel}columnOptions:[#foreach($options in ${html.columnOptions}) {"label":"${options.label}","value":"${options.value}"},#end],
+        #end
+        #if($html.props)
+            #set($propsModel = ${html.props})
+            $!{vModel}Props:{"label":"${propsModel.label}","value":"${propsModel.value}" #if($!{propsModel.multiple}) ,"multiple":$propsModel.multiple #end #if($!{propsModel.children}),"children":"${propsModel.children}" #end},
+        #end
+    #end
+    #foreach($child in ${context.children})
+        #set($tableModel = "${child.tableModel}")
+        #foreach($fieLdsModel in ${child.childList})
+            #set($html = $fieLdsModel.fieLdsModel)
+            #set($vModel = "${html.vModel}")
+            #set($config = $html.config)
+            #set($kingcmaioakey = $config.kingcmaioaKey)
+            #if($!{config.dataType}=='dictionary'||$!{config.dataType}=='dynamic')
+                ${tableModel}${vModel}Options:[],
+            #elseif($!{config.dataType} == "static")
+                #if($html.slot.options)
+                    ${tableModel}${vModel}Options:${html.slot.options},
+                #elseif($html.options)
+                    ${tableModel}${vModel}Options:${html.options},
+                #end
+            #end
+            #if($kingcmaioakey == "relationForm" || $kingcmaioakey == "popupSelect" || $kingcmaioakey == "popupTableSelect")
+                ${tableModel}${vModel}columnOptions:[#foreach($options in ${html.columnOptions}) {"label":"${options.label}","value":"${options.value}"},#end],
+            #end
+            #if($html.props)
+                #set($propsModel = ${html.props})
+                ${tableModel}$!{vModel}Props:{"label":"${propsModel.label}","value":"${propsModel.value}" #if($!{propsModel.multiple}) ,"multiple":$propsModel.multiple #end #if($!{propsModel.children}),"children":"${propsModel.children}" #end},
+            #end
+        #end
+    #end
+    #foreach($ChildField in ${context.columnChildren})
+        #foreach($FormMastTableModel in ${ChildField.fieLdsModelList})
+            #set($html = ${FormMastTableModel.mastTable.fieLdsModel})
+            #set($kingcmaioaKey = ${html.config.kingcmaioaKey})
+            #set($ChildVmodel =${FormMastTableModel.vModel})
+            #set($ClDataType = ${html.config.dataType})
+            #if(${ClDataType}=='dictionary'||${ClDataType}=='dynamic')
+                ${ChildVmodel}Options:[],
+            #elseif(${ClDataType} == "static")
+                #if($html.slot.options)
+                    ${ChildVmodel}Options:${html.slot.options},
+                #elseif($html.options)
+                    ${ChildVmodel}Options:${html.options},
+                #end
+            #end
+            #if(${kingcmaioaKey} == "relationForm" || ${kingcmaioaKey} == "popupSelect" || $kingcmaioaKey == "popupTableSelect")
+                ${ChildVmodel}columnOptions:[#foreach($options in ${html.columnOptions}) {"label":"${options.label}","value":"${options.value}"},#end],
+            #end
+            #if($html.props)
+                #set($propsModel = ${html.props})
+                $!{ChildVmodel}Props:{"label":"${propsModel.label}","value":"${propsModel.value}" #if($!{propsModel.multiple}) ,"multiple":$propsModel.multiple #end #if($!{propsModel.children}),"children":"${propsModel.children}" #end},
+            #end
+        #end
+    #end
+},
+#end
+childIndex:#if($any) $any; #else -1, #end
+isEdit:#if($any) $any; #else false, #end
+interfaceRes: #if($any) $any; #else ${context.templateJsonAll}, #end
+//可选范围默认值
+ableAll:#if($any) $any; #else
+{
+#foreach($fieLdsModel in ${context.ableAll})
+    #set($kingcmaioaKey = "${fieLdsModel.kingcmaioaKey}")
+    #if(${kingcmaioaKey}=='mast')
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($mastModel="${html.vModel}")
+        #if($html.selectType == 'custom' || $html.config.kingcmaioaKey =='signature')
+            #ableAll(${html}, ${mastModel},false)
+        #end
+    #elseif(${kingcmaioaKey}=='mastTable')
+        #set($html = $fieLdsModel.formMastTableModel.mastTable.fieLdsModel)
+        #set($vmodelTable =${fieLdsModel.formMastTableModel.table})
+        #set($vmodelFeild =${fieLdsModel.formMastTableModel.vModel})
+        #if($html.selectType == 'custom' || $html.config.kingcmaioaKey =='signature')
+            #ableAll(${html}, "${vmodelFeild}",true)
+        #end
+    #elseif(${kingcmaioaKey}=='table')
+        #set($child = $fieLdsModel.childList)
+        #set($tableModel = ${child.tableModel})
+        #foreach($htmlChild in ${child.childList})
+            #set($html = $htmlChild.fieLdsModel)
+            #set($childvModel = ${html.vModel})
+            #if($html.selectType == 'custom' || $html.config.kingcmaioaKey =='signature')
+                #ableAll(${html},"${tableModel}${childvModel}",true)
+            #end
+        #end
+    #end
+#end
+},
+#end
+//掩码配置
+maskConfig:#if($any)$any; #else
+{
+    #foreach($fieLdsModel in ${context.fields})
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($vModel = "${html.vModel}")
+        #set($config = $html.config)
+        #set($kingcmaioakey = $config.kingcmaioaKey)
+        #if($kingcmaioakey == "input")
+            ${vModel}:#if(${html.maskConfig}) ${html.maskConfig} #else {}#end,
+        #end
+    #end
+    #foreach($child in ${context.children})
+        #set($tableModel = "${child.tableModel}")
+        #foreach($fieLdsModel in ${child.childList})
+            #set($html = $fieLdsModel.fieLdsModel)
+            #set($vModel = "${html.vModel}")
+            #set($config = $html.config)
+            #set($kingcmaioakey = $config.kingcmaioaKey)
+            #if($kingcmaioakey == "input")
+                ${tableModel}${vModel}:#if(${html.maskConfig}) ${html.maskConfig} #else {}#end,
+            #end
+        #end
+    #end
+    #foreach($ChildField in ${context.columnChildren})
+        #foreach($FormMastTableModel in ${ChildField.fieLdsModelList})
+            #set($html = ${FormMastTableModel.mastTable.fieLdsModel})
+            #set($kingcmaioaKey = ${html.config.kingcmaioaKey})
+            #set($ChildVmodel =${FormMastTableModel.vModel})
+            #if(${kingcmaioaKey} == "input")
+                ${ChildVmodel}:#if(${html.maskConfig}) ${html.maskConfig} #else {}#end,
+            #end
+        #end
+    #end
+},
+#end
+//定位属性
+locationScope:#if($any)$any; #else
+{
+    #foreach($fieLdsModel in ${context.fields})
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($vModel = "${html.vModel}")
+        #set($config = $html.config)
+        #set($kingcmaioakey = $config.kingcmaioaKey)
+        #if($kingcmaioakey == "location")
+            ${vModel}:#if(${html.locationScope}) ${html.locationScope} #else []#end,
+        #end
+    #end
+    #foreach($child in ${context.children})
+        #set($tableModel = "${child.tableModel}")
+        #foreach($fieLdsModel in ${child.childList})
+            #set($html = $fieLdsModel.fieLdsModel)
+            #set($vModel = "${html.vModel}")
+            #set($config = $html.config)
+            #set($kingcmaioakey = $config.kingcmaioaKey)
+            #if($kingcmaioakey == "location")
+                ${tableModel}${vModel}:#if(${html.locationScope}) ${html.locationScope} #else []#end,
+            #end
+        #end
+    #end
+    #foreach($ChildField in ${context.columnChildren})
+        #foreach($FormMastTableModel in ${ChildField.fieLdsModelList})
+            #set($html = ${FormMastTableModel.mastTable.fieLdsModel})
+            #set($kingcmaioaKey = ${html.config.kingcmaioaKey})
+            #set($ChildVmodel =${FormMastTableModel.vModel})
+            #if(${kingcmaioaKey} == "location")
+                ${ChildVmodel}:#if(${html.locationScope}) ${html.locationScope} #else []#end,
+            #end
+        #end
+    #end
+},
+#end
+//轮播图
+carousel:#if($any)$any; #else
+{
+    #foreach($fieLdsModel in ${context.form})
+        #set($html =  ${fieLdsModel.formModel})
+        #set($vModel = "${html.vModel}")
+        #set($config = $html.config)
+        #set($kingcmaioakey = $config.kingcmaioaKey)
+        #set($formId = $config.formId)
+        #if($kingcmaioakey == "carousel")
+            ${formId}:#if(${html.imgList}) ${html.imgList} #else []#end,
+        #end
+    #end
+},
+#end
+##  活动面板参数
+#foreach($fieLdsModel in ${context.form})
+        #set($kingcmaioaKey = "${fieLdsModel.kingcmaioaKey}")
+        #set($formModel = ${fieLdsModel.formModel})
+        #set($outermost = ${formModel.outermost})
+        #set($isEnd = "${fieLdsModel.isEnd}")
+        #if(${isEnd}=='0')
+            #if($kingcmaioaKey=='collapse')
+                #if(${outermost}=='0')
+                    #if($any)
+                        ${formModel.model}:$any;
+                    #else
+                        ${formModel.model}:$!{formModel.active},
+                    #end
+                #end
+            #end
+            #if($kingcmaioaKey=='tab')
+                #if(${outermost}=='0')
+                    #if($any)
+                        ${formModel.model}:$any;
+                    #else
+                        ${formModel.model}:'$!{formModel.active}',
+                    #end
+                #end
+            #end
+            #if($kingcmaioaKey=='steps')
+                #if(${outermost}=='0')
+                    #if($any)
+                        ${formModel.model}:$any;
+                    #else
+                        ${formModel.model}:'$!{formModel.active}',
+                    #end
+                #end
+            #end
+        #end
+    #end
+##  子表弹窗数据选择
+#if($isSelectDialog == true)
+//子表弹窗数据选择
+currVmodel:#if($any) $any; #else '', #end
+currTableConf:#if($any) $any; #else {}, #end
+addTableConf:#if($any) $any; #else
+{
+#foreach($children in ${context.children})
+    #set($tableModel = "${children.tableModel}")
+    #foreach($item in ${children.footerBtnsList})
+        #if($item.value != 'add' && $item.value != 'batchRemove' && $item.actionType!=2)
+            "${tableModel}${item.value}":${item.actionConfig},
+        #end
+    #end
+#end
+},
+#end
+#end
+##    子表多选框选中行数组变量
+#foreach($children in ${context.children})
+    #set($tableModel = "${children.tableModel}")
+    selected${tableModel}RowKeys :#if($any) $any; #else [], #end
+    #if($!{children.layoutType} == 'list')
+    ${tableModel}outerActiveKey: #if($any) $any; #else [0], #end
+    ${tableModel}innerActiveKey: #if($any) $any; #else [], #end
+    #end
+#end
+##    关联表单和弹窗选择展示多字段
+extraOptions:#if($any) $any; #else
+{
+    #foreach($fieLdsModel in ${context.fields})
+        #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+        #set($vModel = "${html.vModel}")
+        #set($kingcmaioakey = $html.config.kingcmaioaKey)
+        #if($kingcmaioakey == "relationForm" || $kingcmaioakey == "popupSelect")
+            ${vModel}:[#foreach($options in ${html.extraOptions}) {"label":"${options.label}","value":"${options.value}"},#end],
+        #end
+    #end
+    #foreach($ChildField in ${context.columnChildren})
+        #foreach($FormMastTableModel in ${ChildField.fieLdsModelList})
+            #set($html = ${FormMastTableModel.mastTable.fieLdsModel})
+            #set($kingcmaioaKey = ${html.config.kingcmaioaKey})
+            #set($ChildVmodel =${FormMastTableModel.vModel})
+            #if(${kingcmaioaKey} == "relationForm" || ${kingcmaioaKey} == "popupSelect")
+                ${ChildVmodel}:[#foreach($options in ${html.extraOptions}) {"label":"${options.label}","value":"${options.value}"},#end],
+            #end
+        #end
+    #end
+},
+#end
+#end
+##控件默认值取值范围
+#macro(ableAll $html,$feildFullName,$flag)
+    #if($html.ableDepIds)
+        ${feildFullName}ableDepIds: ${html.ableDepIds},
+    #end
+    #if($html.ablePosIds)
+        ${feildFullName}ablePosIds: ${html.ablePosIds},
+    #end
+    #if($html.ableUserIds)
+        ${feildFullName}ableUserIds: ${html.ableUserIds},
+    #end
+    #if($html.ableRoleIds)
+        ${feildFullName}ableRoleIds: ${html.ableRoleIds},
+    #end
+    #if($html.ableGroupIds)
+        ${feildFullName}ableGroupIds: ${html.ableGroupIds},
+    #end
+    #if($html.ableIds)
+        ${feildFullName}ableIds:  ${html.ableIds},
+    #end
+#end
+##############################数据选项方法########################################
+##  数据选项-生成方法
+#macro(GetOptionMethod $childTableName)
+    #set($isChildType = '1')
+    #if($!childTableName)
+        #set($isChildType = '2')
+    #end
+    #if(${dataType}=='dictionary')
+    //数据选项--数据字典初始化方法
+    function get${methodName}Options() {
+        getDictionaryDataSelector('${config.dictionaryType}').then(res => {
+            state.optionsObj.${methodName}Options = res.data.list
+        })
+    }
+    #elseif(${dataType}=='dynamic')
+    //数据选项--远端数据初始化方法
+    function get${methodName}Options(isClear = false) {
+        const index = state.childIndex
+        let templateJsonList = JSON.parse(JSON.stringify(state.interfaceRes.${methodName}))
+        #if(!$context.lineEdit)
+        for (let i = 0; i < templateJsonList.length; i++) {
+            let json = templateJsonList[i];
+            if(json.relationField&&json.sourceType ==1){
+                let relationFieldAll = json.relationField.split("-");
+                let val = json.defaultValue;
+                if(relationFieldAll.length>1 && index>-1){
+                    val = state.dataForm[relationFieldAll[0]]&&state.dataForm[relationFieldAll[0]].length?
+                            state.dataForm[relationFieldAll[0]][index][relationFieldAll[1]]:''
+                }else {
+                    val = state.dataForm[relationFieldAll]
+                }
+                json.defaultValue = val ? val : '';
+            }
+        }
+        #end
+        let template ={
+            paramList:templateJsonList
+        }
+        getDatasetRes('${config.propsUrl}',template).then(res => {
+            let data = res.data.list || []
+            state.optionsObj.${methodName}Options = data
+            ## 子表设置到行内options
+            #if($!{childTableName})
+            ## -1的时候主子表联动，重置子表所有option
+            if(index==-1){
+                state.dataForm.${childTableName}.${methodName}Options = data
+            }else{
+                state.dataForm.${childTableName}[index].${methodName}Options = data
+            }
+            #end
+            if(isClear){
+                changeDataFormData(${isChildType},'${childTableName}','$vModel',index,'')
+            }
+        })
+    }
+    #elseif(${kingcmaioakey}=='popupSelect'|| ${kingcmaioakey}=='popupTableSelect')
+        #if($childTableName)
+            #set($vModel="$childTableName$vModel")
+        #end
+    function get${vModel}Options() {
+        const index = state.childIndex
+       changeDataFormData(${isChildType},'${childTableName}','${methodName}',index,${defaultValue})
+    }
+    #end
+#end
+##  数据选项---数据字典和远端数据获取初始化
+#macro(GetDataOptionsMethod)
+##主表
+#foreach($fieLdsModel in ${context.fields})
+    #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+    #set($vModel = "${html.vModel}")
+    #set($config = $html.config)
+    #set($dataType = "$!{config.dataType}")
+    #set($kingcmaioakey="${config.kingcmaioaKey}")
+    #set($defaultValue='""')
+    #if($!config.valueType=='String')
+        #set($defaultValue="'$!{config.defaultValue}'")
+    #elseif($!config.valueType=='undefined')
+        #set($defaultValue='""')
+    #else
+        #set($defaultValue=$!{config.defaultValue})
+    #end
+    #set($methodName = "${html.vModel}")
+    #GetOptionMethod("")
+#end
+##副表
+#foreach($ColumnFieldModel in ${context.mastTable})
+    #set($html =${ColumnFieldModel.formMastTableModel})
+    #set($vModel = "${html.vModel}")
+    #set($config = $html.mastTable.fieLdsModel.config)
+    #set($dataType = "$!{config.dataType}")
+    #set($kingcmaioakey="${config.kingcmaioaKey}")
+    #set($defaultValue='""')
+    #if($!config.valueType=='String')
+        #set($defaultValue="'$!{config.defaultValue}'")
+    #elseif($!config.valueType=='undefined')
+        #set($defaultValue='""')
+    #else
+        #set($defaultValue=$!{config.defaultValue})
+    #end
+    #set($methodName = "${html.vModel}")
+    #GetOptionMethod("")
+#end
+##子表
+#foreach($child in ${context.children})
+#foreach($fieLdsModel in ${child.childList})
+    #set($html = $fieLdsModel.fieLdsModel)
+    #set($vModel = "${html.vModel}")
+    #set($config = $html.config)
+    #set($dataType = "$!{config.dataType}")
+    #set($kingcmaioakey="${config.kingcmaioaKey}")
+    #set($defaultValue='""')
+    #if($!config.valueType=='String')
+        #set($defaultValue="'$!{config.defaultValue}'")
+    #elseif($!config.valueType=='undefined')
+        #set($defaultValue='""')
+    #else
+        #set($defaultValue=$!{config.defaultValue})
+    #end
+    #set($methodName = "${child.tableModel}${html.vModel}")
+    #GetOptionMethod(${child.tableModel})
+#end
+#end
+#end
+##  数据联系，changeData方法
+#macro(ChangeData)
+function changeData(model, index) {
+    state.isEdit = false
+    state.childIndex = index
+    for (let key in state.interfaceRes) {
+        if (key != model) {
+            let faceReList = state.interfaceRes[key]
+            for (let i = 0; i < faceReList.length; i++) {
+                let relationField = faceReList[i].relationField;
+                if(relationField){
+                    let modelAll = relationField.split('-');
+                    let faceMode = '';
+                    let faceMode2 = modelAll.length == 2?modelAll[0].substring(0, modelAll[0].length-4) +modelAll[1]:""
+                    for (let i = 0; i < modelAll.length; i++) {
+                        faceMode += modelAll[i];
+                    }
+                    if (faceMode == model || faceMode2 == model ) {
+                        let options = 'get' + key + 'Options';
+                        eval(options)(true);
+                        changeData(key, index)
+                    }
+                }
+            }
+        }
+    }
+}
+function changeDataFormData(type, data, model,index,defaultValue) {
+    if(!state.isEdit) {
+        if (type == 2) {
+            for (let i = 0; i < state.dataForm[data].length; i++) {
+                if (index == -1) {
+                    state.dataForm[data][i][model] = defaultValue
+                } else if (index == i) {
+                    state.dataForm[data][i][model] = defaultValue
+                }
+            }
+        } else {
+            state.dataForm[model] = defaultValue
+        }
+    }
+}
+#end
+##  编辑，初始化当前Options  $isEdit是否编辑。true编辑 false 新增
+#macro(EditGetOption $isEdit)
+##主表options
+#foreach($fieLdsModel in ${context.fields})
+    #set($html = $fieLdsModel.formColumnModel.fieLdsModel)
+    #set($vModel = "${html.vModel}")
+    #set($config = $html.config)
+    #set($dataType = "$!{config.dataType}")
+    #if($!{config.dataType}=='dictionary'||$!{config.dataType}=='dynamic')
+    get${vModel}Options();
+    #end
+#end
+
+##副表options
+#foreach($ColumnFieldModel in ${context.mastTable})
+    #set($html =${ColumnFieldModel.formMastTableModel})
+    #set($vModel = "${html.vModel}")
+    #set($config = $html.mastTable.fieLdsModel.config)
+    #if($!{config.dataType}=='dictionary'||$!{config.dataType}=='dynamic')
+    get${vModel}Options();
+    #end
+#end
+##子表表options
+#foreach($itemModel in ${context.children})
+    #set($tableModel = ${itemModel.tableModel})
+    #set($childList = ${itemModel.childList})
+    #foreach($childList in $childList)
+        #set($fieLdsModel = $childList.fieLdsModel)
+        #set($vModel = "${fieLdsModel.vModel}")
+        #set($field = "${fieLdsModel.vModel}")
+        #set($config = ${fieLdsModel.config})
+        #set($dataType = "$!{config.dataType}")
+##      新增修改时获取字典的options
+        #if($!{config.dataType}=='dictionary')
+        get${tableModel}${vModel}Options()
+        #end
+    #end
+##  编辑时-获取子表动态options
+    if (state.dataForm.${tableModel}) {
+        for (let i = 0; i < state.dataForm.${tableModel}.length; i++) {
+            state.childIndex = i;
+            state.dataForm.${tableModel}[i].kingcmaioaId = buildUUID();
+            #foreach($item in $childList)
+            #set($fieLdsModel = $item.fieLdsModel)
+            #set($vModel = "${fieLdsModel.vModel}")
+            #set($field = "${fieLdsModel.vModel}")
+            #set($config = ${fieLdsModel.config})
+            #set($dataType = "$!{config.dataType}")
+                #if($isEdit)
+                    #if(${dataType}=='dynamic')
+            get${tableModel}${vModel}Options(false)
+                    #end
+                #end
+            #end
+
+        }
+    }
+##  子表平铺展开方法调用
+    #if($!{itemModel.layoutType} == 'list')
+    set${tableModel}ActiveKey();
+    #end
+#end
+#end
+##子表弹窗相关函数，
+#macro(ChildDialogMethod)
+function openSelectDialog(key,value) {
+    #if($isNumLimitSwitch)
+    if (checkNumLimit(tableLimit[key],state.dataForm[key].length)) return;
+    #end
+    state.currTableConf=state.addTableConf[key+value]
+    state.currVmodel=key
+    nextTick(() => {
+    (selectModal.value as any)?.openSelectModal();
+    })
+}
+//子表弹窗选择数据-添加初始化下拉options
+function addForSelect(data) {
+    let selectedData: any[] = cloneDeep(data);
+    #if($isNumLimitSwitch)
+    const config = tableLimit[state.currVmodel]
+    if (config.isNumLimit) {
+        const remaining = (config.numLimit) - state.dataForm[state.currVmodel].length;
+        if (remaining < selectedData.length) {
+            selectedData = selectedData.slice(0, remaining);
+            createMessage.warning(config.tableTitle+'超出条数限制');
+        }
+    }
+    #end
+    let currSize= state.dataForm[state.currVmodel].length
+    for (let i = 0; i < selectedData.length; i++) {
+        let item={...state.tableRows[state.currVmodel],...selectedData[i], kingcmaioaId: buildUUID()}
+        state.dataForm[state.currVmodel].push(cloneDeep(item))
+        state.childIndex= currSize + i;
+            #foreach($itemModel in ${context.children})
+                #set($tableModel = ${itemModel.tableModel})
+                #set($childList = ${itemModel.childList})
+            #if($!{itemModel.layoutType} == 'list' && $!{itemModel.defaultExpandAll} )
+            state.${tableModel}innerActiveKey.push(item.kingcmaioaId);
+            #end
+            if(state.currVmodel === "${tableModel}"){
+                #foreach($childList in$childList)
+                    #set($fieLdsModel = $childList.fieLdsModel)
+                    #set($vModel = "${fieLdsModel.vModel}")
+                    #set($field = "${fieLdsModel.vModel}")
+                    #set($config = ${fieLdsModel.config})
+                    #set($dataType = "$!{config.dataType}")
+                    #if(${dataType}=='static'  || ${dataType}=='dictionary')
+                    item.$!{tableModel}${vModel}Options = state.optionsObj.$!{tableModel}${vModel}Options;
+                    #end
+                    #if(${dataType}=='dynamic')
+                    get${tableModel}${vModel}Options(false);
+                    #end
+                #end
+            }
+            #end
+        state.childIndex = -1
+    }
+}
+#end
+##面板参数初始化
+#macro(InitActiveValue)
+#foreach($fieLdsModel in ${context.form})
+    #set($kingcmaioaKey = "${fieLdsModel.kingcmaioaKey}")
+    #set($formModel = ${fieLdsModel.formModel})
+    #set($outermost = ${formModel.outermost})
+    #set($isEnd = "${fieLdsModel.isEnd}")
+    #if(${isEnd}=='0')
+        #if($kingcmaioaKey=='collapse')
+            #if(${outermost}=='0')
+            state.${formModel.model}=$!{formModel.active};
+            #end
+        #end
+        #if($kingcmaioaKey=='tab')
+            #if(${outermost}=='0')
+            state.${formModel.model}='$!{formModel.active}';
+            #end
+        #end
+        #if($kingcmaioaKey=='steps')
+            #if(${outermost}=='0')
+            state.${formModel.model}='$!{formModel.active}';
+            #end
+        #end
+    #end
+#end
+#end
+################################################################################
+## 时间处理方法
+#macro(GetStartAndEndTime $mastKey,$config,$html,$startTime,$endTime)
+    #set($startRelationField="''")
+    #if($config.startRelationField)
+        #set($startRelationField="${context.formModel}.${config.startRelationField}")
+        #if($config.startChild)
+            #set($startRelationField="record.${config.startRelationField}")
+        #end
+    #end
+    #set($startTimeValue="#if(${config.startTimeValue})'${config.startTimeValue}'#else''#end")
+    #set($startTimeType="#if(${config.startTimeType})${config.startTimeType}#else''#end")
+    #set($startTimeTarget="#if(${config.startTimeTarget})${config.startTimeTarget}#else''#end")
+    #set($endRelationField="''")
+    #if($config.endRelationField)
+        #set($endRelationField="${context.formModel}.${config.endRelationField}")
+        #if($config.endChild)
+            #set($endRelationField="record.${config.endRelationField}")
+        #end
+    #end
+    #set($endTimeValue="#if(${config.endTimeValue})'${config.endTimeValue}'#else''#end")
+    #set($endTimeType="#if(${config.endTimeType})${config.endTimeType}#else''#end")
+    #set($endTimeTarget="#if(${config.endTimeTarget})${config.endTimeTarget}#else''#end")
+
+    #set($startTime="getRelationDate(${config.startTimeRule},${startTimeType},${startTimeTarget},${startTimeValue},${startRelationField})")
+    #set($endTime="getRelationDate(${config.endTimeRule},${endTimeType},${endTimeTarget},${endTimeValue},${endRelationField})")
+    #if($mastKey=='timePicker')
+        #set($startTime="getRelationTime(${config.startTimeRule},${startTimeType},${startTimeTarget},${startTimeValue},'${html.format}',${startRelationField})")
+        #set($endTime="getRelationTime(${config.endTimeRule},${endTimeType},${endTimeTarget},${endTimeValue},'${html.format}',${endRelationField})")
+    #end
+    #if(${startTimeType} == 2)
+        #set($startTime="$startRelationField")
+    #end
+    #if(${endTimeType} == 2)
+        #set($endTime="$endRelationField")
+    #end
+#end
+## 时间处理方法-js
+#macro(GetRelationDate)
+function getRelationDate(timeRule, timeType, timeTarget, timeValueData, dataValue) {
+    let timeDataValue: any = null;
+    let timeValue = Number(timeValueData);
+    if (timeRule) {
+        if (timeType == 1) {
+            timeDataValue = timeValue;
+        } else if (timeType == 2) {
+            timeDataValue = dataValue;
+        } else if (timeType == 3) {
+            timeDataValue = new Date().getTime();
+        } else if (timeType == 4 || timeType == 5) {
+            const type = getTimeUnit(timeTarget);
+            const method = timeType == 4 ? 'subtract' : 'add';
+            timeDataValue = dayjs()[method](timeValue, type).valueOf();
+        }
+    }
+    return timeDataValue;
+}
+function getRelationTime(timeRule, timeType, timeTarget, timeValue, formatType, dataValue) {
+    let format = formatType == 'HH:mm' ? 'HH:mm:00' : formatType;
+    let timeDataValue: any = null;
+    if (timeRule) {
+        if (timeType == 1) {
+            timeDataValue = timeValue || '00:00:00';
+            if (timeDataValue.split(':').length == 3) {
+                timeDataValue = timeDataValue;
+            } else {
+                timeDataValue = timeDataValue + ':00';
+            }
+        } else if (timeType == 2) {
+            timeDataValue = dataValue;
+        } else if (timeType == 3) {
+            timeDataValue = dayjs().format(format);
+        } else if (timeType == 4 || timeType == 5) {
+            const type = getTimeUnit(timeTarget + 3);
+            const method = timeType == 4 ? 'subtract' : 'add';
+            timeDataValue = dayjs()[method](timeValue, type).format(format);
+        }
+    }
+    return timeDataValue;
+}
+#end

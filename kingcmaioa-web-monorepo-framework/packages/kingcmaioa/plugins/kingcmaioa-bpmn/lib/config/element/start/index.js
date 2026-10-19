@@ -1,0 +1,32 @@
+import { kingcmaioaConfigBpmnContextPad } from '../../contextPad';
+import { bpmnStart, typeStart } from '../../variableName';
+const { approver, processing, subFlow, connect, event, timeout, notice, webhook, outside, rating, crossTable, rules, decisionCondition, multiCompute, assignment, } = kingcmaioaConfigBpmnContextPad;
+const kingcmaioaStartConfig = {
+    name: typeStart,
+    shapeType: bpmnStart,
+    palette: {
+        name: 'create.kingcmaioa-task',
+        group: 'model',
+        className: 'icon-kingcmaioa-create icon-kingcmaioa-task',
+        title: '创建一个类型为kingcmaioa-task的任务节点',
+    },
+    renderer: {
+        icon: 'icon-ym icon-ym-flow-node-start',
+        iconColor: '#4cd823',
+        titleColor: '#f0f5ff',
+        background: '#ffffff',
+        attr: { x: 0, y: 0, width: 90, rx: 16, height: 32 },
+        rendererName: '流程发起',
+        decisionRendererName: '开始节点',
+        bodyDefaultText: '暂未选择表单',
+    },
+    contextPad: {
+        default: false,
+        customization: { approver, processing, subFlow, outside, connect },
+        taskCustomization: { event, timeout, notice, webhook },
+        freeCustomization: {},
+        decisionCustomization: { decisionCondition, assignment, rules, multiCompute, rating, crossTable, connect },
+    },
+    properties: {},
+};
+export { kingcmaioaStartConfig };

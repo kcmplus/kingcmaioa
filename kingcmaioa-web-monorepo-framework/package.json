@@ -1,0 +1,114 @@
+{
+  "name": "kingcmaioa-web-monorepo",
+  "version": "7.0.0",
+  "private": true,
+  "keywords": [
+    "monorepo",
+    "turbo",
+    "kingcmaioa",
+    "kingcmaioa web",
+    "kingcmaioa web monorepo",
+    "vue",
+    "vue admin",
+    "vue3"
+  ],
+  "homepage": "https://www.kcm123.com",
+  "author": {
+    "name": "高玥贸易有限公司",
+    "email": "support@kcm123.com",
+    "url": "https://www.kcm123.com"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --concurrency=2",
+    "build:analyze": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build:analyze --concurrency=2",
+    "build:main": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/main --concurrency=2",
+    "build:tenant": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/tenant --concurrency=2",
+    "build:license": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/license --concurrency=2",
+    "build:sso-as": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/sso-as --concurrency=2",
+    "build:sso-cm": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/sso-cm --concurrency=2",
+    "build:sso-open": "cross-env NODE_OPTIONS=--max-old-space-size=8192 turbo build --filter=@kingcmaioa/sso-open --concurrency=2",
+    "build:docker": "./scripts/deploy/build-local-docker-image.sh",
+    "check": "pnpm run check:circular && pnpm run check:dep && pnpm run check:type && pnpm check:cspell",
+    "check:circular": "vsh check-circular",
+    "check:cspell": "cspell lint **/*.ts **/README.md .changeset/*.md --no-progress",
+    "check:dep": "vsh check-dep",
+    "check:type": "turbo run typecheck",
+    "clean": "node ./scripts/clean.mjs",
+    "commit": "czg",
+    "dev": "turbo-run dev",
+    "dev:main": "pnpm -F @kingcmaioa/main run dev",
+    "dev:tenant": "pnpm -F @kingcmaioa/tenant run dev",
+    "dev:license": "pnpm -F @kingcmaioa/license run dev",
+    "dev:sso-as": "pnpm -F @kingcmaioa/sso-as run dev",
+    "dev:sso-cm": "pnpm -F @kingcmaioa/sso-cm run dev",
+    "dev:sso-open": "pnpm -F @kingcmaioa/sso-open run dev",
+    "format": "vsh lint --format",
+    "lint": "vsh lint",
+    "postinstall": "pnpm -r run stub --if-present",
+    "preinstall": "npx only-allow pnpm",
+    "preview": "turbo-run preview",
+    "publint": "vsh publint",
+    "reinstall": "pnpm clean --del-lock && pnpm install",
+    "update:deps": "npx taze -r -w",
+    "catalog": "pnpx codemod pnpm/catalog"
+  },
+  "devDependencies": {
+    "@changesets/changelog-github": "catalog:",
+    "@changesets/cli": "catalog:",
+    "@playwright/test": "catalog:",
+    "@types/node": "catalog:",
+    "@vben/commitlint-config": "workspace:*",
+    "@vben/eslint-config": "workspace:*",
+    "@vben/prettier-config": "workspace:*",
+    "@vben/stylelint-config": "workspace:*",
+    "@vben/tailwind-config": "workspace:*",
+    "@vben/tsconfig": "workspace:*",
+    "@vben/turbo-run": "workspace:*",
+    "@vben/vite-config": "workspace:*",
+    "@vben/vsh": "workspace:*",
+    "@vitejs/plugin-vue": "catalog:",
+    "@vitejs/plugin-vue-jsx": "catalog:",
+    "@vue/test-utils": "catalog:",
+    "autoprefixer": "catalog:",
+    "cross-env": "catalog:",
+    "cspell": "catalog:",
+    "happy-dom": "catalog:",
+    "is-ci": "catalog:",
+    "lefthook": "catalog:",
+    "playwright": "catalog:",
+    "rimraf": "catalog:",
+    "tailwindcss": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:",
+    "unbuild": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue": "catalog:",
+    "vue-tsc": "catalog:"
+  },
+  "engines": {
+    "node": ">=20.19.0",
+    "pnpm": ">=9.12.0"
+  },
+  "packageManager": "pnpm@10.23.0",
+  "pnpm": {
+    "peerDependencyRules": {
+      "allowedVersions": {
+        "eslint": "*"
+      }
+    },
+    "overrides": {
+      "@ast-grep/napi": "catalog:",
+      "@ctrl/tinycolor": "catalog:",
+      "clsx": "catalog:",
+      "esbuild": "0.25.3",
+      "pinia": "catalog:",
+      "vue": "catalog:"
+    },
+    "neverBuiltDependencies": [
+      "canvas",
+      "node-gyp"
+    ]
+  }
+}

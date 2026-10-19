@@ -1,0 +1,23 @@
+# Using spring-ai-starter-mcp-server
+spring:
+  application:
+    name: stdio-mcp-server
+  ai:
+    mcp:
+      server:
+        name: stdio-mcp-server
+        version: 1.0.0
+        type: SYNC
+        stdio: true
+  main:
+    banner-mode: off
+    log-startup-info: false
+
+#logging:
+#  file:
+#    name: ./logs/${spring.application.name}.log
+#  level:
+#    root: INFO
+
+logging:
+  config: classpath:logback-spring.xml

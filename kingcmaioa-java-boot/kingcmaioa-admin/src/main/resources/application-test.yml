@@ -1,0 +1,461 @@
+# ==============================================================================
+# 测试环境配置文件（application-test.yml）
+# 用途：该文件为测试环境专属配置，包含服务器、数据源、缓存、消息队列、SSO、任务调度等核心配置
+# ==============================================================================
+
+# ===================== 服务器基础配置 =====================
+server:
+  tomcat:
+    uri-encoding: UTF-8   # Tomcat请求URI编码，统一UTF-8避免中文乱码
+    max-part-count: 1000  # 单个请求最大文件上传分片数，防止超大文件上传超限
+  port: 30000 # tomcat监听端口，避免端口冲突
+
+# ===================== Spring 核心配置 =====================
+spring:
+  # 国际化消息配置
+  messages:
+    basename: i18n/message # 国际化消息文件基础路径（classpath下i18n目录的message_*.properties）
+    cache-duration: 24H # 消息缓存有效期，开发环境24小时刷新一次，生产可适当延长
+
+  # Spring开发者工具（热部署）
+  devtools:
+    restart:
+      enabled: true # 热部署开关：开发环境开启，修改代码无需重启应用
+    freemarker:
+      cache: false # 关闭freemarker模板缓存，开发环境实时生效模板修改
+
+  # Thymeleaf模板引擎配置
+  thymeleaf:
+    cache: false # 关闭模板缓存，开发环境实时生效页面修改
+
+  # 虚拟线程配置（Spring 6+特性）
+  threads:
+    virtual:
+      enabled: true # 开启虚拟线程，提升高并发场景下的性能
+
+  # ===================== 数据源配置 =====================
+  # 排除Druid自动配置，手动精细化配置连接池
+  exclude: com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure
+  datasource:
+    db-type: MySQL       # 数据库类型（可选值：MySQL、SQLServer、Oracle、DM、KingbaseES、PostgreSQL）
+    host: 127.0.0.1      # 数据库服务器地址
+    port: 3306           # 数据库端口
+    username: root       # 数据库登录账号
+    password: 123456     # 数据库密码
+    db-name: kingcmaioa_init   # 数据库名
+    db-schema:           # 金仓/达梦数据库需指定schema，其他数据库留空
+    prepare-url:         # 自定义JDBC URL，优先级高于自动拼接
+
+    # ===================== 动态多数据源配置 =====================
+    dynamic:
+      primary: master   # 默认数据源/数据源组名称
+      strict: true     # 严格匹配数据源：true-未匹配到抛异常，false-降级使用默认数据源
+      druid:
+        # Druid连接池核心配置
+        test-while-idle: true  # 空闲时检测连接有效性，防止无效连接
+        time-between-eviction-runs-millis: 60000  # 连接检测间隔（毫秒）
+        max-wait: 3000   # 获取连接最大等待时间（毫秒），超时抛异常
+        initial-size: 4  # 初始化连接数
+        max-active: 20   # 最大活跃连接数（生产需根据业务调整）
+        min-idle: 4   # 最小空闲连接数
+        keep-alive: true  # 开启空闲连接保活，防止数据库主动断开连接
+        # 网络超时配置
+        connect-timeout: 10000  # 连接建立超时（毫秒）
+        socket-timeout: 10000   # 数据传输超时（毫秒）
+        query-timeout: 90000   # SQL查询超时（毫秒）
+        transaction-query-timeout: 90000  # 事务内查询超时（毫秒）
+        # 数据库编码转换（按需启用，解决乱码问题）
+        # proxy-filters: druidEncodingFilter
+        # connection-properties:
+        #   clientEncoding: GB2312
+        #   serverEncoding: windows-1252
+
+        # SQL日志打印配置（按需启用，开发环境便于调试）
+        # filters: slf4j  # SQL日志打印配置（按需启用，开发环境便于调试）
+        slf4j:
+          statementLogEnabled: true # 打印SQL执行语句
+          resultSetLogEnabled: false # 关闭结果集日志（减少日志量）
+          connectionLogEnabled: false # 关闭连接日志
+          dataSourceLogEnabled: false # 关闭数据源日志
+          statementCreateAfterLogEnabled: false # 关闭语句创建日志
+          statementCloseAfterLogEnabled: false # 关闭语句关闭日志
+          statementExecuteAfterLogEnabled: false # 关闭语句执行后日志
+          statementExecutableSqlLogEnable: true # 打印替换参数后的完整可执行SQL
+          statementPrepareAfterLogEnabled: false # 关闭语句预编译日志
+          statementPrepareCallAfterLogEnabled: false # 关闭存储过程调用日志
+          statementParameterSetLogEnabled: false # 关闭参数设置日志
+
+      # 多数据源节点配置（示例，按需启用）
+      # datasource:
+      #   master:
+      #     url: jdbc:mysql://${spring.datasource.host}:${spring.datasource.port}/${spring.datasource.dbname}?useUnicode=true&characterEncoding=utf-8&useSSL=false&allowMultiQueries=true&serverTimezone=UTC
+      #     username: ${spring.datasource.username}
+      #     password: ${spring.datasource.password}
+      #     driver-class-name: com.mysql.cj.jdbc.Driver
+
+  # ===================== Redis配置（Redisson客户端） =====================
+  redis:
+    # 1. Redis单机模式（开发环境默认启用）
+    redisson:
+      config: |
+        singleServerConfig:
+          database: 1 # Redis数据库编号（0-15）
+          address: "redis://127.0.0.1:6379" # Redis节点地址
+          password: "123456" # Redis密码
+          timeout: 10000 # 读取超时（毫秒）
+          connectTimeout: 10000 # 连接超时（毫秒）
+          connectionMinimumIdleSize: 24 # 最小空闲连接数
+          connectionPoolSize: 64 # 最大连接池大小
+        threads: 4 # Redisson业务线程数
+        nettyThreads: 8 # Netty IO线程数
+        codec: !<org.redisson.codec.JsonJacksonCodec> {} # 序列化方式：JSON
+
+    # 2. Redis分片集群模式（按需启用，注释单机模式后开启）
+    # redisson:
+    #   config: |
+    #     clusterServersConfig:
+    #       nodeAddresses: # 集群节点列表（至少填1个，建议多填容错）
+    #         - "redis://127.0.0.1:7000"
+    #         - "redis://127.0.0.1:7001"
+    #         - "redis://127.0.0.1:7002"
+    #       password: "123456"
+    #       timeout: 10000
+    #       connectTimeout: 10000
+    #       masterConnectionMinimumIdleSize: 24 # 主库最小空闲连接
+    #       masterConnectionPoolSize: 64 # 主库最大连接池
+    #     threads: 4
+    #     nettyThreads: 8
+    #     codec: !<org.redisson.codec.JsonJacksonCodec> {}
+
+    # 3. Redis主从模式（按需启用，注释其他模式后开启）
+    # redisson:
+    #   config: |
+    #     masterSlaveServersConfig:
+    #       database: 1
+    #       masterAddress: "redis://192.168.8.199:6379" # 主库地址
+    #       slaveAddresses: # 从库列表
+    #         - "redis://192.168.8.199:6380"
+    #         - "redis://192.168.8.199:6381"
+    #       password: "123456"
+    #       timeout: 10000
+    #       connectTimeout: 10000
+    #       masterConnectionMinimumIdleSize: 24
+    #       masterConnectionPoolSize: 64
+    #       slaveConnectionMinimumIdleSize: 24 # 从库最小空闲连接
+    #       slaveConnectionPoolSize: 64 # 从库最大连接池
+    #     threads: 4
+    #     nettyThreads: 8
+    #     codec: !<org.redisson.codec.JsonJacksonCodec> {}
+
+
+  # ===================== 单点登录(用户信息同步) - 消息队列配置 =====================
+  cloud:
+    stream:
+      # RocketMQ配置（默认启用）
+      rocketmq:
+        binder:
+          name-server: 192.168.10.6:30094
+          group: maxkey_identity
+      # RabbitMQ配置（按需启用，注释RocketMQ后开启）
+      # binders:
+      #   defaultRabbit: # 绑定器名称
+      #     type: rabbit # 消息组件类型
+      #     environment:
+      #       spring:
+      #         rabbitmq:
+      #           host: 192.168.10.6 # RabbitMQ地址
+      #           port: 5672 # RabbitMQ端口
+      #           username: rabbitmq # 登录账号
+      #           password: rabbitmq # 登录密码
+      # Kafka配置（按需启用，注释其他MQ后开启）
+      # kafka:
+      #   binder:
+      #     brokers: 192.168.10.6:9092 # Kafka broker地址
+      # 消息消费绑定配置
+      bindings:
+        ssoEventReceiver-in-0:
+          content-type: text/json # 消息格式：JSON
+          destination: MXK_IDENTITY_MAIN_TOPIC # 消息主题
+          group: maxkey_identity # 消费组（需与上方一致）
+
+    # ===================== AI能力配置 =====================
+    ai:
+      openai:
+        user-limit-count: 1 # 单个用户限流：单位时间内最大请求数
+        user-limit-time: 3s # 单个用户限流时间窗口（s=秒/m=分/h=时）
+        total-limit-count: 500 # 全局限流：单位时间内最大请求数
+        total-limit-time: 1m # 全局限流时间窗口
+
+# ===================== MyBatis Plus配置 =====================
+mybatis-plus:
+  mapper-locations: classpath*:mapper/**/*.xml # Mapper XML文件扫描路径（多路径用,分割）
+  type-aliases-package: com.kingcmaioa.**.entity # 实体类别名包（简化XML中的类名）
+  # 全局配置
+  global-config:
+    db-config:
+      id-type: assign_id # 主键策略：assign_id=雪花算法生成ID
+      # 逻辑删除配置（按需启用）
+      # logic-delete-field: deleteMark # 逻辑删除字段名
+      # logic-not-delete-value: "null" # 未删除值
+      # logic-delete-value: "1" # 已删除值
+  configuration:
+    call-setters-on-nulls: true # 查询结果为空时，仍调用SET方法设置NULL（避免空指针）
+    jdbc-type-for-null: 'NULL' # 空值对应的JDBC类型
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl # SQL日志实现类（Slf4j）
+
+
+# ===================== SpringDoc/Swagger接口文档配置 =====================
+# 访问地址：http://127.0.0.1:30000/doc.html
+springdoc:
+  default-flat-param-object: true # 扁平化参数对象（便于前端调试）
+  api-docs:
+    enabled: true # 启用OpenAPI文档
+    # version: openapi_3_0 # 输出OpenAPI 3.0版本（兼容旧版Swagger）
+
+# ===================== Knife4j增强配置（可选） =====================
+# knife4j:
+#   enable: true # 启用Knife4j，提供更友好的Swagger UI
+#   basic: # 接口文档访问鉴权（生产建议开启）
+#     enable: true
+#     username: kingcmaioa # 登录账号
+#     password: 123456 # 登录密码
+
+# ===================== Lock4j分布式锁配置 =====================
+lock4j:
+  aop:
+    enabled: false # 关闭Lock4j注解（开发环境无需分布式锁）
+
+# ===================== 自定义业务配置 =====================
+config:
+  TestVersion: false # 是否开启测试环境：true-测试特性开启，false-生产模式
+  ocrUrl: http://192.168.10.12:10888 # OCR服务访问地址（图文识别）
+  sharding-sphere-enabled: false # 是否启用分库分表（Apache ShardingSphere）
+
+  # ===================== 文件存储配置 =====================
+  file-storage:
+    default-platform: local-plus-1 # 默认存储平台（对应下方platform值）
+    thumbnail-suffix: ".thumb.jpg" # 缩略图后缀（如：.min.png）
+
+    # 1. 本地存储升级版（开发环境默认启用）
+    local-plus:
+      - platform: local-plus-1 # 存储平台标识（唯一）
+        enable-storage: true # 启用该存储平台
+        enable-access: true # 启用应用内访问（生产建议用Nginx代理）
+        domain: "" # 访问域名（本地存储建议留空，使用相对路径）
+        base-path: D:/project/kingcmaioa-resources/ # 文件存储根路径
+        path-patterns: /** # 访问路径匹配规则
+        storage-path:  # 子路径（留空则存储到base-path根目录）
+
+    # 2. 阿里云OSS（按需启用）
+    aliyun-oss:
+      - platform: aliyun-oss-1 # 存储平台标识
+        enable-storage: false # 禁用（启用需填写access-key/secret-key等）
+        access-key: ?? # AccessKey ID（替换为实际值）
+        secret-key: ?? # AccessKey Secret（替换为实际值）
+        end-point: ?? # OSS地域节点地址
+        bucket-name: ?? # Bucket名称
+        domain: ?? # 访问域名（需以/结尾，如https://abc.oss-cn-shanghai.aliyuncs.com/）
+        base-path: hy/ # 存储基础路径（Bucket内的子目录）
+
+    # 3. 七牛云Kodo（按需启用）
+    qiniu-kodo:
+      - platform: qiniu-kodo-1
+        enable-storage: false
+        access-key: ?? # AccessKey
+        secret-key: ?? # SecretKey
+        bucket-name: ?? # 存储空间名称
+        domain: ?? # 访问域名（需以/结尾）
+        base-path: base/ # 存储基础路径
+
+    # 4. 腾讯云COS（按需启用）
+    tencent-cos:
+      - platform: tencent-cos-1
+        enable-storage: false
+        secret-id: ?? # SecretId
+        secret-key: ?? # SecretKey
+        region: ?? # 存储桶地域（如ap-nanjing）
+        bucket-name: ?? # 存储桶名称
+        domain: ?? # 访问域名（需以/结尾）
+        base-path: hy/ # 存储基础路径
+
+    # 5. MinIO（兼容AWS S3协议，按需启用）
+    minio:
+      - platform: minio-1
+        enable-storage: true # 启用MinIO（开发环境测试用）
+        access-key: 9Y3sjaDWgbxKjXjm # AccessKey
+        secret-key: Bs2GyJwmOLpqNsQwbDjdinyUJQHtM0rc # SecretKey
+        end-point: http://192.168.0.207:9000/ # MinIO服务地址（需以/结尾）
+        bucket-name: v350 # Bucket名称
+        domain: ${config.file-storage.minio[0].end-point} # 访问域名（复用服务地址）
+        base-path: # 存储基础路径（留空则根目录）
+
+# ===================== 第三方登录配置 =====================
+socials:
+  socials-enabled: false  # 登录页第三方扫码开关(false-隐藏，true-显示)；个人中心社交绑定不受此开关影响
+  config:
+    - # KINGCMAIOA统一身份认证
+      provider: ymsso # KINGCMAIOA统一身份认证登录
+      client-id: 768085549729714693  # 应用ID
+      domain-prefix: http://127.0.0.1:33000  # KINGCMAIOA统一身份认证接口地址
+      client-secret: 8999753b453f430c8851b658c4ca507f  # 应用Secret
+    - # 微信
+      provider: wechat_open  # 微信开放平台登录
+      client-id: your-client-id  # 应用ID（替换为实际值）
+      client-secret: your-client-secret  # 应用密钥（替换为实际值）
+    - # QQ
+      provider: qq  # QQ登录
+      client-id: your-client-id  # 应用ID（替换为实际值）
+      client-secret: your-client-secret  # 应用密钥（替换为实际值）
+    - # 企业微信
+      provider: wechat_enterprise  # 企业微信登录
+      client-id: your-client-id  # 企业微信CorpID
+      client-secret: your-client-secret  # 应用Secret
+      agentId: your-agentId  # 应用AgentID
+    - # 钉钉
+      provider: dingtalk  # 钉钉登录
+      client-id: your-client-id  # 钉钉应用ID
+      client-secret: your-client-secret  # 钉钉应用密钥
+      agentId: your-agentId  # 钉钉应用AgentID
+    - # 飞书
+      provider: feishu  # 飞书登录
+      client-id: your-client-id  # 飞书应用ID
+      client-secret: your-client-secret  # 飞书应用密钥
+    - # GitHub
+      provider: github  # GitHub登录
+      client-id: your-client-id  # 应用ID（替换为实际值）
+      client-secret: your-client-secret  # 应用密钥（替换为实际值）
+    - # 小程序
+      provider: wechat_applets  # 微信小程序登录
+      client-id: your-client-id  # 小程序AppID
+      client-secret: your-client-secret  # 小程序AppSecret
+
+# ===================== XXL-Job任务调度配置 =====================
+xxl:
+  job:
+    # 调度中心配置
+    admin:
+      accessToken: '432e62f3b488bc861d91b0e274e850cc'  # 调度中心通信令牌（需与XXL-Job 后端配置一致）
+      addresses: http://127.0.0.1:30020/xxl-job-admin/  # 调度中心地址
+      timeout: 3  # 连接超时时间（秒）
+    # 调度中心地址
+    executor:
+      address: ''  # 执行器地址（自动注册时留空）
+      appname: xxl-job-executor-custom  # 执行器名称（需与调度中心配置一致）
+      ip: ''  # 执行器IP（自动获取时留空）
+      port: 39999  # 执行器端口
+      logpath: /data/applogs/xxl-job/jobhandler  # 日志存储路径
+      logretentiondays: 30  # 日志保留天数
+
+
+# ===================== 单点登录(kingcmaioa-sso)核心配置 Start =====================
+kingcmaioa:
+  sso:
+    # 单点登录-用户信息拉取配置
+    connector:
+      # 关闭用户信息拉取
+      enabled: false
+    # 单点登录-用户信息推送配置
+    pull:
+      # 关闭用户信息推送
+      enabled: false
+      # 关闭用户信息推送
+      create-rest-address: http://localhost:9526/sso-mgt-api/api/idm/Account
+      # 更新用户接口
+      replace-rest-address: http://localhost:9526/sso-mgt-api/api/idm/Account
+      # 修改密码接口
+      change-password-rest-address: http://localhost:9526/sso-mgt-api/api/idm/Account/changePassword
+      # 删除用户接口
+      delete-rest-address: http://localhost:9526/sso-mgt-api/api/idm/Account
+      # 认证类型
+      credential-type: Basic
+      # 认证账号
+      user-name: 747887288041603072
+      # 认证密码
+      password: MYgMMjIwNzIwMjIxNTU4MTAxNzQlKQ
+
+oauth:
+  # 是否启用单点登录
+  ssoEnabled: false
+  # 轮询票据有效期
+  ticketTimeout: 120
+  # 默认SSO协议（cas/auth2）
+  defaultSSO: cas
+  # 后端登录接口地址
+  loginPath: http://127.0.0.1:30000/api/oauth/Login
+  # 登录配置
+  login:
+    # JWT生成秘钥
+    jwtSecretKey: WviMjFNC72VKwGqm5LPoheQo5XN9iN4d
+  sso:
+    # SSO系统地址
+    baseUrl: http://127.0.0.1:8527
+    # 登录成功后前端跳转地址
+    sucessFrontUrl: http://127.0.0.1:3000/sso
+    # 错误信息是否输出到页面
+    ticketOutMessage: false
+    # 退出登录跳转地址
+    #logoutFrontUrl: http://sso.maxkey.top:8527/maxkey
+    # 单点注销接口（触发全应用退出）
+    #ssoLogoutApiUrl: ${oauth.sso.baseUrl}/sign/logout
+
+    # OAuth2协议配置
+    auth2:
+      # 启用OAuth2协议
+      enabled: true
+      # 客户端ID
+      clientId: 747887288041603072
+      # 客户端秘钥
+      clientSecret: MYgMMjIwNzIwMjIxNTU4MTAxNzQlKQ
+      # SSO基础地址
+      baseUrl: ${oauth.sso.baseUrl}
+      # 授权地址
+      authorizeUrl: ${oauth.sso.auth2.baseUrl}/sign/authz/oauth/v20/authorize
+      # 获取Token地址
+      accessTokenUrl: ${oauth.sso.auth2.baseUrl}/sign/authz/oauth/v20/token
+      # 获取用户信息地址
+      userInfoUrl: ${oauth.sso.auth2.baseUrl}/sign/api/oauth/v20/me
+
+    # CAS协议配置
+    cas:
+      # 启用CAS协议
+      enabled: true
+      # SSO基础地址
+      baseUrl: ${oauth.sso.baseUrl}
+      # CAS登录地址
+      serverLoginUrl: ${oauth.sso.cas.baseUrl}/sign/authz/cas/login
+      # CAS票据验证地址
+      serverValidateUrl: ${oauth.sso.cas.baseUrl}/sign/authz/cas
+
+# ===================== 单点登录(kingcmaioa-sso)核心配置 End =====================
+# ===================== YM统一身份认证(kingcmaioa-java-sso-mgt)配置-Start =====================
+#oauth:
+#  # 启用单点登录, 普通登录不可用
+#  ssoEnabled: false
+#  # YmUIAM单点登录
+#  kingcmaioaSso: true
+#  # 轮询票据有效期
+#  ticketTimeout: 120
+#  # 默认单点登录协议
+#  defaultSSO: auth2
+#  # 后端登录接口地址
+#  loginPath: http://127.0.0.1:30000/api/oauth/Login
+#  # 登录配置
+#  login:
+#    # JWT生成秘钥
+#    jwtSecretKey: WviMjFNC72VAuthSKwGqm5LPoheQo5XN9iN4d
+#  sso:
+#    # 单点登录系统地址
+#    baseUrl: http://127.0.0.1:33000
+#    # 登录成功后跳转到前端的页面
+#    sucessFrontUrl: http://127.0.0.1:3000/sso
+#    # 错误信息是否输出到页面
+#    ticketOutMessage: false
+#    auth2:
+#      enabled: true
+#      clientId: 768085549729714693
+#      clientSecret: 8999753b453f430c8851b658c4ca507f
+#      baseUrl: ${oauth.sso.baseUrl}
+#      authorizeUrl: ${oauth.sso.auth2.baseUrl}/api/oidc/authorize
+#      accessTokenUrl: ${oauth.sso.auth2.baseUrl}/api/oidc/token
+#      userInfoUrl: ${oauth.sso.auth2.baseUrl}/api/oidc/me
+# ===================== YM统一身份认证(kingcmaioa-java-sso-mgt)配置-End =====================

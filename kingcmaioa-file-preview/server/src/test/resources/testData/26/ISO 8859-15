@@ -1,0 +1,1 @@
+Strategiamalli m��rittelee sarjan algoritmeja ja kapseloi jokaisen algoritmin siten, ett� ne voidaan korvata toisillaan, eik� algoritmin muutos vaikuta algoritmia k�ytt�viin asiakkaisiin. Kohteen k�ytt�ytymismalliin kuuluu strategiamalli, joka kapseloi algoritmin, erottaa algoritmin k�yt�n vastuun algoritmin toteuttamisesta ja delegoi eri objekteille n�iden algoritmien hallinnan.

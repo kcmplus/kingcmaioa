@@ -1,0 +1,274 @@
+spring:
+  application:
+    # 应用名称
+    name: kingcmaioa-tenant
+  mvc:
+    servlet:
+      #  启动之后立即加载servlet
+      load-on-startup: 0
+    async:
+      request-timeout: 500000000
+  threads:
+    virtual:
+      # 开启虚拟线程
+      enabled: true
+
+  main:
+    #解决bean重复定义的。设置为true时，后定义的bean会覆盖之前定义的相同名称的bean
+    allow-bean-definition-overriding: true
+    allow-circular-references: true
+  # 多租户创库脚本目录
+  file: /data/wwwroot/tenantApi/
+  # 域名 http://或https://后加入%s为占位符
+  domain: https://%sjava.kcm123.com
+  # 主项目地址
+  mainDomain: http://127.0.0.1:30000/api/
+  # ===================== 数据源配置 =====================
+  exclude: com.alibaba.druid.spring.boot.autoconfigure.DruidDataSourceAutoConfigure #排除自动配置，手动配置druid
+  datasource:
+    #数据库类型(可选值 MySQL、SQLServer、Oracle、KingbaseES、PostgreSQL，请严格按可选值填写)
+    db-type: MySQL
+    dbinit: kingcmaioa_init
+    dbname: kingcmaioa_tenant
+    columnDbName: kingcmaioa_test_column
+    host: 127.0.0.1
+    port: 3306
+    username: root
+    password: 123456
+
+#    db-type: SQLServer
+#    dbinit: kingcmaioa_db_init_510
+#    dbname: kingcmaioa_tenant_init_360
+#    columnDbName: kingcmaioa_db_init_510_column
+#    host: 127.0.0.1
+#    port: 1433
+#    username: sa
+#    password: 123456
+#    db-schema: dbo #金仓达梦选填
+
+#    dbtype: Oracle
+#    dbinit: KINGCMAIOA_DB_INIT_510
+#    dbname: KINGCMAIOA_TENANT_INIT_360
+#    columnDbName: KINGCMAIOA_DB_INIT_510_COLUMN
+#    host: 127.0.0.1
+#    port: 1521
+#    username: KINGCMAIOA_TENANT_INIT_360
+#    password: KINGCMAIOA_TENANT_INIT_360
+#    prepare-url: jdbc:oracle:thin:@192.168.0.219:1521:orcl
+
+
+#    db-type: PostgreSQL
+#    dbinit: kingcmaioa_db_init_510
+#    dbname: kingcmaioa_tenant_init_360
+#     # dbinit库下的模式
+#    columnDbName: column
+#    host: 127.0.0.1
+#    port: 5432
+#    username: postgres
+#    password: 123456
+#    db-schema: public #金仓达梦选填
+
+#    db-type: KingbaseES
+#    dbinit: kingcmaioa_db_init_510
+#    dbname: kingcmaioa_tenant_init_500
+#     # dbinit库下的模式
+#    columnDbName: column
+#    host: 127.0.0.1
+#    port: 54321
+#    username: system
+#    password: 123456
+#    db-schema: public
+
+#    dbtype: DM
+#    dbinit: KINGCMAIOA_DB_INIT_510
+#    dbname: KINGCMAIOA_TENANT_INIT_360
+#    columnDbName: KINGCMAIOA_DB_INIT_510_COLUMN
+#    host: 192.168.10.8
+#    port: 5236
+#    username: KINGCMAIOA_TENANT_INIT_360
+#    password: KINGCMAIOA_TENANT_INIT_360
+
+    # ===================== 动态多数据源 =====================
+    dynamic:
+      primary: master #设置默认的数据源或者数据源组,默认值即为master
+      strict: true #严格匹配数据源,默认false. true未匹配到指定数据源时抛异常,false使用默认数据源
+      druid:
+        # 空闲时执行连接测试
+        test-while-idle: true
+        # 连接测试最小间隔
+        time-between-eviction-runs-millis: 60000
+        # 获取连接等待3秒 根据网络情况设定
+        max-wait: 3000
+        # 初始化4个连接
+        initial-size: 4
+        # 最大20个连接
+        max-active: 20
+        # 最少保持4个空闲连接
+        min-idle: 4
+        # 空闲连接保活, 超过配置的空闲时间会进行连接检查完成保活操作(数据库自身会断开达到空闲时间的连接， 程序使用断开的连接会报错)
+        keep-alive: true
+        # 连接超时
+        connect-timeout: 360000
+        # 连接超时
+        socket-timeout: 360000
+        # 查询超时
+        query-timeout: 360000
+        # 事务查询超时
+        transaction-query-timeout: 360000
+        # 数据库转码
+#        proxy-filters: druidEncodingFilter
+#        connection-properties:
+#          clientEncoding: GB2312
+#          serverEncoding: windows-1252
+        # 解除注释后Druid连接池打印SQL语句 忽略日志等级配置
+        #filters: slf4j
+        slf4j:
+          statementLogEnabled: true
+          resultSetLogEnabled: false
+          connectionLogEnabled: false
+          dataSourceLogEnabled: false
+          statementCreateAfterLogEnabled: false
+          statementCloseAfterLogEnabled: false
+          statementExecuteAfterLogEnabled: false
+          #打印SQL替换参数
+          statementExecutableSqlLogEnable: true
+          statementPrepareAfterLogEnabled: false
+          statementPrepareCallAfterLogEnabled: false
+          statementParameterSetLogEnabled: false
+
+  # ===================== Redis配置-Start =====================
+  redis:
+    # redis单机模式
+    redisson:
+      config: |
+        singleServerConfig:
+          #缓存库编号
+          database: 1
+          # 节点地址
+          address: "redis://127.0.0.1:6379"
+          # 密码
+          password: "123456"
+          # 读取超时
+          timeout: 10000
+          # 连接超时
+          connectTimeout: 10000
+          # 最小连接数
+          connectionMinimumIdleSize: 24
+          # 最大连接数
+          connectionPoolSize: 64
+        threads: 4
+        nettyThreads: 8
+        codec: !<org.redisson.codec.JsonJacksonCodec> {}
+
+    # redis分片集群模式
+#    redisson:
+#      config: |
+#        clusterServersConfig:
+#          # 至少填写一个集群节点地址，建议填多个提高容错性
+#          nodeAddresses:
+#            - "redis://127.0.0.1:7000"
+#            - "redis://127.0.0.1:7001"
+#            - "redis://127.0.0.1:7002"
+#          # 密码
+#          password: "123456"
+#          # 读取超时
+#          timeout: 10000
+#          # 连接超时
+#          connectTimeout: 10000
+#          # 主库最小连接数
+#          masterConnectionMinimumIdleSize: 24
+#          # 主库最大连接数
+#          masterConnectionPoolSize: 64
+#        threads: 4
+#        nettyThreads: 8
+#        codec: !<org.redisson.codec.JsonJacksonCodec> {}
+
+    # redis主从模式
+#    redisson:
+#      config: |
+#        masterSlaveServersConfig:
+#          # 缓存库编号
+#          database: 1
+#          # 主库地址
+#          masterAddress: "redis://192.168.8.199:6379"
+#          # 从库地址
+#          slaveAddresses:
+#            - "redis://192.168.8.199:6380"
+#            - "redis://192.168.8.199:6381"
+#          # 密码
+#          password: "123456"
+#          # 读取超时
+#          timeout: 10000
+#          # 连接超时
+#          connectTimeout: 10000
+#          # 主库最小连接数
+#          masterConnectionMinimumIdleSize: 24
+#          # 主库最大连接数
+#          masterConnectionPoolSize: 64
+#          # 从库最小连接数
+#          slaveConnectionMinimumIdleSize: 24
+#          # 从库最大连接数
+#          slaveConnectionPoolSize: 64
+#        threads: 4
+#        nettyThreads: 8
+#        codec: !<org.redisson.codec.JsonJacksonCodec> {}
+# ===================== Redis配置-End =====================
+# ===================== Mybatis Plus配置-Start =====================
+mybatis-plus:
+  # Mapper XML 文件位置(,分割多个路径)
+  mapper-locations: classpath*:mapper/**/*.xml
+  # 实体类别名包(,分割多个路径)
+  type-aliases-package: com.kingcmaioa.**.entity
+  # 全局配置
+  global-config:
+    db-config:
+      # 主键策略
+      id-type: assign_id
+      # 解除注释启用逻辑删除
+      # 逻辑删除字段名属性名
+  #      logic-delete-field: deleteMark
+  #      # 未删除值
+  #      logic-not-delete-value: "null"
+  #      # 已删除值
+  #      logic-delete-value: "1"
+  configuration:
+    # 查询结果为空时仍然调用 SET 方法设置 NULL
+    call-setters-on-nulls: true
+    # 传入参数为空值时设置的参数类型
+    jdbc-type-for-null: 'NULL'
+    # 打印 SQL 日志
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+# ===================== Mybatis Plus配置-End =====================
+# ===================== Swagger配置-Start =====================
+# SpringDoc接口文档 访问地址：http://127.0.0.1:30000/doc.html
+springdoc:
+  default-flat-param-object: true
+  api-docs:
+    enabled: true
+    # OpenApi输出模型调整为3.0版本， 兼容第三方旧版本Swagger导入
+    #version: openapi_3_0
+
+#SpringDoc增强
+#knife4j:
+#  enable: true
+#  basic: #接口文档访问鉴权
+#    enable: true
+#    username: kingcmaioa
+#    password: 123456
+
+# ===================== Swagger配置-End =====================
+# ===================== 登录配置-Start =====================
+oauth:
+  # 登录配置
+  login:
+    # JWT生成秘钥
+    jwtSecretKey: WviMjFNC72VKwGqm5LPoheQo5XN9iN4d
+# ===================== 登录配置-End =====================
+
+
+#单点登录租户同步api接口相关配置
+sso:
+  enabled: false
+  url: http://localhost:8526/sso-mgt-api
+  appId: 747887288041603072
+  secret: MYgMMjIwNzIwMjIxNTU4MTAxNzQlKQ

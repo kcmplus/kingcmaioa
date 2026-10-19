@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.kingcmaioa</groupId>
+        <artifactId>kingcmaioa-common</artifactId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    
+    <artifactId>kingcmaioa-ai-core</artifactId>
+    <packaging>pom</packaging>
+    <version>7.0.0-RELEASE</version>
+    
+    <modules>
+        <module>kingcmaioa-common-ai-core</module>
+        <module>kingcmaioa-common-ai</module>
+    </modules>
+    
+    <profiles>
+        <profile>
+            <id>boot3</id>
+            <activation>
+                <jdk>[17,)</jdk>
+            </activation>
+            <modules>
+                <module>kingcmaioa-common-ai-v3</module>
+            </modules>
+            <dependencies>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>boot2</id>
+            <activation>
+                <jdk>(,17)</jdk>
+            </activation>
+            <modules>
+                <module>kingcmaioa-common-ai-v2</module>
+            </modules>
+            <dependencies>
+            </dependencies>
+        </profile>
+    </profiles>
+
+</project>

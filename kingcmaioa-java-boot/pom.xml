@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <parent>
+        <groupId>com.kingcmaioa</groupId>
+        <artifactId>kingcmaioa-common</artifactId>
+        <version>7.0.0-RELEASE</version>
+    </parent>
+    <modelVersion>4.0.0</modelVersion>
+    
+    <artifactId>kingcmaioa-java-boot</artifactId>
+    <packaging>pom</packaging>
+    <version>7.0.0-RELEASE</version>
+
+    <modules>
+        <module>kingcmaioa-admin</module>
+        <module>kingcmaioa-oauth</module>
+        <module>kingcmaioa-system</module>
+        <module>kingcmaioa-public/kingcmaioa-common-all</module>
+        <module>kingcmaioa-example</module>
+        <module>kingcmaioa-extend</module>
+        <module>kingcmaioa-visualdev</module>
+<!--        <module>kingcmaioa-workflow</module>-->
+        <module>kingcmaioa-file</module>
+        <module>kingcmaioa-exception</module>
+        <module>kingcmaioa-visualdata</module>
+        <module>kingcmaioa-app</module>
+        <module>kingcmaioa-permission</module>
+        <module>kingcmaioa-scheduletask</module>
+        <module>kingcmaioa-message</module>
+        <module>kingcmaioa-public/kingcmaioa-provider</module>
+        <module>kingcmaioa-public/kingcmaioa-generater-base</module>
+        <module>kingcmaioa-flowable</module>
+        <module>kingcmaioa-ai</module>
+    </modules>
+
+    <properties>
+        <!--项目打包时lib目录位置, 不能使用Windows盘符D:/, /代表从磁盘根目录开始-->
+        <external-lib-out-path>${project.build.directory}/external-lib/</external-lib-out-path>
+        <!--项目启动时lib目录位置, 不能使用Windows盘符D:/, /代表从磁盘根目录开始-->
+        <external-lib-start-path>external-lib/</external-lib-start-path>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+
+        </dependencies>
+    </dependencyManagement>
+
+
+
+</project>

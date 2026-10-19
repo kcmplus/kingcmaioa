@@ -1,0 +1,135 @@
+CREATE TABLE base_tenant (
+  f_id VARCHAR(50) NOT NULL COMMENT '自然主键', 
+  f_en_code VARCHAR(50) NULL COMMENT '编号', 
+  f_full_name VARCHAR(50) NULL COMMENT '名称', 
+  f_db_name VARCHAR(50) NULL COMMENT '服务名称', 
+  f_description VARCHAR(500) NULL COMMENT '描述', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_enabled_mark INT NULL COMMENT '有效标志', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_mark INT NULL COMMENT '删除标志', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户', 
+  f_tenant_id VARCHAR(50) NULL COMMENT '租户主键', 
+  f_start_time datetime(0) NULL COMMENT '起始时间', 
+  f_end_time datetime(0) NULL COMMENT '过期时间', 
+  f_account_num BIGINT NULL COMMENT '账号额度', 
+  f_type INT NULL COMMENT '类型(0-库隔离 1-id隔离 2-连接隔离)', 
+  f_db_type VARCHAR(50) NULL COMMENT '数据库类型', 
+  f_unit_info_json LONGTEXT NULL COMMENT '单位信息', 
+  f_user_info_json LONGTEXT NULL COMMENT '联系人信息',
+   PRIMARY KEY (f_id)
+) COMMENT='租户表';
+
+CREATE TABLE base_tenant_account (
+  f_id VARCHAR(50) NOT NULL COMMENT '自然主键', 
+  f_account VARCHAR(50) NULL COMMENT '账户', 
+  f_password VARCHAR(50) NULL COMMENT '密码', 
+  f_real_name VARCHAR(50) NULL COMMENT '姓名', 
+  f_gender INT NULL COMMENT '性别', 
+  f_is_administrator INT NULL COMMENT '是否管理员', 
+  f_description VARCHAR(500) NULL COMMENT '描述', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_enabled_mark INT NULL COMMENT '有效标志', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户', 
+  f_delete_mark INT NULL COMMENT '删除标志', 
+  f_tenant_id VARCHAR(50) NULL COMMENT '租户主键', 
+  f_mobile_phone VARCHAR(50) NULL COMMENT '手机号码',
+   PRIMARY KEY (f_id)
+) COMMENT='用户信息';
+
+CREATE TABLE base_tenant_authorize (
+  f_id VARCHAR(50) NOT NULL COMMENT '自然主键', 
+  f_module_id VARCHAR(50) NULL COMMENT '未授权菜单id', 
+  f_url_address VARCHAR(500) NULL COMMENT '功能地址', 
+  f_tenant_id VARCHAR(50) NULL COMMENT '租户主键', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_mark INT NULL COMMENT '删除标志', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户',
+   PRIMARY KEY (f_id)
+) COMMENT='租户权限';
+
+CREATE TABLE base_tenant_link (
+  f_id VARCHAR(50) NOT NULL COMMENT '自然主键', 
+  f_full_name VARCHAR(50) NULL COMMENT '连接名称', 
+  f_config_type INT NULL COMMENT '配置类型（0：主，1：从）', 
+  f_host VARCHAR(50) NULL COMMENT '主机地址', 
+  f_port INT NULL COMMENT '端口', 
+  f_user_name VARCHAR(50) NULL COMMENT '用户', 
+  f_password VARCHAR(50) NULL COMMENT '密码', 
+  f_service_name VARCHAR(50) NULL COMMENT '服务名称', 
+  f_description LONGTEXT NULL COMMENT '描述', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_enabled_mark INT NULL COMMENT '有效标志', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_mark INT NULL COMMENT '删除标志', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户', 
+  f_db_schema VARCHAR(50) NULL COMMENT '表模式', 
+  f_table_space VARCHAR(50) NULL COMMENT '表空间', 
+  f_oracle_param LONGTEXT NULL COMMENT 'oracle参数', 
+  f_connection_str LONGTEXT NULL COMMENT '自定义连接语句', 
+  f_tenant_id VARCHAR(50) NULL COMMENT '租户id', 
+  f_db_type VARCHAR(50) NULL COMMENT '数据库类型',
+   PRIMARY KEY (f_id)
+) COMMENT='租户数据连接';
+
+CREATE TABLE base_tenant_log (
+  f_id VARCHAR(255) NOT NULL COMMENT '自然主键', 
+  f_tenant_id VARCHAR(50) NULL COMMENT '租户主键', 
+  f_login_account VARCHAR(50) NULL COMMENT '登录账户', 
+  f_login_ip_address VARCHAR(50) NULL COMMENT 'IP地址', 
+  f_login_ip_address_name VARCHAR(50) NULL COMMENT 'IP所在城市', 
+  f_login_source_website VARCHAR(255) NULL COMMENT '来源网站', 
+  f_login_time datetime(0) NULL COMMENT '登录时间', 
+  f_description VARCHAR(500) NULL COMMENT '描述', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_mark INT NULL COMMENT '删除标志', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户',
+   PRIMARY KEY (f_id)
+) COMMENT='租户日志表';
+
+CREATE TABLE base_tenant_socials (
+  f_id VARCHAR(50) NOT NULL COMMENT '自然主键', 
+  f_user_id VARCHAR(50) NULL COMMENT '用户id', 
+  f_account VARCHAR(50) NULL COMMENT '用户账号', 
+  f_account_name VARCHAR(255) NULL COMMENT '用户账号名称', 
+  f_social_type VARCHAR(50) NULL COMMENT '第三方类型', 
+  f_social_id VARCHAR(100) NULL COMMENT '第三方账号id', 
+  f_social_name VARCHAR(100) NULL COMMENT '第三方账号', 
+  f_tenant_id VARCHAR(100) NULL COMMENT '租户id', 
+  f_description VARCHAR(100) NULL COMMENT '备注', 
+  f_sort_code BIGINT NULL COMMENT '排序', 
+  f_creator_user_id VARCHAR(50) NULL COMMENT '创建用户', 
+  f_creator_time datetime(0) NULL COMMENT '创建时间', 
+  f_last_modify_time datetime(0) NULL COMMENT '修改时间', 
+  f_last_modify_user_id VARCHAR(50) NULL COMMENT '修改用户', 
+  f_delete_mark INT NULL COMMENT '删除标记', 
+  f_delete_time datetime(0) NULL COMMENT '删除时间', 
+  f_delete_user_id VARCHAR(50) NULL COMMENT '删除用户',
+   PRIMARY KEY (f_id)
+) COMMENT='多租户第三方绑定表';
+
+INSERT INTO base_tenant_account (f_id, f_account, f_password, f_real_name, f_gender, f_is_administrator, f_description, f_sort_code, f_enabled_mark, f_creator_time, f_creator_user_id, f_last_modify_time, f_last_modify_user_id, f_delete_time, f_delete_user_id, f_delete_mark, f_tenant_id, f_mobile_phone) VALUES ('47ff0279-aa26a4fbeb59f630c8776f759', 'admin', '14e1b600b1fd579f47433b88e8d85291', '管理员', 1, 1, 'admin', 1, 1, '2021-09-18 18:01:08', '1', NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+

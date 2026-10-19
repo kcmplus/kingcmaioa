@@ -1,0 +1,62 @@
+{
+	"app": {
+		"signingConfigs": [ {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "C:\\Users\\KINGCMAIOA\\.ohos\\config\\default_kingcmaioaAppJava_CiQbyt4J_QWIL7V8kV8c0Z9afgzby_imREX2UVuqOHc=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001A2FC45BC4B4067BA1BAE8050852EF667822510277B9442CEFC7C21B6841C65C8516A8A467243C",
+          "profile": "C:\\Users\\KINGCMAIOA\\.ohos\\config\\default_kingcmaioaAppJava_CiQbyt4J_QWIL7V8kV8c0Z9afgzby_imREX2UVuqOHc=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "C:\\Users\\KINGCMAIOA\\.ohos\\config\\default_kingcmaioaAppJava_CiQbyt4J_QWIL7V8kV8c0Z9afgzby_imREX2UVuqOHc=.p12",
+          "storePassword": "0000001AC718DCC1D0DB2BB8000F61036C863E8107EF401EC674E0A16D9E1F423827A6DCBE5AEDE20EEF"
+        }
+      }],
+		"products": [{
+				"name": "default",
+				"signingConfig": "default",
+				"compatibleSdkVersion": "5.0.0(12)",
+				"runtimeOS": "HarmonyOS",
+				"compatibleSdkVersionStage":"beta6",
+				"buildOption": {
+					"strictMode": {
+						"caseSensitiveCheck": true,
+						"useNormalizedOHMUrl": true
+					}
+				}
+			},
+			{
+				"name": "release",
+				"signingConfig": "release",
+				"compatibleSdkVersion": "5.0.0(12)",
+				"runtimeOS": "HarmonyOS",
+				"compatibleSdkVersionStage":"beta6",
+				"buildOption": {
+					"strictMode": {
+						"caseSensitiveCheck": true,
+						"useNormalizedOHMUrl": true
+					}
+				}
+			}
+		],
+		"buildModeSet": [{
+				"name": "debug",
+			},
+			{
+				"name": "release"
+			}
+		],
+	},
+	"modules": [{
+		"name": "entry",
+		"srcPath": "./entry",
+		"targets": [{
+			"name": "default",
+			"applyToProducts": [
+				"default",
+				"release"
+			]
+		}]
+	}]
+}
