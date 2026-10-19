@@ -19,11 +19,12 @@
 
 # Large local binaries (not source)
 **/LibreOfficePortable*/
+**/dist*.zip
 
-# kingcmaioa-example：源码只留在供应商本机，客户从私服拉 jar
+# kingcmaioa-example: source stays on vendor machine; customer pulls jars from private Maven
 kingcmaioa-java-boot/kingcmaioa-example/
 
-# 移动端业务页面不提交
+# Mobile business pages
 kingcmaioa-app-vue3/api/kcg/
 kingcmaioa-app-vue3/pages/kcg/
 
@@ -31,13 +32,23 @@ kingcmaioa-app-vue3/pages/kcg/
 kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
 !kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/pom.xml
 
-# Frontend kcg business modules (exclude)
+# Frontend kcg business modules
 kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/views/kcg/
 kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/api/kcg/
 
-# ???????????????????
-kingcmaioa-license-private.key
-kingcmaioa-license-private.key.pub
+# Vendor-only business packs and local ops scripts
+kcg-*/
+docs/
 tools/license/*.key
 tools/license/*.pub
-tools/license/settings-customer.xml
+tools/license/LicenseTool.java
+tools/license/LicenseTool.class
+kingcmaioa-license-private.key
+kingcmaioa-license-private.key.pub
+.cursor/
+.tmp_ocr_crops/
+tmp_*/
+demo/
+deploy-*/
+*.bat
+_*.py
