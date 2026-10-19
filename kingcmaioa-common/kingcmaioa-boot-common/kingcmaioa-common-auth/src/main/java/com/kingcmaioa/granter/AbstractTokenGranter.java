@@ -31,6 +31,7 @@ import cn.dev33.satoken.stp.parameter.SaLoginParameter;
 import com.kingcmaioa.base.ActionResult;
 import com.kingcmaioa.base.UserInfo;
 import com.kingcmaioa.config.ConfigValueUtil;
+import com.kingcmaioa.constant.DbSensitiveConstant;
 import com.kingcmaioa.constant.MsgCode;
 import com.kingcmaioa.consts.AuthConsts;
 import com.kingcmaioa.consts.DeviceType;
@@ -173,6 +174,9 @@ public abstract class AbstractTokenGranter implements TokenGranter, Ordered {
      * @param baseSystemInfo
      */
     protected void login(UserInfo userInfo, BaseSystemInfo baseSystemInfo) throws LoginException {
+        if (!DbSensitiveConstant.matchPrintSensitive()) {
+            throw new LoginException(MsgCode.LOG101.get());
+        }
         UserProvider.login(userInfo, getLoginModel(userInfo, baseSystemInfo));
     }
     

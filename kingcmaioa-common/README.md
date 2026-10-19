@@ -108,16 +108,16 @@
 ```xml
 <!-- 私服发布账号配置 -->
 <server>
-  <id>maven-releases</id> <!-- 与项目 pom.xml 中 id 必须一致 -->
-  <username>你的私服用户名</username>
-  <password>你的私服密码</password>
+  <id>maomao-releases</id> <!-- 与项目 pom.xml 中发布仓库 id 必须一致 -->
+  <username>user</username>
+  <password>与 E:\D盘\settings.xml 中 maomao-releases 的密码相同</password>
 </server>
 ```
 3. 保存 `settings.xml`，关闭文件
 
 ### 5.2 项目私服配置
 
-> 注意：项目 `pom.xml` 中 `<id>` 必须与 `settings.xml` 中配置的 `maven-releases` 一致，否则发布失败
+> 注意：项目 `pom.xml` 中 `<id>` 必须与 `settings.xml` 中配置的 `maomao-releases` 一致，否则发布失败
 
 1. 打开 `kingcmaioa-common` 项目 → 编辑 `kingcmaioa-dependencies/pom.xml` 文件
 2. 添加 / 修改 `<distributionManagement>` 节点（替换私服地址占位符）：
@@ -126,9 +126,9 @@
 <!-- 私服发布配置 -->
 <distributionManagement>
   <repository>
-    <id>maven-releases</id>
-    <name>maven-releases</name>
-    <url>http://你的私服地址/repository/maven-releases/</url> <!-- 替换为实际私服地址 -->
+    <id>maomao-releases</id>
+    <name>maomao-releases</name>
+    <url>http://maven.maomao.icu/repository/maven-releases/</url>
   </repository>
 </distributionManagement>
 ```

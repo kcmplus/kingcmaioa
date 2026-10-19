@@ -73,7 +73,7 @@ IDEA打开 `kingcmaioa-common` 项目, 修改 `kingcmaioa-dependencies/pom.xml` 
   <repository>
     <id>maven-releases</id>
     <name>maven-releases</name>
-    <url>http://nexus.kcm123.com/repository/maven-releases/</url>
+    <url>http://maven.maomao.icu/repository/maven-releases/</url>
   </repository>
 </distributionManagement>
 ```

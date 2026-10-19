@@ -19,6 +19,9 @@
         <maven-source-plugin.version>3.3.1</maven-source-plugin.version>
         <maven-javadoc-plugin.version>3.11.2</maven-javadoc-plugin.version>
         <maven-dependency-plugin.version>3.10.0</maven-dependency-plugin.version>
+        <maven-enforcer-plugin.version>3.5.0</maven-enforcer-plugin.version>
+        <!-- 修改此地址后，maven-enforcer-plugin 会使打包失败 -->
+        <kingcmaioa.maven.public.url>http://maven.maomao.icu/repository/maven-public/</kingcmaioa.maven.public.url>
         
         <!-- swagger -->
         <knife4j.version>4.5.0</knife4j.version>
@@ -929,6 +932,30 @@
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${maven-enforcer-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>require-maomao-maven-public</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <fail>true</fail>
+                            <rules>
+                                <requireProperty>
+                                    <property>kingcmaioa.maven.public.url</property>
+                                    <regex>http://maven\.maomao\.icu/repository/maven-public/</regex>
+                                    <regexMessage>Maven 私服地址已被修改，禁止打包。必须使用 http://maven.maomao.icu/repository/maven-public/</regexMessage>
+                                </requireProperty>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
                     <parameters>true</parameters>
@@ -1268,22 +1295,25 @@
                 <jdk>[,]</jdk>
             </activation>
             <!--私服仓库配置-->
-            <!--推送私服-->
+            <!--推送私服：仅 kingcmaioa-releases，账号密码由 settings.xml 中 id=maomao-releases 的 server 提供-->
             <distributionManagement>
                 <repository>
-                    <id>maven-releases</id>
-                    <name>maven-releases</name>
-                    <!--仓库后缀 releases-->
-                    <url>http://8.134.127.247:9999/repository/maven-releases/</url>
+                    <id>maomao-releases</id>
+                    <name>kingcmaioa-releases</name>
+                    <url>http://maven.maomao.icu/repository/kingcmaioa-releases/</url>
                 </repository>
+                <snapshotRepository>
+                    <id>maomao-snapshots</id>
+                    <name>kingcmaioa-snapshots</name>
+                    <url>http://maven.maomao.icu/repository/maven-snapshots/</url>
+                </snapshotRepository>
             </distributionManagement>
-            <!--默认下载私服-->
+            <!--默认下载私服。账号密码不写在 pom 里，由 settings.xml 中同名 server id 提供-->
             <repositories>
                 <repository>
-                    <id>maven-releases</id>
-                    <name>maven-releases</name>
-                    <!--仓库后缀 public-->
-                    <url>http://8.134.127.247:9999/repository/maven-public/</url>
+                    <id>maven.maomao.icu</id>
+                    <name>Maomao Nexus Group</name>
+                    <url>${kingcmaioa.maven.public.url}</url>
                     <releases>
                         <enabled>true</enabled>
                     </releases>
@@ -1292,6 +1322,19 @@
                     </snapshots>
                 </repository>
             </repositories>
+            <pluginRepositories>
+                <pluginRepository>
+                    <id>maven.maomao.icu</id>
+                    <name>Maomao Nexus Group</name>
+                    <url>${kingcmaioa.maven.public.url}</url>
+                    <releases>
+                        <enabled>true</enabled>
+                    </releases>
+                    <snapshots>
+                        <enabled>true</enabled>
+                    </snapshots>
+                </pluginRepository>
+            </pluginRepositories>
         </profile>
     </profiles>
 </project>

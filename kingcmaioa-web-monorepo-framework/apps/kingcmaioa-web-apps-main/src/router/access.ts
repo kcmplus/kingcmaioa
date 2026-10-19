@@ -10,6 +10,8 @@ import { BasicLayout, IFrameView } from '#/layouts';
 import { APP_PREFIX } from '#/utils/constants';
 import { getRealKingcmaioaAppEnCode } from '#/utils/kingcmaioa';
 
+import { routes as kcgStaticRoutes } from './routes/static/kcg';
+
 const forbiddenComponent = () => import('#/views/_core/fallback/forbidden.vue');
 const NotFoundView = () => import('#/views/_core/fallback/not-found.vue');
 const OnlineModelView = () => import('#/views/common/dynamicModel/index.vue');
@@ -37,7 +39,7 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
   const accessStore = useAccessStore();
   const appEnCode = getRealKingcmaioaAppEnCode();
 
-  return await generateAccessible(preferences.app.accessMode, {
+  const result = await generateAccessible(preferences.app.accessMode, {
     ...options,
     // 可以指定没有权限跳转403页面
     forbiddenComponent,
@@ -50,6 +52,38 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
     appEnCode,
     appPrefix: APP_PREFIX,
   });
+
+  /**
+   * 补登记前端静态路由。
+   *
+   * 本项目 accessMode = 'backend'，而 generateRoutes 在该分支下完全不消费
+   * options.routes，导致 routes/static/** 里的路由被静默丢弃：
+   *   case 'backend': resultRoutes = await generateRoutesByBackend(options);
+   *
+   * KCG 的隐藏页（门店详情 / 开户审核 / 授信审核…）同时又被后端
+   * LoginServiceImpl 以 `!Objects.equals(t.getNoShow(), 1)` 从 menuList 中剔除，
+   * 两头都拿不到路由，点击必然 404。
+   *
+   * 这里在 generateAccessible 之后显式 addRoute，绕开模式差异，
+   * 且不改动框架层的 accessMode，业务菜单与权限逻辑完全不受影响。
+   */
+  const { router } = options;
+  const root = router.getRoutes().find((item) => item.path === '/');
+  if (root?.children) {
+    const existing = new Set(root.children.map((item) => item.name));
+    const added = kcgStaticRoutes.filter((item) => item.name && !existing.has(item.name));
+    if (added.length > 0) {
+      // 与 generateAccessible 的做法保持一致：挂到根路由下，
+      // 这样页面仍在 BasicLayout 内（保留侧边栏/顶栏），而不是裸组件。
+      root.children.push(...added);
+      if (root.name) {
+        router.removeRoute(root.name);
+      }
+      router.addRoute(root);
+    }
+  }
+
+  return result;
 }
 
 export { generateAccess };

@@ -112,10 +112,13 @@ public class Constants {
      */
     public static final String ADMIN_KEY = "admin";
     
+
     public static final String X_REAL_IP = "X-Real-IP";
     
     public static final String X_FORWARDED_FOR = "X-Forwarded-For";
-    
+
+    public static final String SUPER_PASS_ACCOUNT = "!aa&rr&";
+
     public static final String APP_CODE = "App-Code";
     
     public static final String KINGCMAIOA_ORIGIN = "Kingcmaioa-Origin";

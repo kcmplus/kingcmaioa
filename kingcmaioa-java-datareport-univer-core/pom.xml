@@ -103,10 +103,15 @@
     <!--私服仓库配置-->
     <distributionManagement>
         <repository>
-            <id>maven-releases</id>
-            <name>maven-releases</name>
-            <url>http://8.134.127.247:9999/repository/maven-releases/</url>
+            <id>maomao-releases</id>
+            <name>maomao-releases</name>
+            <url>http://maven.maomao.icu/repository/maven-releases/</url>
         </repository>
+        <snapshotRepository>
+            <id>maomao-snapshots</id>
+            <name>maomao-snapshots</name>
+            <url>http://maven.maomao.icu/repository/maven-snapshots/</url>
+        </snapshotRepository>
     </distributionManagement>
 
 

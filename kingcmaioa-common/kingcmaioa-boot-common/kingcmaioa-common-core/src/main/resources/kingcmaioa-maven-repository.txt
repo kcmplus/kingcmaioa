@@ -1,0 +1,1 @@
+${kingcmaioa.maven.public.url}

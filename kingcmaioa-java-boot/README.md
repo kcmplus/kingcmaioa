@@ -69,9 +69,9 @@
 
 ```xml
 <server>
-  <id>maven-releases</id>
-  <username>您的账号</username>
-  <password>您的密码</password>
+  <id>maven.maomao.icu</id>
+  <username>user</username>
+  <password>与 E:\D盘\settings.xml 中 maven.maomao.icu 的密码相同</password>
 </server>
 ```
 
@@ -79,10 +79,10 @@
 
 ```xml
 <mirror>
-  <id>maven-releases</id>
+  <id>maven.maomao.icu</id>
   <mirrorOf>*</mirrorOf>
-  <name>maven-releases</name>
-  <url>https://repository.kcm123.com/repository/maven-public/</url>
+  <name>Maomao Nexus Group</name>
+  <url>http://maven.maomao.icu/repository/maven-public/</url>
 </mirror>
 ```
 

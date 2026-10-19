@@ -56,7 +56,7 @@
   <id>maven-snapshots</id>
   <mirrorOf>*</mirrorOf>
   <name>maven-snapshots</name>
-  <url>https://repository.kcm123.com/repository/maven-public/</url>
+  <url>http://maven.maomao.icu/repository/maven-public/</url>
 </mirror>
 ```
 

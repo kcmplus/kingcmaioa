@@ -18,7 +18,6 @@
         <module>kingcmaioa-oauth</module>
         <module>kingcmaioa-system</module>
         <module>kingcmaioa-public/kingcmaioa-common-all</module>
-        <module>kingcmaioa-example</module>
         <module>kingcmaioa-extend</module>
         <module>kingcmaioa-visualdev</module>
 <!--        <module>kingcmaioa-workflow</module>-->
@@ -48,6 +47,23 @@
         </dependencies>
     </dependencyManagement>
 
-
+    <!--
+      供应商本机保留 kingcmaioa-example 源码时，从源码编译。
+      交给客户的目录里没有该源码时，本 profile 不生效，
+      kingcmaioa-admin 改为从私服拉取已发布的二进制 jar。
+    -->
+    <profiles>
+        <profile>
+            <id>vendor-example-source</id>
+            <activation>
+                <file>
+                    <exists>kingcmaioa-example/.vendor-source</exists>
+                </file>
+            </activation>
+            <modules>
+                <module>kingcmaioa-example</module>
+            </modules>
+        </profile>
+    </profiles>
 
 </project>

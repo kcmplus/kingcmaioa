@@ -20,10 +20,12 @@
 # Large local binaries (not source)
 **/LibreOfficePortable*/
 
-# kingcmaioa-example: keep directory tree only (via .gitkeep), no source
-kingcmaioa-java-boot/kingcmaioa-example/**
-!kingcmaioa-java-boot/kingcmaioa-example/**/
-!kingcmaioa-java-boot/kingcmaioa-example/**/.gitkeep
+# kingcmaioa-example：源码只留在供应商本机，客户从私服拉 jar
+kingcmaioa-java-boot/kingcmaioa-example/
+
+# 移动端业务页面不提交
+kingcmaioa-app-vue3/api/kcg/
+kingcmaioa-app-vue3/pages/kcg/
 
 # mcp-server: only pom.xml
 kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
@@ -32,3 +34,10 @@ kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/
 # Frontend kcg business modules (exclude)
 kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/views/kcg/
 kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/api/kcg/
+
+# ???????????????????
+kingcmaioa-license-private.key
+kingcmaioa-license-private.key.pub
+tools/license/*.key
+tools/license/*.pub
+tools/license/settings-customer.xml

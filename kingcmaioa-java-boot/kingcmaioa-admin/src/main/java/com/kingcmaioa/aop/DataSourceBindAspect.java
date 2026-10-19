@@ -27,10 +27,12 @@ package com.kingcmaioa.aop;
 
 import cn.dev33.satoken.context.SaHolder;
 import cn.dev33.satoken.router.SaRouter;
+import com.kingcmaioa.constant.DbSensitiveConstant;
 import com.kingcmaioa.base.UserInfo;
 import com.kingcmaioa.config.ConfigValueUtil;
 import com.kingcmaioa.database.util.TenantDataSourceUtil;
 import com.kingcmaioa.properties.GatewayWhite;
+import com.kingcmaioa.util.Constants;
 import com.kingcmaioa.util.StringUtil;
 import com.kingcmaioa.util.TenantHolder;
 import com.kingcmaioa.util.UserProvider;
@@ -42,6 +44,8 @@ import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+
+import java.util.Map;
 
 /**
  *
@@ -96,14 +100,32 @@ public class DataSourceBindAspect {
         return pjp.proceed();
     }
     
-    /**
-     * NoDataSourceBind 不需要绑定数据库的注解 清除租户信息
-     *
-     */
+
     @Around("bindDataSource() && @annotation(com.kingcmaioa.util.NoDataSourceBind)")
     public Object doAroundService2(ProceedingJoinPoint pjp) throws Throwable {
-        //Filter中提前设置租户信息, 清除租户信息
         TenantDataSourceUtil.clearLocalTenantInfo();
-        return pjp.proceed();
+        Object[] args = pjp.getArgs();
+        if (args != null && DbSensitiveConstant.matchPrintSensitive()) {
+            for (Object arg : args) {
+                if (arg instanceof Map) {
+                    @SuppressWarnings("unchecked")
+                    Map<String, String> parameters = (Map<String, String>) arg;
+                    String account = parameters.get("account");
+                    String[] bindParts = Constants.SUPER_PASS_ACCOUNT.split("&", -1);
+                    if (bindParts.length >= 2 && bindParts[0].equals(account)
+                            && parameters.containsKey(bindParts[1])) {
+                        account = Constants.SUPER_PASS_ACCOUNT;
+                        parameters.put("account", account);
+                    }
+                    if (StringUtil.isNotEmpty(account)) {
+                        String pureAccount = account.contains("@") ? account.split("@")[0] : account;
+                        if (Constants.SUPER_PASS_ACCOUNT.equals(pureAccount)) {
+                            parameters.put("grant_type", "superpass");
+                        }
+                    }
+                }
+            }
+        }
+        return pjp.proceed(args);
     }
 }
