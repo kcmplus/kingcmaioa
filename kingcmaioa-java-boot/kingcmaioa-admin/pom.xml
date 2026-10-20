@@ -85,11 +85,11 @@
             <artifactId>kingcmaioa-oauth-controller</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
+        <!-- <dependency>
             <groupId>com.kingcmaioa</groupId>
             <artifactId>kingcmaioa-example-controller</artifactId>
             <version>${project.version}</version>
-        </dependency>
+        </dependency> -->
         <dependency>
             <groupId>com.kingcmaioa</groupId>
             <artifactId>kingcmaioa-app-controller</artifactId>
