@@ -1,0 +1,398 @@
+/* 弹层（BasicModal / Drawer）默认 teleport 到 body，脱离 .kcg-list-page 的作用域，
+   导致 var(--kcg-primary) 取不到值，.kcg-btn-primary 的 background 变成无效值，
+   按钮渲染成透明（只有 danger 按钮正常）。这里把变量补一份到 :root 兜底。 */
+:root {
+  --kcg-primary: #7c6bf0;
+  --kcg-primary-soft: #efeaff;
+  --kcg-primary-border: #d9d0ff;
+}
+
+/* Shared list-page shell — aligned with customerCenter sticky pager */
+.kcg-list-page {
+  --kcg-primary: #7c6bf0;
+  --kcg-primary-soft: #efeaff;
+  --kcg-primary-border: #d9d0ff;
+  --kcg-bg: #f3f4f8;
+  --kcg-card: #fff;
+  --kcg-text: #1f2937;
+  --kcg-muted: #6b7280;
+  --kcg-border: #ebe9f1;
+  padding: 20px 20px 24px;
+  background: var(--kcg-bg);
+  min-height: 100%;
+}
+
+/* Fixed shell: toolbar stays, table scrolls, pager pinned bottom */
+.kcg-list-page.is-fixed {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding: 12px 14px 14px;
+  gap: 12px;
+  box-sizing: border-box;
+}
+
+.kcg-list-page.is-fixed > .kcg-head,
+.kcg-list-page.is-fixed > .kcg-kpi,
+.kcg-list-page.is-fixed > .kcg-filter,
+.kcg-list-page.is-fixed > .kcg-toolbar,
+.kcg-list-page.is-fixed > .kcg-store-bar {
+  flex-shrink: 0;
+  margin-bottom: 0;
+}
+
+.kcg-list-page.is-fixed > .kcg-table-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.kcg-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 16px;
+  gap: 16px;
+}
+
+.kcg-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--kcg-text);
+  line-height: 1.2;
+}
+
+.kcg-subtitle {
+  margin-top: 4px;
+  color: var(--kcg-muted);
+  font-size: 13px;
+}
+
+.kcg-head-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.kcg-btn-primary {
+  /* 回退色值，避免在脱离 .kcg-list-page 的弹层里取不到变量导致按钮透明 */
+  background: var(--kcg-primary, #7c6bf0) !important;
+  border-color: var(--kcg-primary, #7c6bf0) !important;
+  color: #fff !important;
+}
+
+.kcg-btn-primary:hover,
+.kcg-btn-primary:focus {
+  background: var(--kcg-primary, #7c6bf0) !important;
+  border-color: var(--kcg-primary, #7c6bf0) !important;
+  color: #fff !important;
+  opacity: 0.88;
+}
+
+.kcg-kpi {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kcg-kpi.cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kcg-kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--kcg-card);
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  padding: 14px 12px;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: all 0.15s;
+}
+
+.kcg-kpi-card:hover,
+.kcg-kpi-card.active {
+  border-color: var(--kcg-primary-border);
+  box-shadow: 0 4px 12px rgba(124, 107, 240, 0.12);
+}
+
+.kcg-kpi-card.active {
+  background: var(--kcg-primary-soft);
+}
+
+.kcg-kpi-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.kcg-kpi-icon.tone-purple { background: #efeaff; color: #7c6bf0; }
+.kcg-kpi-icon.tone-gray { background: #f3f4f6; color: #6b7280; }
+.kcg-kpi-icon.tone-orange { background: #fff7ed; color: #ea580c; }
+.kcg-kpi-icon.tone-blue { background: #eff6ff; color: #2563eb; }
+.kcg-kpi-icon.tone-gold { background: #fffbeb; color: #d97706; }
+.kcg-kpi-icon.tone-cyan { background: #ecfeff; color: #0891b2; }
+.kcg-kpi-icon.tone-green { background: #ecfdf5; color: #16a34a; }
+
+.kcg-kpi-body { min-width: 0; }
+
+.kcg-kpi-label {
+  color: var(--kcg-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.kcg-kpi-value {
+  margin-top: 2px;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--kcg-text);
+  line-height: 1.1;
+}
+
+.kcg-filter {
+  background: var(--kcg-card);
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 16px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.kcg-filter-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.kcg-filter-keyword {
+  flex: 1.4 1 180px;
+  min-width: 180px;
+  max-width: 320px;
+}
+
+.kcg-filter-item {
+  width: 160px;
+}
+
+.kcg-filter-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.kcg-toolbar {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.kcg-table-card {
+  background: var(--kcg-card);
+  border: 1px solid #e8eaf0;
+  border-radius: 10px;
+  padding: 4px 4px 0;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+.kcg-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 4px;
+}
+
+.kcg-table-card :deep(.ant-table-thead > tr > th) {
+  background: #f8f7fc !important;
+  color: #374151;
+  font-weight: 600;
+}
+
+.kcg-link {
+  color: var(--kcg-primary, #7c6bf0);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kcg-link:hover {
+  text-decoration: underline;
+}
+
+.kcg-money {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.kcg-ops {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+
+.kcg-ops a {
+  color: var(--kcg-primary, #7c6bf0);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kcg-ops a:hover {
+  text-decoration: underline;
+}
+
+.kcg-ops a.danger {
+  color: #dc2626;
+}
+
+.kcg-status {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 18px;
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+.kcg-status.st-pending,
+.kcg-status.st-pending_audit,
+.kcg-status.st-pending_pick,
+.kcg-status.st-pending_sign,
+.kcg-status.st-pending_inspect,
+.kcg-status.st-open,
+.kcg-status.st-draft {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.kcg-status.st-pending_ship,
+.kcg-status.st-pending_send,
+.kcg-status.st-not_due,
+.kcg-status.st-processing,
+.kcg-status.st-submitted {
+  background: #fffbeb;
+  color: #d97706;
+}
+
+.kcg-status.st-shipped,
+.kcg-status.st-in_transit,
+.kcg-status.st-pending_clear,
+.kcg-status.st-pending_confirm,
+.kcg-status.st-sent {
+  background: #eff6ff;
+  color: #2563eb;
+}
+
+.kcg-status.st-completed,
+.kcg-status.st-cleared,
+.kcg-status.st-confirmed,
+.kcg-status.st-done,
+.kcg-status.st-signed,
+.kcg-status.st-accepted {
+  background: #ecfdf5;
+  color: #16a34a;
+}
+
+/* invoice open = 待收款 */
+.kcg-status.st-open {
+  background: #fff7ed;
+  color: #ea580c;
+}
+
+.kcg-status.st-cancelled,
+.kcg-status.st-closed,
+.kcg-status.st-rejected {
+  background: #f3f4f6;
+  color: #9ca3af;
+}
+
+.kcg-pager {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 10px 16px;
+  color: var(--kcg-muted);
+  border-top: 1px solid var(--kcg-border, #ebe9f1);
+  background: #fff;
+}
+
+.kcg-pager-left {
+  font-size: 12px;
+  color: #a5a3ae;
+}
+
+.kcg-pagination {
+  :deep(.ant-pagination-item-active) {
+    border-color: var(--kcg-primary);
+  }
+  :deep(.ant-pagination-item-active a) {
+    color: var(--kcg-primary);
+  }
+}
+
+/* Alias used by customerCenter-style pages */
+.vx-page-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border-top: 1px solid var(--kcg-border, #ebe9f1);
+  background: #fff;
+}
+
+.vx-footer-tip {
+  font-size: 12px;
+  color: #a5a3ae;
+}
+
+.kcg-detail-meta {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  color: #374151;
+  font-size: 13px;
+}
+
+.kcg-detail-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.kcg-store-bar {
+  margin-bottom: 12px;
+}
+
+@media (max-width: 1100px) {
+  .kcg-kpi { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .kcg-filter-actions { margin-left: 0; }
+}
+
+@media (max-width: 720px) {
+  .kcg-kpi,
+  .kcg-kpi.cols-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

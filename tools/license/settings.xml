@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  kingcmaioa Maven 配置模板
+
+  两种角色，请按实际用途二选一或合并到 ~/.m2/settings.xml：
+
+  1) 供应商本人（你）—— 需要向 kingcmaioa-releases 发布构件
+  2) 客户 —— 只读下载
+
+  账号密码请通过环境变量或本机文件提供，切勿提交到 git。
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+
+  <servers>
+    <!-- 供应商：发布到受保护仓库。id 必须与 distributionManagement 中的 id 一致 -->
+    <server>
+      <id>maomao-releases</id>
+      <username>admin</username>
+      <password>${env.KC_NEXUS_DEPLOY_PASSWORD}</password>
+    </server>
+
+    <!-- 客户：只读下载。role=kingcmaioa-customer，无任何写入权限 -->
+    <server>
+      <id>maven.maomao.icu</id>
+      <username>kingcmaioa-customer</username>
+      <password>${env.KC_NEXUS_READ_PASSWORD}</password>
+    </server>
+  </servers>
+
+  <mirrors>
+    <!-- 强制所有依赖经由你的私服，绕开公共仓库 -->
+    <mirror>
+      <id>kingcmaioa-private</id>
+      <mirrorOf>*</mirrorOf>
+      <url>http://maven.maomao.icu/repository/maven-public/</url>
+    </mirror>
+  </mirrors>
+
+  <profiles>
+    <profile>
+      <id>kingcmaioa</id>
+      <repositories>
+        <repository>
+          <id>maven.maomao.icu</id>
+          <url>http://maven.maomao.icu/repository/maven-public/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>true</enabled></snapshots>
+        </repository>
+      </repositories>
+    </profile>
+  </profiles>
+
+  <activeProfiles>
+    <activeProfile>kingcmaioa</activeProfile>
+  </activeProfiles>
+</settings>

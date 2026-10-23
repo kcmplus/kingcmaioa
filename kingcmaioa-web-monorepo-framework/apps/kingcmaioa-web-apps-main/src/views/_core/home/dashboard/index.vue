@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import type { TourProps } from 'ant-design-vue';
 
-import { computed, onMounted, reactive, toRefs } from 'vue';
+import { computed, onErrorCaptured, onMounted, reactive, toRefs } from 'vue';
 
 import { ScrollContainer } from '@kingcmaioa/ui';
 import { usePopup } from '@kingcmaioa/ui/popup';
@@ -135,6 +135,12 @@ function handleCloseTour() {
 
 onMounted(() => {
   initData();
+});
+
+// 兜底：任一子面板（如业务待办）渲染异常时，避免整页白屏
+onErrorCaptured((err) => {
+  console.error('[dashboard] pane error captured:', err);
+  return false;
 });
 </script>
 <template>

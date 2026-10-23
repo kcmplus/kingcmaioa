@@ -1,0 +1,11 @@
+import { defHttp } from '#/api/request';
+const P='/api/example/KcgPurchase';
+export const dashboardData=()=>defHttp.get({url:`${P}/dashboardData`});
+export const newProducts=()=>defHttp.get({url:`${P}/newProducts`});
+export const salesCreate=(data:Recordable)=>defHttp.post({url:`${P}/salesCreate`,data});
+export const salesList=()=>defHttp.get({url:`${P}/salesList`});
+export const salesShip=(id:string)=>defHttp.post({url:`${P}/salesShip/${id}`});
+export const storeApprove=(data:Recordable)=>defHttp.post({url:`${P}/storeApprove`,data});
+export const visitCreate=(data:Recordable)=>defHttp.post({url:`${P}/visitCreate`,data});
+export const visitList=()=>defHttp.get({url:`${P}/visitList`});
+export const financeCreate=(data:Recordable)=>defHttp.post({url:`${P}/financeCreate`,data});

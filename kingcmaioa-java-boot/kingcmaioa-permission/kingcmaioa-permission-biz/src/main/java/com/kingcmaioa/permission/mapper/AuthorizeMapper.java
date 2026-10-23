@@ -101,9 +101,12 @@ public interface AuthorizeMapper extends SuperMapper<AuthorizeEntity> {
     }
     
     default void saveObjectAuth(SavePortalAuthModel portalAuthModel) {
-        List<String> ids = portalAuthModel.getIds();
+        List<String> ids = portalAuthModel.getIds() == null ? new ArrayList<>() : portalAuthModel.getIds();
         String id = portalAuthModel.getId();
         String type = portalAuthModel.getType();
+        if (StringUtil.isEmpty(id) || StringUtil.isEmpty(type)) {
+            return;
+        }
         String userId = UserProvider.getLoginUserId();
         QueryWrapper<AuthorizeEntity> queryWrapper = new QueryWrapper<>();
         queryWrapper.lambda().eq(AuthorizeEntity::getItemType, type);
@@ -124,6 +127,9 @@ public interface AuthorizeMapper extends SuperMapper<AuthorizeEntity> {
         List<AuthorizeEntity> list = new ArrayList<>();
         for (int i = 0; i < ids.size(); i++) {
             String objectId = ids.get(i);
+            if (StringUtil.isEmpty(objectId)) {
+                continue;
+            }
             AuthorizeEntity authorizeEntity = new AuthorizeEntity();
             authorizeEntity.setId(RandomUtil.uuId());
             authorizeEntity.setItemType(type);

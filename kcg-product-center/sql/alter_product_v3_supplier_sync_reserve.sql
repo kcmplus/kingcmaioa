@@ -1,0 +1,12 @@
+-- 供应链商品库：供应商全量关联 + 线索池同步预留
+ALTER TABLE mt_kcg_product_supplier
+  ADD COLUMN IF NOT EXISTS supplierType VARCHAR(64) NULL COMMENT '供应商类型快照',
+  ADD COLUMN IF NOT EXISTS settleType VARCHAR(64) NULL COMMENT '结算方式快照',
+  ADD COLUMN IF NOT EXISTS invoiceType VARCHAR(64) NULL COMMENT '发票类型快照',
+  ADD COLUMN IF NOT EXISTS contactName VARCHAR(128) NULL COMMENT '联系人快照',
+  ADD COLUMN IF NOT EXISTS contactPhone VARCHAR(64) NULL COMMENT '联系电话快照',
+  ADD COLUMN IF NOT EXISTS contactEmail VARCHAR(128) NULL COMMENT '邮箱快照';
+
+ALTER TABLE mt_kcg_product
+  ADD COLUMN IF NOT EXISTS clueSyncStatus INT NULL DEFAULT 0 COMMENT '线索池同步状态预留 0未同步 1已同步',
+  ADD COLUMN IF NOT EXISTS clueSyncTime DATETIME NULL COMMENT '线索池同步时间预留';

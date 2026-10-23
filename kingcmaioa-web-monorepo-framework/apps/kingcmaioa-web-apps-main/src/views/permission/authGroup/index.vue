@@ -11,6 +11,7 @@ import { $t } from '@vben/locales';
 import { copy, del, getList } from '#/api/permission/authGroup';
 
 import AuthPopup from './AuthPopup.vue';
+import DataScope from './DataScope.vue';
 import Form from './Form.vue';
 import UserBox from './UserBox.vue';
 
@@ -20,6 +21,7 @@ const { createMessage } = useMessage();
 const [registerForm, { openModal: openFormModal }] = useModal();
 const [registerAuth, { openPopup: openAuthPopup }] = usePopup();
 const [registerUserBox, { openModal: openUserBox }] = useModal();
+const [registerDataScope, { openModal: openDataScopeModal }] = useModal();
 
 const columns: BasicColumn[] = [
   { title: '权限集合名称', dataIndex: 'fullName', width: 200 },
@@ -34,7 +36,7 @@ const [registerTable, { reload }] = useVxeTable({
   useSearchForm: true,
   formConfig: getFormConfig(),
   actionColumn: {
-    width: 180,
+    width: 250,
     title: '操作',
     dataIndex: 'action',
   },
@@ -65,6 +67,10 @@ function getTableActions(record): ActionItem[] {
       label: '配置权限',
       color: 'error',
       onClick: handleConfigureAuth.bind(null, record),
+    },
+    {
+      label: '数据权限',
+      onClick: handleDataScope.bind(null, record),
     },
   ];
 }
@@ -102,6 +108,9 @@ function handleDelete(id) {
 function handleConfigureAuth(record) {
   openAuthPopup(true, { id: record.id, title: `${record.fullName}的权限` });
 }
+function handleDataScope(record) {
+  openDataScopeModal(true, { id: record.id, fullName: record.fullName });
+}
 function handleAuth(id) {
   openUserBox(true, { id });
 }
@@ -129,5 +138,6 @@ function handleCopy(id) {
     <Form @register="registerForm" @reload="reload" />
     <AuthPopup @register="registerAuth" />
     <UserBox @register="registerUserBox" @reload="reload" />
+    <DataScope @register="registerDataScope" @reload="reload" />
   </div>
 </template>

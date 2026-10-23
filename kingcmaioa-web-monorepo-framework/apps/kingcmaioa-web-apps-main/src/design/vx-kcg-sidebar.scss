@@ -199,10 +199,38 @@
     border-radius: 0 0 var(--vx-menu-radius) var(--vx-menu-radius);
   }
 
-  /* 子菜单：空心圆代替原图标 */
-  aside .kingcmaioa-sub-menu .kingcmaioa-menu-item {
-    padding-left: 18px !important;
+  /* ---------- 子菜单层级缩进（三档式） ----------
+   * 框架行为：每层 ul 会写入 --menu-level，但有两个坑——
+   * ① 之前这里写了 padding-left: 18px !important，把二、三级叶子页压成同一缩进；
+   * ② 框架把所有「目录头」都压成 8px，二级目录（国内仓/门店单据）和一级目录完全同级。
+   * 下面三档固定值修好这两点。注意选择器都带 :not(.is-collapse)，
+   * 侧栏折叠成图标模式时不生效，避免挤坏图标。 */
 
+  /* 一档·一级目录头：8px（框架默认，不动） */
+
+  /* 二档·二级目录头（可展开的分组）：24px —— 比一级目录深、比组内页面浅，
+   * 加粗 + 小一号字 + 保留折叠箭头，一眼能认出是「分组」不是「页面」 */
+  aside .kingcmaioa-menu.is-vertical:not(.is-collapse) > .kingcmaioa-sub-menu > .kingcmaioa-menu > .kingcmaioa-sub-menu > .kingcmaioa-sub-menu-content {
+    padding-left: 24px !important;
+    font-weight: 600;
+
+    .kingcmaioa-sub-menu-content__title {
+      font-size: 13px;
+    }
+  }
+
+  /* 二档·二级叶子页：40px */
+  aside .kingcmaioa-menu.is-vertical:not(.is-collapse) > .kingcmaioa-sub-menu > .kingcmaioa-menu > .kingcmaioa-menu-item {
+    padding-left: 40px !important;
+  }
+
+  /* 三档·三级叶子页（分组里的页面，如国内仓/国内仓库）：56px */
+  aside .kingcmaioa-menu.is-vertical:not(.is-collapse) > .kingcmaioa-sub-menu > .kingcmaioa-menu > .kingcmaioa-sub-menu > .kingcmaioa-menu > .kingcmaioa-menu-item {
+    padding-left: 56px !important;
+  }
+
+  /* 叶子页：空心圆代替原图标 */
+  aside .kingcmaioa-sub-menu .kingcmaioa-menu-item {
     .kingcmaioa-menu__icon {
       position: relative;
       flex-shrink: 0;

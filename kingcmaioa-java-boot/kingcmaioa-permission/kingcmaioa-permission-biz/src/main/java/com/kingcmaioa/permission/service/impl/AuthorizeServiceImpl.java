@@ -240,6 +240,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             if (CollUtil.isNotEmpty(standingList) && Objects.equals(baseSystemInfo.getStandingSwitch(), 1)) {
                 //获取身份id列表
                 List<String> standingIds = standingList.stream()
+                        .filter(t -> StringUtil.isNotEmpty(t.getItemId()))
                         .map(AuthorizeEntity::getItemId)
                         .collect(Collectors.toList());
                 //设置当前身份
@@ -247,7 +248,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                 if (StringUtil.isNotEmpty(standingId)) {
                     //根据当前身份获取角色和岗位
                     List<String> stdPos = standingList.stream()
-                            .filter(t -> t.getItemId().equals(standingId) && PermissionConst.POSITION.equals(
+                            .filter(t -> Objects.equals(t.getItemId(), standingId) && PermissionConst.POSITION.equals(
                                     t.getObjectType()))
                             .map(AuthorizeEntity::getObjectId)
                             .collect(Collectors.toList());
@@ -257,7 +258,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                             .map(RoleRelationEntity::getRoleId)
                             .collect(Collectors.toList());
                     List<String> stdRole = standingList.stream()
-                            .filter(t -> t.getItemId().equals(standingId) && PermissionConst.ROLE.equals(
+                            .filter(t -> Objects.equals(t.getItemId(), standingId) && PermissionConst.ROLE.equals(
                                     t.getObjectType()))
                             .map(AuthorizeEntity::getObjectId)
                             .collect(Collectors.toList());
@@ -303,12 +304,14 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                     .stream()
                     .map(SystemEntity::getId)
                     .collect(Collectors.toList());
+            //历史脏数据可能存在 itemId 为空的授权记录（保存权限时菜单为空导致），此处跳过，避免空指针
             List<String> authSysList = authorizeList.stream()
-                    .filter(t -> t.getItemId().contains(pcCode))
+                    .filter(t -> StringUtil.isNotEmpty(t.getItemId()) && t.getItemId().contains(pcCode))
                     .map(t -> t.getItemId().substring(0, t.getItemId().indexOf(pcCode)))
                     .collect(Collectors.toList());
             List<String> systemId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.SYSTEM.equals(t.getItemType()) && (Objects.equals(isBackend, 1)
+                    .filter(t -> StringUtil.isNotEmpty(t.getItemId())
+                            && AuthorizeConst.SYSTEM.equals(t.getItemType()) && (Objects.equals(isBackend, 1)
                             || authSysList.contains(t.getItemId()) || sysMainList.contains(t.getItemId())))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
@@ -340,7 +343,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                 systemList = JsonUtil.getJsonToList(systemAdmin, SystemBaeModel.class);
             }
             List<String> moduleId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.MODULE.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.MODULE.equals(t.getItemType()) && StringUtil.isNotEmpty(t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
             if (!moduleId.isEmpty()) {
@@ -379,7 +382,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             }
             // 按钮
             List<String> buttonId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.BUTTON.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.BUTTON.equals(t.getItemType()) && StringUtil.isNotEmpty(t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
             if (!buttonId.isEmpty()) {
@@ -387,7 +390,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             }
             // 列表
             List<String> columnId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.COLUMN.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.COLUMN.equals(t.getItemType()) && StringUtil.isNotEmpty(t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
             if (!columnId.isEmpty()) {
@@ -395,7 +398,8 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             }
             // 数据
             List<String> resourceId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.RESOURCE.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.RESOURCE.equals(t.getItemType()) && StringUtil.isNotEmpty(
+                            t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
             if (!resourceId.isEmpty()) {
@@ -408,7 +412,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             }
             // 表单
             List<String> formId = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.FROM.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.FROM.equals(t.getItemType()) && StringUtil.isNotEmpty(t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
             if (!formId.isEmpty()) {
@@ -416,7 +420,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             }
             // 流程
             flowList = authorizeList.stream()
-                    .filter(t -> AuthorizeConst.FLOW.equals(t.getItemType()))
+                    .filter(t -> AuthorizeConst.FLOW.equals(t.getItemType()) && StringUtil.isNotEmpty(t.getItemId()))
                     .map(AuthorizeEntity::getItemId)
                     .collect(Collectors.toList());
         } else {
@@ -583,17 +587,24 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
     @Override
     @DSTransactional
     public void saveItemAuth(SavePortalAuthModel portalAuthModel) {
-        List<String> ids = portalAuthModel.getIds();
+        List<String> ids = portalAuthModel.getIds() == null ? new ArrayList<>() : portalAuthModel.getIds();
         String id = portalAuthModel.getId();
         String type = portalAuthModel.getType();
+        if (StringUtil.isEmpty(id) || StringUtil.isEmpty(type)) {
+            return;
+        }
         String userId = UserProvider.getLoginUserId();
         // 原始授权角色
         List<AuthorizeEntity> list = new ArrayList<>();
         for (int i = 0; i < ids.size(); i++) {
+            String itemId = ids.get(i);
+            if (StringUtil.isEmpty(itemId)) {
+                continue;
+            }
             AuthorizeEntity authorizeEntity = new AuthorizeEntity();
             authorizeEntity.setId(RandomUtil.uuId());
             authorizeEntity.setItemType(type);
-            authorizeEntity.setItemId(ids.get(i));
+            authorizeEntity.setItemId(itemId);
             authorizeEntity.setObjectType(portalAuthModel.getObjectType());
             authorizeEntity.setObjectId(id);
             authorizeEntity.setSortCode((long) i);
@@ -716,17 +727,21 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                 Set<String> moduleIds = new HashSet<>(array);
                 for (ModuleEntity item : menuEntityList) {
                     if (array.contains(item.getId())) {
-                        moduleIds.add(item.getSystemId());
-                        systemIds.add(item.getSystemId());
-                        if (mainSysIds.contains(item.getSystemId())) {
-                            moduleIds.add(CodeConst.XTCD);
-                        } else {
-                            moduleIds.add(CodeConst.YYCD);
-                            if (KingcmaioaConst.WEB.equals(item.getCategory())) {
-                                moduleIds.add(item.getSystemId() + KingcmaioaConst.WEB);
-                            }
-                            if (KingcmaioaConst.APP.equals(item.getCategory())) {
-                                moduleIds.add(item.getSystemId() + KingcmaioaConst.APP);
+                        String itemSystemId = item.getSystemId();
+                        //菜单未配置所属系统时跳过，避免生成 itemId 为空的授权脏数据
+                        if (StringUtil.isNotEmpty(itemSystemId)) {
+                            moduleIds.add(itemSystemId);
+                            systemIds.add(itemSystemId);
+                            if (mainSysIds.contains(itemSystemId)) {
+                                moduleIds.add(CodeConst.XTCD);
+                            } else {
+                                moduleIds.add(CodeConst.YYCD);
+                                if (KingcmaioaConst.WEB.equals(item.getCategory())) {
+                                    moduleIds.add(itemSystemId + KingcmaioaConst.WEB);
+                                }
+                                if (KingcmaioaConst.APP.equals(item.getCategory())) {
+                                    moduleIds.add(itemSystemId + KingcmaioaConst.APP);
+                                }
                             }
                         }
                     }
@@ -752,7 +767,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
             //移除关联子数据
             deleteAllAuth(form, allOrgList, allPosList);
             //移除权限缓存
-            this.removeAuthByUserOrMenu(null, Arrays.asList(form.getModule()));
+            this.removeAuthByUserOrMenu(null, form.getModule() == null ? null : Arrays.asList(form.getModule()));
             //移除权限
             String ids = String.join(",", objectIdAll);
             JdbcUtil.creUpDe(new PrepSqlDTO(
@@ -883,6 +898,7 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
         List<RoleRelationEntity> roleRealationList = roleRelationMapper.selectList(new QueryWrapper<>());
         List<AuthorizeEntity> allAuthList = this.list(new QueryWrapper<>());
         Map<String, List<AuthorizeEntity>> allAuthMap = allAuthList.stream()
+                .filter(t -> StringUtil.isNotEmpty(t.getObjectId()))
                 .collect(Collectors.groupingBy(AuthorizeEntity::getObjectId));
         //表单提交的列表
         List<String> systemSave =
@@ -929,6 +945,10 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
     private void setEntity(String[] ids, String type, List<AuthorizeEntity> entityList, boolean objectFlag) {
         if (ids != null) {
             for (String id : ids) {
+                //忽略前端传入的空值，避免写入 f_item_id/f_object_id 为空的授权脏数据
+                if (StringUtil.isEmpty(id)) {
+                    continue;
+                }
                 AuthorizeEntity entity = new AuthorizeEntity();
                 if (objectFlag) {
                     entity.setObjectType(type);
@@ -1024,14 +1044,15 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
         if (model == null) {
             return new ArrayList<>();
         }
-        List<ResourceModel> resourceListAll = model.getResourceList()
-                .stream()
-                .filter(m -> m.getModuleId().equals(moduleId))
-                .collect(Collectors.toList());
+        List<ResourceModel> resourceListAll = CollUtil.isEmpty(model.getResourceList()) ? new ArrayList<>()
+                : model.getResourceList()
+                        .stream()
+                        .filter(m -> Objects.equals(m.getModuleId(), moduleId))
+                        .collect(Collectors.toList());
         //先遍历一次 查找其中有没有全部方案
         boolean isAll = resourceListAll.stream()
-                .anyMatch(
-                        item -> "kingcmaioa_alldata".equals(item.getEnCode()) || item.getEnCode().startsWith("kingcmaioa_alldata"));
+                .anyMatch(item -> StringUtil.isNotEmpty(item.getEnCode())
+                        && item.getEnCode().startsWith("kingcmaioa_alldata"));
         //未分配权限方案
         if (isAll || Boolean.TRUE.equals(userInfo.getIsAdministrator())) {
             SuperJsonModel superJsonModel = new SuperJsonModel();
@@ -1058,9 +1079,11 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                     List<FieLdsModel> groupList = new ArrayList<>();
                     //条件
                     for (AuthItem fieldItem : group.getGroups()) {
-                        
-                        FieLdsModel fieLdsModel = JsonUtil.getJsonToBean(fieldItem, FieLdsModel.class);
                         String itemField = fieldItem.getField();
+                        if (StringUtil.isEmpty(itemField)) {
+                            continue;
+                        }
+                        FieLdsModel fieLdsModel = JsonUtil.getJsonToBean(fieldItem, FieLdsModel.class);
                         String table = fieldItem.getTableName();
                         String vModel;
                         if (itemField.contains("_kingcmaioa_")) {
@@ -1071,6 +1094,9 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
                             vModel = itemField;
                         }
                         ConfigModel config = fieLdsModel.getConfig();
+                        if (config == null) {
+                            continue;
+                        }
                         String kingcmaioaKey = fieldItem.getKingcmaioaKey();
                         if (AuthorizeConditionEnum.CURRENTTIME.getCondition().equals(kingcmaioaKey)) {
                             kingcmaioaKey = AuthorizeConst.DATE_PICKER;

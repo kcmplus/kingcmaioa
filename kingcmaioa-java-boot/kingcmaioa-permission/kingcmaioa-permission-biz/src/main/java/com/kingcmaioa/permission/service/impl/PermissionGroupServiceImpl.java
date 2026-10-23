@@ -207,6 +207,9 @@ public class PermissionGroupServiceImpl extends SuperServiceImpl<PermissionGroup
                     .map(item -> item.getItemId() + "|" + item.getItemType())
                     .collect(Collectors.toSet());
             hasAuthList.forEach(t -> {
+                if (StringUtil.isEmpty(t.getItemId())) {
+                    return;
+                }
                 if (!list2Keys.contains(t.getItemId() + "|" + t.getItemType())) {
                     AuthorizeEntity authorizeEntity = new AuthorizeEntity();
                     authorizeEntity.setId(RandomUtil.uuId());

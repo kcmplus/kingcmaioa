@@ -3,7 +3,9 @@
   客户 Maven 配置：复制到本机 ~/.m2/settings.xml，或构建时使用：
   mvn -s settings-customer.xml clean package -DskipTests
 
-  私服只读账号，不能发布构件。业务模块 kingcmaioa-example-* 会从私服自动下载 jar。
+  私服只读账号，不能发布构件。
+  交付包含 kingcmaioa-example 源码时优先本地编译；平台其它依赖仍从私服下载。
+
 -->
 <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
           xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"

@@ -29,8 +29,10 @@ const KCG_HIDDEN_PAGES: {
   { name: 'KcgStoreForm', view: 'kcg/storeMgmt/store/form.vue', title: '新增门店' },
   { name: 'KcgOnboardForm', view: 'kcg/storeMgmt/onboard/form.vue', title: '开户申请' },
   { name: 'KcgOnboardAudit', view: 'kcg/storeMgmt/onboard/audit.vue', title: '开户审核' },
+  { name: 'KcgOnboardDetail', view: 'kcg/storeMgmt/onboard/detail.vue', title: '开户申请详情' },
   { name: 'KcgCreditForm', view: 'kcg/storeMgmt/credit/form.vue', title: '信用申请' },
   { name: 'KcgCreditAudit', view: 'kcg/storeMgmt/credit/audit.vue', title: '授信审核' },
+  { name: 'KcgCreditDetail', view: 'kcg/storeMgmt/credit/detail.vue', title: '信用申请详情' },
 ];
 
 /**
@@ -77,6 +79,18 @@ export const routes: RouteRecordRaw[] = [
     name: 'KcgCustomerCenterAlias',
     redirect: (to) => ({ path: '/kcg/customerCenter/index', query: to.query, hash: to.hash }),
     meta: { title: '客户管理', hideInMenu: true },
+  },
+  {
+    path: '/kcg/dashboard',
+    name: 'KcgSupplyPortalAlias',
+    redirect: (to) => ({ path: '/kcg/dashboard/index', query: to.query, hash: to.hash }),
+    meta: { title: 'KCG供应链数据门户', hideInMenu: true },
+  },
+  {
+    path: '/kcg/dashboard/index',
+    name: 'KcgSupplyPortalPage',
+    component: () => import('#/views/kcg/dashboard/index.vue'),
+    meta: { title: 'KCG供应链数据门户', hideInMenu: true },
   },
   {
     path: '/kcg/clueOrder/create',

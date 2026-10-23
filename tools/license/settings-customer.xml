@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  交给客户的 Maven settings。只读账号，不能向私服发布。
+  放到客户机器的 ~/.m2/settings.xml，或构建时 mvn -s settings-customer.xml
+  交付包含 KCG/example 业务源码时从本地编译；其余平台依赖从私服下载。
+
+-->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 https://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <servers>
+    <server>
+      <id>maven.maomao.icu</id>
+      <username>kingcmaioa-customer</username>
+      <password>KcCustomer2026Read</password>
+    </server>
+  </servers>
+  <mirrors>
+    <mirror>
+      <id>maven.maomao.icu</id>
+      <mirrorOf>*</mirrorOf>
+      <url>http://maven.maomao.icu/repository/maven-public/</url>
+    </mirror>
+  </mirrors>
+  <profiles>
+    <profile>
+      <id>kingcmaioa</id>
+      <repositories>
+        <repository>
+          <id>maven.maomao.icu</id>
+          <url>http://maven.maomao.icu/repository/maven-public/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>true</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>maven.maomao.icu</id>
+          <url>http://maven.maomao.icu/repository/maven-public/</url>
+          <releases><enabled>true</enabled></releases>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles>
+    <activeProfile>kingcmaioa</activeProfile>
+  </activeProfiles>
+</settings>

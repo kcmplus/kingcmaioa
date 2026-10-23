@@ -48,9 +48,8 @@
     </dependencyManagement>
 
     <!--
-      供应商本机保留 kingcmaioa-example 源码时，从源码编译。
-      交给客户的目录里没有该源码时，本 profile 不生效，
-      kingcmaioa-admin 改为从私服拉取已发布的二进制 jar。
+      存在 kingcmaioa-example/.vendor-source 时，从源码编译业务模块（含 KCG）。
+      客户交付包已包含源码与该标记；若仅有 pom、无源码，则 admin 从私服拉 jar。
     -->
     <profiles>
         <profile>

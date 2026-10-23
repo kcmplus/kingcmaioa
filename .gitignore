@@ -21,23 +21,13 @@
 **/LibreOfficePortable*/
 **/dist*.zip
 
-# kingcmaioa-example: source stays on vendor machine; customer pulls jars from private Maven
-kingcmaioa-java-boot/kingcmaioa-example/
-
-# Mobile business pages
-kingcmaioa-app-vue3/api/kcg/
-kingcmaioa-app-vue3/pages/kcg/
-
 # mcp-server: only pom.xml
 kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
 !kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/pom.xml
 
-# Frontend kcg business modules
-kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/views/kcg/
-kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/src/api/kcg/
+# KCG 业务源码（example 后端 + 前端 views/api/kcg + kcg-* 业务包 + 移动端）一并交付给客户，不再忽略
 
-# Vendor-only business packs and local ops scripts
-kcg-*/
+# Local ops / secrets — 不交付
 docs/
 tools/license/*.key
 tools/license/*.pub

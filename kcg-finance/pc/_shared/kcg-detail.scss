@@ -1,0 +1,262 @@
+/* ============================================================
+ * KCG 详情视图统一设计规范
+ * 用于：门店进货 / 销售出库 / 送货单 / 门店订单 /
+ *       客户管理 / 门店管理 / 门店申请 / 信用申请 的查看详情
+ *
+ * 结构约定：
+ *   .kcg-dv                详情根容器
+ *   .kcg-dv-head           头部（单号 + 状态）
+ *   .kcg-dv-stats          关键指标条
+ *   .kcg-dv-section        内容分区
+ *   .kcg-dv-title          分区标题
+ *   .kcg-dv-grid/.kcg-dv-cell  字段网格 / 单元格
+ *   .kcg-dv-chip           状态标签
+ *   .kcg-dv-actions        底部操作条
+ * ============================================================ */
+
+.kcg-dv {
+  --dv-primary: #7c6bf0;
+  --dv-primary-soft: #efeaff;
+  --dv-border: #ebe9f1;
+  --dv-text: #1f2937;
+  --dv-muted: #6b7280;
+  --dv-bg-soft: #faf9ff;
+  color: var(--dv-text);
+}
+
+/* 详情/弹层内可点击文字：列表作用域变量不在弹层里，补 --dv-primary 兜底，确保是品牌色而不是黑色 */
+.kcg-dv .kcg-link {
+  color: var(--dv-primary, #7c6bf0);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.kcg-dv .kcg-link:hover {
+  text-decoration: underline;
+}
+
+.kcg-dv .kcg-ops a {
+  color: var(--dv-primary, #7c6bf0);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.kcg-dv .kcg-ops a:hover {
+  text-decoration: underline;
+}
+
+/* ---------- 头部 ---------- */
+.kcg-dv-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+  background: linear-gradient(135deg, #f5f2ff 0%, #fbfaff 100%);
+  border: 1px solid var(--dv-border);
+  border-radius: 12px;
+}
+.kcg-dv-no {
+  font-size: 18px;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.3;
+  word-break: break-all;
+}
+.kcg-dv-sub {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--dv-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.kcg-dv-sub b {
+  color: #374151;
+  font-weight: 600;
+}
+
+.kcg-dv-sub a.kcg-link {
+  font-weight: 600;
+}
+
+/* ---------- 指标条 ---------- */
+.kcg-dv-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.kcg-dv-stat {
+  background: #fff;
+  border: 1px solid var(--dv-border);
+  border-left: 3px solid var(--dv-primary);
+  border-radius: 10px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.kcg-dv-stat .l {
+  font-size: 12px;
+  color: var(--dv-muted);
+}
+.kcg-dv-stat .n {
+  margin-top: 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #374151;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kcg-dv-stat .n.money {
+  color: var(--dv-primary);
+}
+
+/* ---------- 分区 ---------- */
+.kcg-dv-section {
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid var(--dv-border);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+}
+.kcg-dv-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #374151;
+}
+.kcg-dv-title::before {
+  content: '';
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--dv-primary);
+  flex-shrink: 0;
+}
+.kcg-dv-title .hint {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 400;
+  color: #a5a3ae;
+}
+
+/* ---------- 字段网格 ---------- */
+.kcg-dv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.kcg-dv-grid.cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.kcg-dv-grid.cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.kcg-dv-cell {
+  min-width: 0;
+  padding: 9px 12px;
+  background: var(--dv-bg-soft);
+  border: 1px solid #f1eefc;
+  border-radius: 10px;
+}
+.kcg-dv-cell.span2 { grid-column: span 2; }
+.kcg-dv-cell.span3 { grid-column: 1 / -1; }
+.kcg-dv-cell .k {
+  font-size: 12px;
+  color: #9a95b0;
+  margin-bottom: 4px;
+}
+.kcg-dv-cell .v {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.kcg-dv-cell .v.mono {
+  font-family: 'SFMono-Regular', Consolas, monospace;
+  font-size: 12.5px;
+}
+.kcg-dv-cell .v.money {
+  color: var(--dv-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 状态标签 ---------- */
+.kcg-dv-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.kcg-dv-chip.grey { background: #f2f3f7; color: #6b7280; }
+.kcg-dv-chip.blue { background: #e8f1ff; color: #2563eb; }
+.kcg-dv-chip.orange { background: #fff4e5; color: #d48806; }
+.kcg-dv-chip.gold { background: #fff8e1; color: #b7791f; }
+.kcg-dv-chip.green { background: #e7f7ee; color: #1f9d57; }
+.kcg-dv-chip.red { background: #ffecec; color: #cf1322; }
+.kcg-dv-chip.purple { background: var(--dv-primary-soft); color: var(--dv-primary); }
+
+/* ---------- 明细表格 ---------- */
+.kcg-dv-table {
+  margin-top: 4px;
+}
+.kcg-dv-table .ant-table-thead > tr > th {
+  background: #f8f7fc !important;
+  font-weight: 600;
+  color: #374151;
+}
+.kcg-dv-table .ant-table-tbody > tr > td {
+  font-size: 13px;
+}
+
+/* ---------- 底部操作 ---------- */
+.kcg-dv-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-top: 4px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--dv-border);
+}
+.kcg-dv-actions .lead {
+  margin-right: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--dv-muted);
+}
+
+/* ---------- 提示 ---------- */
+.kcg-dv-note {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #5a5480;
+  background: #f5f2ff;
+  border: 1px dashed var(--dv-primary);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+.kcg-dv-note.warn {
+  background: #fffaf0;
+  border-color: #f0c36d;
+  color: #8a5a00;
+}
+
+@media (max-width: 900px) {
+  .kcg-dv-grid,
+  .kcg-dv-grid.cols-2,
+  .kcg-dv-grid.cols-4 {
+    grid-template-columns: 1fr;
+  }
+  .kcg-dv-cell.span2 { grid-column: auto; }
+}

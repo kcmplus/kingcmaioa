@@ -101,6 +101,28 @@ const basicRoutes: RouteRecordRaw[] = [
           icon: 'icon-ym icon-ym-webForm',
         },
       },
+      {
+        path: '/system/bizTodo/console',
+        component: () => import('#/views/system/bizTodo/console/index.vue'),
+        name: 'systemBizTodoConsole',
+        meta: {
+          title: '业务待办',
+          i18nCode: 'routes.system-bizTodoConsole',
+          icon: 'icon-ym icon-ym-generator-todo',
+          ignoreAccess: true,
+        },
+      },
+      {
+        path: '/system/bizTodo/portal',
+        component: () => import('#/views/system/bizTodo/portal/index.vue'),
+        name: 'systemBizTodoPortal',
+        meta: {
+          title: '待办门户',
+          i18nCode: 'routes.system-bizTodoPortal',
+          icon: 'icon-ym icon-ym-generator-todo',
+          ignoreAccess: true,
+        },
+      },
     ],
   },
   {

@@ -45,6 +45,11 @@ export function getBizTodoConsole() {
   return defHttp.get({ url: `${Api.Prefix}/console` });
 }
 
+/** 待办门户：按应用分组的业务待办汇总 */
+export function getBizTodoPortal(query?: { keyword?: string; level?: string; systemId?: string }) {
+  return defHttp.get({ url: `${Api.Prefix}/portal`, data: query });
+}
+
 export function ackBizTodoPopup() {
   return defHttp.post({ url: `${Api.Prefix}/popup/ack` });
 }
