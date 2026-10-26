@@ -403,8 +403,21 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         pay.setCurrency("USD");
         pay.setAmount(amount.setScale(2, RoundingMode.HALF_UP));
         pay.setPayDate(now);
-        pay.setInvoiceId(str(body.get("invoiceId")));
-        pay.setInvoiceNo(str(body.get("invoiceNo")));
+        String invoiceId = str(body.get("invoiceId"));
+        KcgSalesInvoiceEntity inv = null;
+        if (StringUtil.isNotEmpty(invoiceId)) {
+            inv = invoiceMapper.selectById(invoiceId);
+            if (inv == null) {
+                throw new IllegalArgumentException("关联发票不存在");
+            }
+            // BUG-L13：写入前校验发票归属，禁止跨客户核销
+            if (StringUtil.isNotEmpty(inv.getCompanyId()) && !inv.getCompanyId().equals(companyId)) {
+                throw new IllegalArgumentException("收款客户与发票归属客户不一致，禁止跨客户核销");
+            }
+        }
+        pay.setInvoiceId(invoiceId);
+        pay.setInvoiceNo(inv != null && StringUtil.isNotEmpty(inv.getInvoiceNo())
+                ? inv.getInvoiceNo() : str(body.get("invoiceNo")));
         pay.setStatus("recorded");
         pay.setRemark(str(body.get("remark")));
         pay.setCreatorTime(now);
@@ -413,20 +426,24 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         pay.setLastModifyUserId(userId);
         paymentMapper.insert(pay);
 
-        if (StringUtil.isNotEmpty(pay.getInvoiceId())) {
-            KcgSalesInvoiceEntity inv = invoiceMapper.selectById(pay.getInvoiceId());
-            if (inv != null) {
-                inv.setPaymentId(pay.getId());
-                inv.setPaymentNo(pay.getPaymentNo());
-                if (nz(inv.getTotalAmount()).compareTo(pay.getAmount()) <= 0) {
-                    inv.setPaymentStatus("cleared");
-                } else {
-                    inv.setPaymentStatus("pending_clear");
-                }
-                inv.setLastModifyTime(now);
-                inv.setLastModifyUserId(userId);
-                invoiceMapper.updateById(inv);
+        if (inv != null) {
+            // BUG-L04：按发票累计收款判断结清，而非单笔金额
+            QueryWrapper<KcgArPaymentEntity> paidQw = new QueryWrapper<>();
+            paidQw.eq("invoiceId", inv.getId());
+            BigDecimal paid = BigDecimal.ZERO;
+            for (KcgArPaymentEntity hist : paymentMapper.selectList(paidQw)) {
+                paid = paid.add(nz(hist.getAmount()));
             }
+            inv.setPaymentId(pay.getId());
+            inv.setPaymentNo(pay.getPaymentNo());
+            if (nz(inv.getTotalAmount()).compareTo(paid) <= 0) {
+                inv.setPaymentStatus("cleared");
+            } else {
+                inv.setPaymentStatus("pending_clear");
+            }
+            inv.setLastModifyTime(now);
+            inv.setLastModifyUserId(userId);
+            invoiceMapper.updateById(inv);
         }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("payment", pay);
@@ -468,7 +485,17 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         existQw.eq("companyId", companyId).eq("billPeriod", billPeriod).last("LIMIT 1");
         KcgCustStatementEntity exist = statementMapper.selectOne(existQw);
         if (exist != null) {
-            return statementDetail(exist.getId());
+            String st = exist.getStatus() == null ? "" : exist.getStatus().toLowerCase();
+            // BUG-L08：待发送对账单允许重算，纳入退货贷项；已确认/已发送保持快照
+            if (!("pending".equals(st) || "draft".equals(st) || "to_send".equals(st)
+                    || "待发送".equals(exist.getStatus()) || "草稿".equals(exist.getStatus()))) {
+                return statementDetail(exist.getId());
+            }
+            // 删除旧头+明细后按当前账期数据重建（BUG-L08）
+            QueryWrapper<KcgCustStatementLineEntity> delLines = new QueryWrapper<>();
+            delLines.eq("statementId", exist.getId());
+            statementLineMapper.delete(delLines);
+            statementMapper.deleteById(exist.getId());
         }
 
         Date[] range = periodRange(billPeriod);
@@ -709,9 +736,10 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         if (StringUtil.isEmpty(companyId)) {
             return BigDecimal.ZERO;
         }
+        // BUG-L12：敞口=全部发票-贷项-收款；排除已结清后再扣全部收款会少算欠款
         BigDecimal inv = BigDecimal.ZERO;
         QueryWrapper<KcgSalesInvoiceEntity> iqw = new QueryWrapper<>();
-        iqw.eq("companyId", companyId).ne("paymentStatus", "cleared");
+        iqw.eq("companyId", companyId);
         List<KcgSalesInvoiceEntity> invoices = invoiceMapper.selectList(iqw);
         for (KcgSalesInvoiceEntity i : invoices) {
             inv = inv.add(nz(i.getTotalAmount()));

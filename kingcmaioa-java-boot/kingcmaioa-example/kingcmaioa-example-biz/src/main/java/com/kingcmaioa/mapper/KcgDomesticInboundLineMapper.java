@@ -21,4 +21,10 @@ public interface KcgDomesticInboundLineMapper extends SuperMapper<KcgDomesticInb
 
     @Delete("DELETE FROM mt_kcg_domestic_inbound_line WHERE inboundId = #{inboundId}")
     int deleteByInboundId(@Param("inboundId") String inboundId);
+
+    /** 取商品最近一次国内验收落地成本（含国内运费分摊），供美国仓到岸成本承接（BUG-L03） */
+    @Select("SELECT landedUnitCny FROM mt_kcg_domestic_inbound_line "
+            + "WHERE productId = #{productId} AND landedUnitCny IS NOT NULL AND landedUnitCny > 0 "
+            + "ORDER BY f_creator_time DESC LIMIT 1")
+    java.math.BigDecimal latestLandedUnitCny(@Param("productId") String productId);
 }

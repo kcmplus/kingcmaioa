@@ -877,13 +877,14 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             totalShip = totalShip.add(nz(ol.getShipQty()));
 
             if (nz(ol.getShipQty()).compareTo(BigDecimal.ZERO) > 0) {
-                String lockBizId = out.getSoId() + ":" + ol.getProductId();
+                // BUG-L10：bizId 列 varchar(50)，使用短幂等键
+                String lockBizId = shortBizId(out.getOutNo(), ol.getProductId(), "O");
                 overseasStockService.confirmOutbound(out.getWarehouseCode(), ol.getProductId(), ol.getShipQty(),
-                        lockBizId + ":out", out.getOutNo(), "门店销售出库 " + out.getOutNo());
+                        lockBizId, out.getOutNo(), "门店销售出库 " + out.getOutNo());
             }
             BigDecimal remainLock = nz(ol.getOrderQty()).subtract(nz(ol.getShipQty()));
             if (remainLock.compareTo(BigDecimal.ZERO) > 0) {
-                String unlockBizId = out.getSoId() + ":" + ol.getProductId() + ":partialUnlock";
+                String unlockBizId = shortBizId(out.getOutNo(), ol.getProductId(), "U");
                 overseasStockService.unlockForOutbound(out.getWarehouseCode(), ol.getProductId(), remainLock,
                         unlockBizId, out.getOutNo(), "出库差异释放 " + out.getOutNo());
             }
@@ -1018,11 +1019,17 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             throw new IllegalArgumentException("送货单尚未出库，不能签收");
         }
         Date now = new Date();
+        BigDecimal signedQty = body != null && body.get("signedQty") != null
+                ? toDec(body.get("signedQty")) : nz(d.getTotalQty());
+        BigDecimal maxQty = nz(d.getTotalQty());
+        // BUG-L11：签收数量须满足 0 ≤ 签收 ≤ 实发
+        if (signedQty.compareTo(BigDecimal.ZERO) < 0 || signedQty.compareTo(maxQty) > 0) {
+            throw new IllegalArgumentException("签收数量须在 0 与实发数量(" + maxQty + ")之间");
+        }
         d.setStatus("signed");
         d.setSignerName(body != null ? str(body.get("signerName")) : null);
         d.setSignPhoto(body != null ? str(body.get("signPhoto")) : null);
-        d.setSignedQty(body != null && body.get("signedQty") != null
-                ? toDec(body.get("signedQty")) : d.getTotalQty());
+        d.setSignedQty(signedQty);
         d.setSignTime(now);
         d.setLastModifyTime(now);
         d.setLastModifyUserId(UserProvider.getLoginUserId());
@@ -1093,7 +1100,9 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             if (sl == null || !so.getId().equals(sl.getSoId())) {
                 throw new IllegalArgumentException("订单明细不存在");
             }
-            BigDecimal canReturn = nz(sl.getShippedQty()).subtract(nz(sl.getReturnedQty()));
+            // BUG-L09：已退 + 待验收占用一并扣减，防止重叠退货超退
+            BigDecimal pendingOccupy = sumPendingReturnQty(soLineId, null);
+            BigDecimal canReturn = nz(sl.getShippedQty()).subtract(nz(sl.getReturnedQty())).subtract(pendingOccupy);
             if (returnQty.compareTo(canReturn) > 0) {
                 throw new IllegalArgumentException("退货数量超过可退数量：" + sl.getSkuCode() + " 可退 " + canReturn);
             }
@@ -1201,10 +1210,22 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             if (!"sellable".equals(disposition) && !"damaged".equals(disposition)) {
                 throw new IllegalArgumentException("请指定验收处置：sellable / damaged");
             }
+            // BUG-L09：验收前再次校验剩余可退
+            if (StringUtil.isNotEmpty(rl.getSoLineId())) {
+                KcgStoreSoLineEntity slChk = soLineMapper.selectById(rl.getSoLineId());
+                if (slChk != null) {
+                    BigDecimal pendingOccupy = sumPendingReturnQty(rl.getSoLineId(), rtn.getId());
+                    BigDecimal canReturn = nz(slChk.getShippedQty()).subtract(nz(slChk.getReturnedQty())).subtract(pendingOccupy);
+                    if (nz(rl.getReturnQty()).compareTo(canReturn) > 0) {
+                        throw new IllegalArgumentException("验收失败：超过可退数量 " + slChk.getSkuCode()
+                                + " 可退 " + canReturn);
+                    }
+                }
+            }
             rl.setDisposition(disposition);
             returnLineMapper.updateById(rl);
 
-            String bizId = rtn.getId() + ":" + rl.getProductId();
+            String bizId = shortBizId(rtn.getRtnNo(), rl.getProductId(), "R");
             if ("sellable".equals(disposition)) {
                 overseasStockService.returnIn(rtn.getWarehouseCode(), rl.getProductId(), rl.getReturnQty(),
                         bizId, rtn.getRtnNo(), "退货可售回库 " + rtn.getRtnNo());
@@ -1422,5 +1443,51 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
 
     private static String str(Object v) {
         return v == null ? null : String.valueOf(v).trim();
+    }
+
+    /** 库存流水 bizId 短键，保证 ≤50 字符（BUG-L10） */
+    private String shortBizId(String docNo, String productId, String tag) {
+        String a = docNo == null ? "" : docNo;
+        String b = productId == null ? "" : productId;
+        String raw = a + ":" + b + ":" + tag;
+        if (raw.length() <= 50) {
+            return raw;
+        }
+        String ha = Integer.toHexString(a.hashCode());
+        String hb = Integer.toHexString(b.hashCode());
+        String out = tag + "-" + ha + "-" + hb;
+        return out.length() <= 50 ? out : out.substring(0, 50);
+    }
+
+    /** 统计同明细上待验收退货占用（不含已驳回），excludeRtnId 用于验收时排除自身 */
+    private BigDecimal sumPendingReturnQty(String soLineId, String excludeRtnId) {
+        if (StringUtil.isEmpty(soLineId)) {
+            return BigDecimal.ZERO;
+        }
+        QueryWrapper<KcgStoreReturnLineEntity> qw = new QueryWrapper<>();
+        qw.eq("soLineId", soLineId);
+        List<KcgStoreReturnLineEntity> lines = returnLineMapper.selectList(qw);
+        BigDecimal sum = BigDecimal.ZERO;
+        for (KcgStoreReturnLineEntity rl : lines) {
+            if (rl == null || StringUtil.isEmpty(rl.getRtnId())) {
+                continue;
+            }
+            if (excludeRtnId != null && excludeRtnId.equals(rl.getRtnId())) {
+                continue;
+            }
+            KcgStoreReturnEntity rtn = returnMapper.selectById(rl.getRtnId());
+            if (rtn == null) {
+                continue;
+            }
+            String st = rtn.getStatus();
+            if ("rejected".equals(st) || "cancelled".equals(st) || "canceled".equals(st)) {
+                continue;
+            }
+            // 已确认验收的数量已写入 returnedQty，这里只累计待验收占用
+            if ("pending_inspect".equals(st) || "draft".equals(st) || "pending".equals(st)) {
+                sum = sum.add(nz(rl.getReturnQty()));
+            }
+        }
+        return sum;
     }
 }

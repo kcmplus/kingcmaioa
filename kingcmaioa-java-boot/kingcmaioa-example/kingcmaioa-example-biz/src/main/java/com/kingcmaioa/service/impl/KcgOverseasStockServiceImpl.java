@@ -319,12 +319,12 @@ public class KcgOverseasStockServiceImpl extends SuperServiceImpl<KcgOverseasSto
             } else {
                 outboundList.add(toLogMap(row));
             }
-            // 采购单追溯只统计会真正影响可用库存的流水（排除锁定/解锁/出库/损耗）
+            // 采购单追溯先按入库来源聚合；出库在后面 FIFO 扣减剩余（BUG-L07）
             if (StringUtil.isEmpty(row.getBizNo())) {
                 continue;
             }
             if ("lock".equals(ct) || "unlock".equals(ct) || "outbound".equals(ct)
-                    || "return_loss".equals(ct)) {
+                    || "return_loss".equals(ct) || "manual_out".equals(ct)) {
                 continue;
             }
             String poNo = row.getBizNo();
@@ -342,6 +342,40 @@ public class KcgOverseasStockServiceImpl extends SuperServiceImpl<KcgOverseasSto
                     timeByPo.put(poNo, row.getCreatorTime());
                 }
             }
+        }
+
+        // BUG-L07：出库总量按入库先后 FIFO 扣减各来源剩余
+        BigDecimal outboundTotal = BigDecimal.ZERO;
+        for (KcgOverseasStockLogEntity row : logs) {
+            String ct = row.getChangeType();
+            if ("outbound".equals(ct) || "manual_out".equals(ct) || "return_loss".equals(ct)) {
+                outboundTotal = outboundTotal.add(nz(row.getChangeQty()).abs());
+            }
+        }
+        List<Map.Entry<String, BigDecimal>> fifo = new ArrayList<>(remainByPo.entrySet());
+        fifo.sort((a, b) -> {
+            Date da = timeByPo.get(a.getKey());
+            Date db = timeByPo.get(b.getKey());
+            if (da == null && db == null) {
+                return 0;
+            }
+            if (da == null) {
+                return 1;
+            }
+            if (db == null) {
+                return -1;
+            }
+            return da.compareTo(db);
+        });
+        BigDecimal leftOut = outboundTotal;
+        for (Map.Entry<String, BigDecimal> e : fifo) {
+            if (leftOut.compareTo(BigDecimal.ZERO) <= 0) {
+                break;
+            }
+            BigDecimal remain = nz(e.getValue());
+            BigDecimal take = remain.min(leftOut);
+            remainByPo.put(e.getKey(), remain.subtract(take));
+            leftOut = leftOut.subtract(take);
         }
 
         List<Map<String, Object>> poList = new ArrayList<>();

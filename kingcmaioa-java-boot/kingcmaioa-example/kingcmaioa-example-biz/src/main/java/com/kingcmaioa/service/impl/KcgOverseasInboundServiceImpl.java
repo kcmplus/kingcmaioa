@@ -14,6 +14,7 @@ import com.kingcmaioa.entity.KcgOverseasInboundLineEntity;
 import com.kingcmaioa.entity.KcgProductEntity;
 import com.kingcmaioa.entity.KcgPurchaseItemEntity;
 import com.kingcmaioa.entity.KcgWarehouseEntity;
+import com.kingcmaioa.mapper.KcgDomesticInboundLineMapper;
 import com.kingcmaioa.mapper.KcgFirstMileLineMapper;
 import com.kingcmaioa.mapper.KcgFirstMileMapper;
 import com.kingcmaioa.mapper.KcgOverseasInboundLineMapper;
@@ -61,6 +62,7 @@ public class KcgOverseasInboundServiceImpl
     private final KcgWarehouseMapper warehouseMapper;
     private final KcgProductMapper productMapper;
     private final KcgPurchaseItemMapper purchaseItemMapper;
+    private final KcgDomesticInboundLineMapper domesticInboundLineMapper;
     private final KcgOverseasStockService overseasStockService;
     private final KcgInboundExceptionService inboundExceptionService;
 
@@ -230,6 +232,15 @@ public class KcgOverseasInboundServiceImpl
                 if (poPrice != null) {
                     priceCny = poPrice;
                 }
+            }
+            // BUG-L03：优先承接国内验收落地成本（含国内运费），再参与美国仓到岸分摊
+            try {
+                BigDecimal domesticLanded = domesticInboundLineMapper.latestLandedUnitCny(productId);
+                if (domesticLanded != null && domesticLanded.compareTo(BigDecimal.ZERO) > 0) {
+                    priceCny = domesticLanded;
+                }
+            } catch (Exception ignore) {
+                // 无国内落地成本时保留采购价
             }
 
             KcgOverseasInboundLineEntity line = new KcgOverseasInboundLineEntity();
