@@ -304,7 +304,10 @@ async function loadFilterDicts() {
   await Promise.all([
     loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; }),
     loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; }),
-    loadDictOptions(KCG_DICT_CODES.productStatus, PRODUCT_STATUS_OPTIONS).then((d) => { statusOptions.value = d; }),
+    loadDictOptions(KCG_DICT_CODES.productStatus, PRODUCT_STATUS_OPTIONS).then((d) => {
+      // BUG-P12：字典若缺中文草稿标签，本地 PRODUCT_STATUS_OPTIONS 优先保底
+      statusOptions.value = withStyleFallback([...(PRODUCT_STATUS_OPTIONS || []), ...(d || [])]);
+    }),
   ]);
 }
 
@@ -724,7 +727,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           </template>
           <template v-else-if="column.key === 'productStatus'">
             <span class="kcg-tag" :style="statusTag(record.productStatus)">
-              {{ labelOf(statusOptions, record.productStatus || 'enabled') }}
+              {{ labelOf(PRODUCT_STATUS_OPTIONS, record.productStatus || 'enabled') || labelOf(statusOptions, record.productStatus || 'enabled') }}
             </span>
           </template>
           <template v-else-if="column.key === 'clueSyncStatus'">

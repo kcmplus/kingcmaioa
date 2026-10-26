@@ -237,6 +237,15 @@ function tagOf(opts: DictOption[], v?: string) {
   const s = optionStyleOf(opts, v);
   return { color: s.tone || s.color, background: s.soft };
 }
+function nestedLabel(options: any[], value?: string) {
+  if (!value) return '';
+  for (const option of options || []) {
+    if (option.value === value) return option.label;
+    const child = nestedLabel(option.children || [], value);
+    if (child) return child;
+  }
+  return value;
+}
 const statusTag = (v?: string) => tagOf(statusOptions.value, v || 'enabled');
 const ingredientTag = (v?: string) => tagOf(ingredientOptions.value, v || 'auditing');
 const clueTag = (v?: any) => tagOf(clueOptions.value, v ? '1' : '0');
@@ -295,7 +304,10 @@ async function loadFilterDicts() {
   await Promise.all([
     loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; }),
     loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; }),
-    loadDictOptions(KCG_DICT_CODES.productStatus, PRODUCT_STATUS_OPTIONS).then((d) => { statusOptions.value = d; }),
+    loadDictOptions(KCG_DICT_CODES.productStatus, PRODUCT_STATUS_OPTIONS).then((d) => {
+      // BUG-P12：字典若缺中文草稿标签，本地 PRODUCT_STATUS_OPTIONS 优先保底
+      statusOptions.value = withStyleFallback([...(PRODUCT_STATUS_OPTIONS || []), ...(d || [])]);
+    }),
   ]);
 }
 
@@ -664,16 +676,16 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
             </div>
           </template>
           <template v-else-if="column.key === 'kcgId'">
-            <a class="kcg-link strong" @click="onDetail(record)">{{ record.kcgId || record.skuCode || '-' }}</a>
+            <a class="kcg-link strong cell-clip" :title="record.kcgId || record.skuCode || '-'" @click="onDetail(record)">{{ record.kcgId || record.skuCode || '-' }}</a>
           </template>
           <template v-else-if="column.key === 'productName'">
-            <span class="strong">{{ record.productName || '-' }}</span>
+            <span class="strong cell-clip" :title="record.productName || '-'">{{ record.productName || '-' }}</span>
           </template>
           <template v-else-if="column.key === 'brand'">
             {{ labelOf(brandOptions, record.brand) }}
           </template>
           <template v-else-if="column.key === 'category'">
-            {{ labelOf(categoryOptions, record.category1) }}<template v-if="record.category2"> / {{ record.category2 }}</template>
+            {{ nestedLabel(categoryOptions, record.category1) }}<template v-if="record.category2"> / {{ nestedLabel(categoryOptions, record.category2) }}</template>
           </template>
           <template v-else-if="column.key === 'weight'">{{ fmtWeight(record) }}</template>
           <template v-else-if="column.key === 'size'">{{ fmtSize(record) }}</template>
@@ -715,7 +727,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           </template>
           <template v-else-if="column.key === 'productStatus'">
             <span class="kcg-tag" :style="statusTag(record.productStatus)">
-              {{ labelOf(statusOptions, record.productStatus || 'enabled') }}
+              {{ labelOf(PRODUCT_STATUS_OPTIONS, record.productStatus || 'enabled') || labelOf(statusOptions, record.productStatus || 'enabled') }}
             </span>
           </template>
           <template v-else-if="column.key === 'clueSyncStatus'">
@@ -843,10 +855,11 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
   .kcg-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .kcg-card { background: #fff; border: 1px solid #e3ddf7; border-radius: 10px; }
-.kcg-tabs { display: flex; align-items: center; gap: 6px; padding: 0 14px; margin-bottom: 12px; overflow: hidden; }
-.kcg-tab-list { display: flex; align-items: center; gap: 6px; overflow-x: auto; flex: 1; min-width: 0; }
-.kcg-tabs .kcg-actions.head { margin-left: auto; flex-shrink: 0; }
-.kcg-tab { height: 62px; border: 0; background: transparent; padding: 0 18px; color: #42546c; font-weight: 600; font-size: 14px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
+.kcg-tabs { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin-bottom: 12px; overflow: hidden; }
+.kcg-tab-list { display: flex; align-items: center; gap: 6px; overflow-x: auto; flex: 1 1 auto; min-width: 0; padding-top: 2px; }
+.kcg-tabs .kcg-actions.head { margin-left: auto; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; max-width: 68%; }
+.kcg-tabs .kcg-actions.head :deep(.ant-btn) { flex: 0 0 auto; }
+.kcg-tab { height: 50px; border: 0; background: transparent; padding: 0 16px; color: #42546c; font-weight: 600; font-size: 14px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
 .kcg-tab.active { color: #6d5ef0; border-bottom-color: #6d5ef0; }
 .kcg-table-card { padding: 14px; }
 .kcg-tbl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
@@ -866,8 +879,10 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 .price { color: #6d5ef0; font-weight: 700; }
 .cell-sub { display: block; color: #a5a3b8; font-size: 11.5px; margin-top: 3px; font-weight: 400; }
 .kcg-actions { display: flex; align-items: center; gap: 6px; }
-.kcg-actions.wrap { flex-wrap: wrap; row-gap: 4px; }
 .kcg-danger { color: #ea5455; cursor: pointer; white-space: nowrap; }
+.kcg-actions.wrap { flex-wrap: wrap; row-gap: 4px; min-width: 0; }
+.kcg-actions.wrap .kcg-link,
+.kcg-actions.wrap .kcg-danger { overflow: hidden; text-overflow: ellipsis; }
 .kcg-link { color: #6d5ef0; cursor: pointer; white-space: nowrap; }
 .kcg-pagination {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 12px;
@@ -895,6 +910,18 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 :deep(.kcg-list-table .ant-table-tbody > tr > td) {
   font-size: 12.5px;
   vertical-align: middle;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 0;
+}
+:deep(.kcg-list-table .ant-table-tbody > tr > td .cell-clip),
+:deep(.kcg-list-table .ant-table-tbody > tr > td .strong),
+:deep(.kcg-list-table .ant-table-tbody > tr > td .cell-sub) {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 :deep(.kcg-list-table .ant-table-cell-fix-right) {

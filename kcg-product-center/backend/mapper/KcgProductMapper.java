@@ -52,7 +52,7 @@ public interface KcgProductMapper extends SuperMapper<KcgProductEntity> {
             + "INNER JOIN mt_kcg_first_mile m ON m.f_id = l.shipId "
             + "WHERE l.productId IN "
             + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach> "
-            + "AND (m.status IS NULL OR m.status NOT IN ('arrived','cancelled','done','已到仓','已取消')) "
+            + "AND (m.status IS NULL OR m.status NOT IN ('arrived','cancelled','done','inbounded','已到仓','已取消','已入库')) "
             + "GROUP BY l.productId"
             + "</script>")
     List<Map<String, Object>> sumTransitStockByProductIds(@Param("ids") List<String> ids);
@@ -66,10 +66,13 @@ public interface KcgProductMapper extends SuperMapper<KcgProductEntity> {
     List<Map<String, Object>> sumClueOrdersByProductIds(@Param("ids") List<String> ids);
 
     @Select("<script>"
-            + "SELECT productId, COUNT(DISTINCT orderId) AS cnt, SUM(IFNULL(qty,0)) AS qty "
-            + "FROM mt_kcg_sales_order_line WHERE productId IN "
+            + "SELECT l.productId AS productId, COUNT(DISTINCT l.soId) AS cnt, SUM(IFNULL(l.orderQty,0)) AS qty "
+            + "FROM mt_kcg_store_so_line l "
+            + "INNER JOIN mt_kcg_store_so o ON o.f_id = l.soId "
+            + "WHERE l.productId IN "
             + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach> "
-            + "GROUP BY productId"
+            + "AND (o.status IS NULL OR o.status NOT IN ('cancelled','canceled','作废')) "
+            + "GROUP BY l.productId"
             + "</script>")
     List<Map<String, Object>> sumStoreOrdersByProductIds(@Param("ids") List<String> ids);
 
@@ -93,10 +96,11 @@ public interface KcgProductMapper extends SuperMapper<KcgProductEntity> {
             + "WHERE l.productId = #{productId} ORDER BY o.f_creator_time DESC LIMIT 200")
     List<Map<String, Object>> listClueOrdersByProductId(@Param("productId") String productId);
 
-    @Select("SELECT o.f_id AS orderId, o.orderNo, o.storeId, o.storeName, o.status, o.totalAmount, "
-            + "o.f_creator_time AS creatorTime, l.qty, l.salePrice, l.lineAmount, l.skuCode "
-            + "FROM mt_kcg_sales_order_line l "
-            + "INNER JOIN mt_kcg_sales_order o ON o.f_id = l.orderId "
+    @Select("SELECT o.f_id AS orderId, o.soNo AS orderNo, o.storeId, o.storeName, o.status, o.totalAmount, "
+            + "o.f_creator_time AS creatorTime, l.orderQty AS qty, l.unitPrice AS salePrice, "
+            + "IFNULL(l.amount, IFNULL(l.orderQty,0)*IFNULL(l.unitPrice,0)) AS lineAmount, l.skuCode "
+            + "FROM mt_kcg_store_so_line l "
+            + "INNER JOIN mt_kcg_store_so o ON o.f_id = l.soId "
             + "WHERE l.productId = #{productId} ORDER BY o.f_creator_time DESC LIMIT 200")
     List<Map<String, Object>> listStoreOrdersByProductId(@Param("productId") String productId);
 

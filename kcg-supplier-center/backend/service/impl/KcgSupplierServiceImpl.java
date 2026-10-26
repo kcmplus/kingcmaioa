@@ -10,6 +10,7 @@ import com.kingcmaioa.entity.KcgSupplierContractEntity;
 import com.kingcmaioa.entity.KcgSupplierEntity;
 import com.kingcmaioa.mapper.KcgSupplierCertMapper;
 import com.kingcmaioa.mapper.KcgSupplierContractMapper;
+import com.kingcmaioa.mapper.KcgProductSupplierMapper;
 import com.kingcmaioa.mapper.KcgSupplierMapper;
 import com.kingcmaioa.model.kcgsupplier.KcgSupplierCertModel;
 import com.kingcmaioa.model.kcgsupplier.KcgSupplierContractModel;
@@ -42,6 +43,7 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
 
     private final KcgSupplierCertMapper supplierCertMapper;
     private final KcgSupplierContractMapper supplierContractMapper;
+    private final KcgProductSupplierMapper productSupplierMapper;
 
     @Override
     public List<KcgSupplierEntity> getList(KcgSupplierPagination pagination) {
@@ -183,6 +185,13 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         this.updateById(entity);
         saveCerts(id, form.getTableCert());
         saveContracts(id, form.getTableContract());
+        // BUG-P09：供应商改名后同步商品供货冗余名称
+        try {
+            productSupplierMapper.refreshSupplierSnapshot(id);
+            productSupplierMapper.refreshProductDefaultSupplier(id);
+        } catch (Exception ex) {
+            // 冗余刷新失败不阻断主档保存
+        }
     }
 
     @Override
@@ -288,8 +297,13 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
             throw new RuntimeException("请填写联系方式");
         }
         String attach = form.getSupplierAttach();
-        if (StringUtil.isEmpty(attach) || !attach.contains("\"quote\"")) {
-            throw new RuntimeException("请上传产品报价单");
+        boolean hasQuote = StringUtil.isNotEmpty(attach) && (
+                attach.contains("\"quote\"")
+                || attach.contains("\"qual\"")
+                || attach.contains("\"qualification\"")
+                || (attach.trim().startsWith("[") && attach.contains("url")));
+        if (!hasQuote) {
+            throw new RuntimeException("请上传产品报价单（可放在资质与其他资料中）");
         }
     }
 

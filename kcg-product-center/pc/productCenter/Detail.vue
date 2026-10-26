@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref } from 'vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
+import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
 import { useMessage } from '@kingcmaioa/hooks';
 import {
   getClueOrders,
@@ -14,17 +15,29 @@ import {
   BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
   CLUE_SYNC_OPTIONS,
+  CURRENCY_OPTIONS,
   DETAIL_TABS,
   INGREDIENT_STATUS_OPTIONS,
+  KCG_DICT_CODES,
   PRODUCT_STATUS_OPTIONS,
+  PURCHASE_UNIT_OPTIONS,
+  UNIT_OPTIONS,
   VERIFY_STATUS_LABELS,
   firstImageUrl,
   formatTime,
   labelOf,
+  loadDictOptions,
   optionStyleOf,
   parseImages,
   parseJsonList,
+  withStyleFallback,
 } from './helper/options';
+import type { DictOption } from './helper/options';
+
+const brandOptions = ref<DictOption[]>(withStyleFallback(BRAND_OPTIONS));
+const categoryOptions = ref<DictOption[]>(withStyleFallback(CATEGORY1_OPTIONS));
+loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; });
+loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; });
 
 const emit = defineEmits(['register', 'edit', 'openChange']);
 function onPopupOpenChange(open: boolean) {
@@ -46,11 +59,14 @@ const showAllQuotes = ref(false);
 const orderTab = ref<'clue' | 'store'>('clue');
 const bizLoading = ref(false);
 const defaultLoading = ref(false);
+const filePreviewRef = ref<any>(null);
 
 const title = computed(() => (info.value.productName ? `商品详情 · ${info.value.productName}` : '商品详情'));
 const initials = computed(() => String(info.value.productName || '品').trim().slice(0, 2));
 const cur = computed(() => suppliers.value[curIdx.value] || null);
-const unit = computed(() => info.value.salesUnit || '盒');
+const unit = computed(() => labelOf(UNIT_OPTIONS, info.value.salesUnit || '盒'));
+function currencyLabel(value?: string) { return labelOf(CURRENCY_OPTIONS, value || 'CNY'); }
+function purchaseUnitLabel(value?: string) { return labelOf(PURCHASE_UNIT_OPTIONS, value || unit.value); }
 const quotePreview = computed(() => (showAllQuotes.value ? suppliers.value : suppliers.value.slice(0, 3)));
 const validQuoteCount = computed(() =>
   suppliers.value.filter((s) => s.supplierPurchasePrice != null || s.priceExpiryDate).length,
@@ -62,16 +78,16 @@ const priceStrip = computed(() => {
     .filter((s) => s.supplierPurchasePrice != null)
     .map((s) => ({ c: s.currency || 'CNY', p: Number(s.supplierPurchasePrice) }));
   if (!prices.length) {
-    return info.value.purchasePrice != null ? `${info.value.currency || 'CNY'} ${info.value.purchasePrice}` : '-';
+    return info.value.purchasePrice != null ? `${currencyLabel(info.value.currency)} ${info.value.purchasePrice}` : '-';
   }
   const cny = prices.filter((x) => x.c === 'CNY').map((x) => x.p);
   if (cny.length) {
     const min = Math.min(...cny);
     const max = Math.max(...cny);
-    return min === max ? `CNY ${min.toFixed(2)} / ${unit.value}` : `CNY ${min.toFixed(2)}–${max.toFixed(2)} / ${unit.value}`;
+    return min === max ? `${currencyLabel('CNY')} ${min.toFixed(2)} / ${unit.value}` : `${currencyLabel('CNY')} ${min.toFixed(2)}–${max.toFixed(2)} / ${unit.value}`;
   }
   const first = prices[0];
-  return `${first.c} ${first.p} / ${unit.value}`;
+  return `${currencyLabel(first.c)} ${first.p} / ${unit.value}`;
 });
 
 const hasUsdQuote = computed(() => suppliers.value.some((s) => (s.currency || '').toUpperCase() === 'USD'));
@@ -80,6 +96,15 @@ function pickId(d: Recordable = {}) { return d.id || d.f_id || ''; }
 function tag(opts: any[], v?: string) {
   const s = optionStyleOf(opts, v);
   return { color: s.tone || s.color, background: s.soft };
+}
+function nestedLabel(options: any[], value?: string) {
+  if (!value) return '';
+  for (const option of options || []) {
+    if (option.value === value) return option.label;
+    const child = nestedLabel(option.children || [], value);
+    if (child) return child;
+  }
+  return value;
 }
 const statusTag = computed(() => tag(PRODUCT_STATUS_OPTIONS, info.value.productStatus || 'enabled'));
 const ingredientTag = computed(() => tag(INGREDIENT_STATUS_OPTIONS, info.value.unifiedIngredientStatus || 'auditing'));
@@ -233,8 +258,16 @@ function fileUrl(f: any) {
 }
 function openFile(f: any) {
   const url = fileUrl(f);
-  if (url) window.open(url, '_blank');
-  else createMessage.info(fileName(f));
+  if (!url) {
+    createMessage.info(fileName(f));
+    return;
+  }
+  filePreviewRef.value?.init({
+    name: fileName(f),
+    url,
+    fileId: f?.fileId || f?.id || fileName(f),
+    fileVersionId: f?.fileVersionId,
+  });
 }
 function fileExt(f: any) {
   const n = fileName(f);
@@ -261,7 +294,7 @@ function shelfOf(s: any) {
 }
 function priceOf(s: any) {
   if (s.supplierPurchasePrice == null) return '-';
-  return `${s.currency || 'CNY'} ${s.supplierPurchasePrice} / ${s.purchaseUnit || unit.value}`;
+  return `${currencyLabel(s.currency)} ${s.supplierPurchasePrice} / ${purchaseUnitLabel(s.purchaseUnit)}`;
 }
 
 const clueQtyTotal = computed(() =>
@@ -321,8 +354,8 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div>
                 <div class="prod-title">{{ info.productName || '-' }}</div>
                 <div class="prod-sub">
-                  {{ labelOf(BRAND_OPTIONS, info.brand) }} · {{ labelOf(CATEGORY1_OPTIONS, info.category1) }}
-                  <template v-if="info.category2"> / {{ info.category2 }}</template>
+                  {{ nestedLabel(brandOptions, info.brand) }} · {{ nestedLabel(categoryOptions, info.category1) }}
+                  <template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template>
                 </div>
                 <div class="prod-badges">
                   <span class="kcg-tag" :style="statusTag">{{ labelOf(PRODUCT_STATUS_OPTIONS, info.productStatus || 'enabled') }}</span>
@@ -334,9 +367,9 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
             <div class="meta-grid">
               <div><div class="mg-label">系统商品ID</div><div class="mg-val">{{ info.kcgId || info.skuCode || '-' }}</div></div>
               <div><div class="mg-label">商品条码</div><div class="mg-val">{{ info.barcode || '-' }}</div></div>
-              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ labelOf(BRAND_OPTIONS, info.brand) }}</div></div>
+              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ nestedLabel(brandOptions, info.brand) }}</div></div>
               <div><div class="mg-label">销售规格</div><div class="mg-val">{{ info.specModel || '-' }}<template v-if="info.salesUnit"> / {{ info.salesUnit }}</template></div></div>
-              <div><div class="mg-label">商品分类</div><div class="mg-val">{{ labelOf(CATEGORY1_OPTIONS, info.category1) }}<template v-if="info.category2"> / {{ info.category2 }}</template></div></div>
+              <div><div class="mg-label">商品分类</div><div class="mg-val">{{ nestedLabel(categoryOptions, info.category1) }}<template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template></div></div>
             </div>
             <div class="kcg-subpanel">
               <div class="sp-head">
@@ -365,7 +398,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div><div class="rg-label">商品条码 / UPC</div><div class="rg-val">{{ info.barcode || '-' }}</div></div>
               <div><div class="rg-label">规格型号</div><div class="rg-val">{{ info.specModel || '-' }}</div></div>
               <div><div class="rg-label">颜色及规格</div><div class="rg-val">{{ info.colorSpec || '-' }}</div></div>
-              <div><div class="rg-label">基本销售单位</div><div class="rg-val">{{ info.salesUnit || '-' }}</div></div>
+              <div><div class="rg-label">基本销售单位</div><div class="rg-val">{{ unit }}</div></div>
               <div><div class="rg-label">净含量</div><div class="rg-val">{{ info.netContent || '-' }}</div></div>
               <div><div class="rg-label">净重</div><div class="rg-val">{{ info.netWeight != null ? `${info.netWeight} kg` : '-' }}</div></div>
               <div><div class="rg-label">毛重</div><div class="rg-val">{{ info.grossWeight != null ? `${info.grossWeight} kg` : '-' }}</div></div>
@@ -436,8 +469,6 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 { title: '采购价', key: 'price', width: 130 },
                 { title: '采购周期', key: 'lead', width: 80 },
                 { title: '报价有效期', key: 'exp', width: 110 },
-                { title: '审核状态', key: 'verify', width: 100 },
-                { title: '操作', key: 'op', width: 100 },
               ]"
               bordered
             >
@@ -460,19 +491,6 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 </template>
                 <template v-else-if="column.key === 'lead'">{{ record.leadTimeDays != null ? `${record.leadTimeDays} 天` : '-' }}</template>
                 <template v-else-if="column.key === 'exp'">{{ formatTime(record.priceExpiryDate, false) }}</template>
-                <template v-else-if="column.key === 'verify'">
-                  <span class="kcg-tag" :style="verifyTone(record.verifyStatus)">{{ verifyLabel(record.verifyStatus) }}</span>
-                </template>
-                <template v-else-if="column.key === 'op'">
-                  <template v-if="Number(record.isDefaultSupplier) === 1">
-                    <span class="gray">已默认</span><br />
-                  </template>
-                  <template v-else>
-                    <a class="kcg-link tiny" @click="onSetDefault(record)">设为默认</a><br />
-                  </template>
-                  <a class="kcg-link tiny" @click="onEdit">替换报价</a><br />
-                  <a class="kcg-link tiny" @click="curIdx = suppliers.findIndex((x) => pickId(x) === pickId(record))">查看资料</a>
-                </template>
               </template>
             </a-table>
             <div v-else class="kcg-empty">暂无关联供应商 · <a class="kcg-link" @click="onEdit">添加供货报价</a></div>
@@ -709,6 +727,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
         </div>
       </div>
     </div>
+    <Preview ref="filePreviewRef" :show-download="true" />
   </BasicPopup>
 </template>
 
