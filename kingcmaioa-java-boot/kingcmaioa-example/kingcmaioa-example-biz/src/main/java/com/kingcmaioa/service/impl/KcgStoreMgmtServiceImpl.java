@@ -477,7 +477,8 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         KcgSmStoreEntity entity = copyBean(form, KcgSmStoreEntity.class);
         entity.setId(RandomUtil.uuId());
         if (StringUtil.isEmpty(entity.getStoreNo())) {
-            entity.setStoreNo(nextNo("KCG-S"));
+            // OBS-03 / 客户约定：门店编号统一为 KCGSTR-xxxxx，系统生成且唯一
+            entity.setStoreNo(nextNo("KCGSTR-"));
         }
         resolveStoreCustomerCompany(entity, form.getCustomerId(), form.getCompanyId());
         entity.setAccountStatus("profile");
@@ -502,6 +503,22 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         KcgSmStoreEntity entity = copyBean(form, KcgSmStoreEntity.class);
         entity.setId(id);
         entity.setStoreNo(db.getStoreNo());
+        // BUG-05：基础资料编辑不得覆盖开户/授信/交易等业务状态
+        if (StringUtil.isEmpty(entity.getAccountStatus())) {
+            entity.setAccountStatus(db.getAccountStatus());
+        }
+        if (StringUtil.isEmpty(entity.getCreditStatus())) {
+            entity.setCreditStatus(db.getCreditStatus());
+        }
+        if (StringUtil.isEmpty(entity.getTradeMethod())) {
+            entity.setTradeMethod(db.getTradeMethod());
+        }
+        if (entity.getCreditLimit() == null) {
+            entity.setCreditLimit(db.getCreditLimit());
+        }
+        if (StringUtil.isEmpty(entity.getPaymentTerm())) {
+            entity.setPaymentTerm(db.getPaymentTerm());
+        }
         String customerId = StringUtil.isNotEmpty(form.getCustomerId()) ? form.getCustomerId() : db.getCustomerId();
         String companyId = StringUtil.isNotEmpty(form.getCompanyId()) ? form.getCompanyId() : db.getCompanyId();
         resolveStoreCustomerCompany(entity, customerId, companyId);

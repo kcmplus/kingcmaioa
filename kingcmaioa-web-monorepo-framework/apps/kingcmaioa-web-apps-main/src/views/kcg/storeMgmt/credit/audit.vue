@@ -91,9 +91,18 @@ const metrics = computed(() => [
   { l: '申请账期', v: info.value.applyTerm || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
 ]);
 
-/** 资信核验：结果未达成时用警示色，便于审核人快速定位风险项 */
+/** 资信核验：按门店实际开户状态判断，禁止默认“已开户”(BUG-04) */
+const accountOpened = computed(() => {
+  const s = String(info.value.accountStatus || info.value.storeAccountStatus || '').toLowerCase();
+  return s === 'opened' || s === '已开户';
+});
 const checkRows = computed(() => [
-  { item: '开户主体', material: '已开户档案', ok: true, tip: '该门店已完成开户' },
+  {
+    item: '开户主体',
+    material: accountOpened.value ? '已开户档案' : '开户档案',
+    ok: accountOpened.value,
+    tip: accountOpened.value ? '该门店已完成开户' : '门店尚未开户（仅建档/审核中），不可视为已核对',
+  },
   { item: '贸易参考', material: `${(info.value.tradeRefs || []).length} 家公司`, ok: false, tip: '需人工核实贸易记录' },
   { item: '申请签署', material: '信用申请附件', ok: !!info.value.signedAuth, tip: info.value.signedAuth ? '已签署' : '申请人未签署' },
 ]);
