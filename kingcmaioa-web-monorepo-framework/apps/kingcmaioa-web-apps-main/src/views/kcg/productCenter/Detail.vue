@@ -99,12 +99,19 @@ function tag(opts: any[], v?: string) {
 }
 function nestedLabel(options: any[], value?: string) {
   if (!value) return '';
+  const found = findNestedLabel(options || [], value);
+  return found || value;
+}
+/** 仅在命中时返回 label；空子树返回空串，避免挡住后续兄弟节点查找（BUG-P07） */
+function findNestedLabel(options: any[], value: string): string {
   for (const option of options || []) {
-    if (option.value === value) return option.label;
-    const child = nestedLabel(option.children || [], value);
-    if (child) return child;
+    if (option.value === value) return option.label || value;
+    if (option.children && option.children.length) {
+      const child = findNestedLabel(option.children, value);
+      if (child) return child;
+    }
   }
-  return value;
+  return '';
 }
 const statusTag = computed(() => tag(PRODUCT_STATUS_OPTIONS, info.value.productStatus || 'enabled'));
 const ingredientTag = computed(() => tag(INGREDIENT_STATUS_OPTIONS, info.value.unifiedIngredientStatus || 'auditing'));

@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgCreditMemoMapper extends SuperMapper<KcgCreditMemoEntity> {
 
-    @Select("SELECT MAX(cmNo) FROM mt_kcg_credit_memo WHERE cmNo LIKE CONCAT(#{prefix}, '%')")
+    @Select("SELECT cmNo FROM mt_kcg_credit_memo WHERE cmNo LIKE CONCAT(#{prefix}, '%') ORDER BY cmNo DESC LIMIT 1 FOR UPDATE")
     String findMaxCmNoByPrefix(@Param("prefix") String prefix);
 }

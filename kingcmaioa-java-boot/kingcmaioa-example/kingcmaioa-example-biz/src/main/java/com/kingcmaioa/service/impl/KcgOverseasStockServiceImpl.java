@@ -345,10 +345,11 @@ public class KcgOverseasStockServiceImpl extends SuperServiceImpl<KcgOverseasSto
         }
 
         // BUG-L07：出库总量按入库先后 FIFO 扣减各来源剩余
+        // return_loss 仅记损耗流水（beforeQty=afterQty，不改可用库存），不得再参与 FIFO 扣减
         BigDecimal outboundTotal = BigDecimal.ZERO;
         for (KcgOverseasStockLogEntity row : logs) {
             String ct = row.getChangeType();
-            if ("outbound".equals(ct) || "manual_out".equals(ct) || "return_loss".equals(ct)) {
+            if ("outbound".equals(ct) || "manual_out".equals(ct)) {
                 outboundTotal = outboundTotal.add(nz(row.getChangeQty()).abs());
             }
         }

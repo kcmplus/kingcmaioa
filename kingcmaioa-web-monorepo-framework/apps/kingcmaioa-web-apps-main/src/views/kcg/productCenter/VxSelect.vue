@@ -72,6 +72,16 @@ function getPopupContainer(trigger?: HTMLElement) {
   if (typeof document !== 'undefined' && document.body) return document.body;
   return trigger?.parentElement || (trigger as HTMLElement);
 }
+
+function filterOption(input: string, option: any) {
+  const raw = String(input || '').trim().toLowerCase();
+  if (!raw) return true;
+  const val = option?.value;
+  const hit = props.options.find((o) => o.value === val);
+  const label = String(hit?.label || option?.label || val || '').toLowerCase();
+  const value = String(val || '').toLowerCase();
+  return label.includes(raw) || value.includes(raw);
+}
 </script>
 
 <template>
@@ -81,7 +91,9 @@ function getPopupContainer(trigger?: HTMLElement) {
     :class="{ 'vx-select--badge': badge }"
     popup-class-name="vx-select-dropdown"
     :mode="mode"
-    option-filter-prop="children"
+    show-search
+    :filter-option="filterOption"
+    option-filter-prop="label"
     v-bind="$attrs"
     :get-popup-container="getPopupContainer"
   >
@@ -89,6 +101,7 @@ function getPopupContainer(trigger?: HTMLElement) {
       v-for="opt in options"
       :key="opt.value"
       :value="opt.value"
+      :label="opt.label"
     >
       <span v-if="badge" class="vx-opt">
         <span

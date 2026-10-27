@@ -834,8 +834,20 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         if (!"pending_pick".equals(out.getStatus())) {
             throw new IllegalArgumentException("仅待拣货出库单可确认");
         }
+        // NEW-20261027-01：状态原子抢占，避免同一出库单并发确认撞发票号
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
+        KcgStoreOutEntity claim = new KcgStoreOutEntity();
+        claim.setStatus("shipping");
+        claim.setLastModifyTime(now);
+        claim.setLastModifyUserId(userId);
+        QueryWrapper<KcgStoreOutEntity> claimQw = new QueryWrapper<>();
+        claimQw.eq("f_id", id).eq("status", "pending_pick");
+        int claimed = outMapper.update(claim, claimQw);
+        if (claimed <= 0) {
+            throw new IllegalArgumentException("出库单已被确认或状态已变更，请刷新后重试");
+        }
+        out = outMapper.selectById(id);
         QueryWrapper<KcgStoreOutLineEntity> qw = new QueryWrapper<>();
         qw.eq("outId", id);
         List<KcgStoreOutLineEntity> lines = outLineMapper.selectList(qw);
@@ -1088,14 +1100,21 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         rtn.setLastModifyTime(now);
         rtn.setLastModifyUserId(userId);
 
-        BigDecimal totalQty = BigDecimal.ZERO;
-        BigDecimal totalAmount = BigDecimal.ZERO;
+        // NEW-20261027-02：同一请求内按 soLineId 合并数量后再校验，拒绝合计超退
+        Map<String, BigDecimal> qtyBySoLine = new LinkedHashMap<>();
         for (Map<String, Object> item : items) {
             String soLineId = str(item.get("soLineId"));
             BigDecimal returnQty = toDec(item.get("returnQty"));
             if (StringUtil.isEmpty(soLineId) || returnQty.compareTo(BigDecimal.ZERO) <= 0) {
                 throw new IllegalArgumentException("退货明细无效");
             }
+            qtyBySoLine.merge(soLineId, returnQty, BigDecimal::add);
+        }
+        BigDecimal totalQty = BigDecimal.ZERO;
+        BigDecimal totalAmount = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> entry : qtyBySoLine.entrySet()) {
+            String soLineId = entry.getKey();
+            BigDecimal returnQty = entry.getValue();
             KcgStoreSoLineEntity sl = soLineMapper.selectById(soLineId);
             if (sl == null || !so.getId().equals(sl.getSoId())) {
                 throw new IllegalArgumentException("订单明细不存在");
@@ -1180,15 +1199,23 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         boolean reject = body != null && "reject".equalsIgnoreCase(str(body.get("action")));
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
-        rtn.setInspectUser(userId);
-        rtn.setInspectUserId(userId);
-        rtn.setInspectTime(now);
-        rtn.setInspectResult(body != null ? str(body.get("inspectResult")) : null);
-        rtn.setLastModifyTime(now);
-        rtn.setLastModifyUserId(userId);
+        // NEW-20261027-01：验收状态原子抢占，避免并发验收撞贷项号
+        KcgStoreReturnEntity claim = new KcgStoreReturnEntity();
+        claim.setStatus(reject ? "rejected" : "inspecting");
+        claim.setInspectUser(userId);
+        claim.setInspectUserId(userId);
+        claim.setInspectTime(now);
+        claim.setInspectResult(body != null ? str(body.get("inspectResult")) : null);
+        claim.setLastModifyTime(now);
+        claim.setLastModifyUserId(userId);
+        QueryWrapper<KcgStoreReturnEntity> claimQw = new QueryWrapper<>();
+        claimQw.eq("f_id", id).eq("status", "pending_inspect");
+        int claimed = returnMapper.update(claim, claimQw);
+        if (claimed <= 0) {
+            throw new IllegalArgumentException("退货单已被验收或状态已变更，请刷新后重试");
+        }
+        rtn = returnMapper.selectById(id);
         if (reject) {
-            rtn.setStatus("rejected");
-            returnMapper.updateById(rtn);
             return returnDetail(id);
         }
 
@@ -1225,7 +1252,8 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             rl.setDisposition(disposition);
             returnLineMapper.updateById(rl);
 
-            String bizId = shortBizId(rtn.getRtnNo(), rl.getProductId(), "R");
+            // NEW-20261027-03：幂等键按退货明细行，避免同单同商品第二行被当成重试跳过
+            String bizId = shortBizId(rtn.getRtnNo(), rl.getId(), "R");
             if ("sellable".equals(disposition)) {
                 overseasStockService.returnIn(rtn.getWarehouseCode(), rl.getProductId(), rl.getReturnQty(),
                         bizId, rtn.getRtnNo(), "退货可售回库 " + rtn.getRtnNo());
@@ -1322,33 +1350,43 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         return sb.toString();
     }
 
+    /**
+     * NEW-20261027-01：同前缀串行分配单号；配合 Mapper FOR UPDATE 降低并发撞号。
+     */
     private String nextNo(String prefixHead, String maxHintPrefix) {
         String ym = new SimpleDateFormat("yyyyMM").format(new Date());
         String prefix = prefixHead + ym + "-";
-        String max = maxHintPrefix;
-        // maxHintPrefix already is full prefix with trailing -
-        if (max != null && !max.endsWith("-") && max.contains(ym)) {
-            // already queried with prefix
-        }
-        int seq = 1;
-        if (StringUtil.isNotEmpty(max) && max.startsWith(prefix)) {
-            try {
-                seq = Integer.parseInt(max.substring(prefix.length())) + 1;
-            } catch (Exception ignored) {
-                seq = 1;
+        synchronized (("KCG-DOCNO-" + prefix).intern()) {
+            String max = maxHintPrefix;
+            // 锁内再读一次最新号，避免并发读到同一 MAX
+            if ("SO-".equals(prefixHead)) {
+                max = soMapper.findMaxSoNoByPrefix(prefix);
+            } else if ("OUT-".equals(prefixHead)) {
+                max = outMapper.findMaxOutNoByPrefix(prefix);
+            } else if ("PL-".equals(prefixHead)) {
+                max = deliveryMapper.findMaxDeliveryNoByPrefix(prefix);
+            } else if ("RTN-".equals(prefixHead)) {
+                max = returnMapper.findMaxRtnNoByPrefix(prefix);
             }
-        } else if (StringUtil.isNotEmpty(max) && max.startsWith(prefixHead + ym)) {
-            // max from findMax with prefix without checking start - parse last 4
-            try {
-                int idx = max.lastIndexOf('-');
-                if (idx > 0) {
-                    seq = Integer.parseInt(max.substring(idx + 1)) + 1;
+            int seq = 1;
+            if (StringUtil.isNotEmpty(max) && max.startsWith(prefix)) {
+                try {
+                    seq = Integer.parseInt(max.substring(prefix.length())) + 1;
+                } catch (Exception ignored) {
+                    seq = 1;
                 }
-            } catch (Exception ignored) {
-                seq = 1;
+            } else if (StringUtil.isNotEmpty(max) && max.startsWith(prefixHead + ym)) {
+                try {
+                    int idx = max.lastIndexOf('-');
+                    if (idx > 0) {
+                        seq = Integer.parseInt(max.substring(idx + 1)) + 1;
+                    }
+                } catch (Exception ignored) {
+                    seq = 1;
+                }
             }
+            return prefix + String.format("%04d", seq);
         }
-        return prefix + String.format("%04d", seq);
     }
 
     private Map<String, KcgProductEntity> loadProductsByStock(List<KcgOverseasStockEntity> rows) {

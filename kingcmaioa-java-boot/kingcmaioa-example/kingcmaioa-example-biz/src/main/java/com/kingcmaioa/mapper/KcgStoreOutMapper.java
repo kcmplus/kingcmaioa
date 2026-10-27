@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgStoreOutMapper extends SuperMapper<KcgStoreOutEntity> {
 
-    @Select("SELECT MAX(outNo) FROM mt_kcg_store_out WHERE outNo LIKE CONCAT(#{prefix}, '%')")
+    @Select("SELECT outNo FROM mt_kcg_store_out WHERE outNo LIKE CONCAT(#{prefix}, '%') ORDER BY outNo DESC LIMIT 1 FOR UPDATE")
     String findMaxOutNoByPrefix(@Param("prefix") String prefix);
 }

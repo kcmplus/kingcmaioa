@@ -16,6 +16,7 @@ import com.kingcmaioa.model.kcgsupplier.KcgSupplierCertModel;
 import com.kingcmaioa.model.kcgsupplier.KcgSupplierContractModel;
 import com.kingcmaioa.model.kcgsupplier.KcgSupplierForm;
 import com.kingcmaioa.model.kcgsupplier.KcgSupplierPagination;
+import com.kingcmaioa.service.KcgDataScopeService;
 import com.kingcmaioa.service.KcgSupplierService;
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONWriter;
@@ -44,10 +45,16 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
     private final KcgSupplierCertMapper supplierCertMapper;
     private final KcgSupplierContractMapper supplierContractMapper;
     private final KcgProductSupplierMapper productSupplierMapper;
+    private final KcgDataScopeService dataScopeService;
 
     @Override
     public List<KcgSupplierEntity> getList(KcgSupplierPagination pagination) {
         QueryWrapper<KcgSupplierEntity> qw = new QueryWrapper<>();
+        // 系统优化：老板(全部范围)看全部；个人仅看自己创建的供应商
+        List<String> visible = dataScopeService.visibleOwnerIds();
+        if (visible != null) {
+            qw.in("f_creator_user_id", visible.isEmpty() ? Collections.singletonList("__none__") : visible);
+        }
         if (StringUtil.isNotEmpty(pagination.getKeyword())) {
             String kw = pagination.getKeyword().trim();
             qw.and(w -> w.like("supplierName", kw)
@@ -134,11 +141,30 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         return JSON.parseObject(json, clazz, "yyyy-MM-dd");
     }
 
+    /** 供应商名称全局查重（忽略大小写与首尾空格） */
+    private void assertSupplierNameUnique(String supplierName, String excludeId) {
+        if (StringUtil.isEmpty(supplierName)) {
+            return;
+        }
+        String name = supplierName.trim();
+        QueryWrapper<KcgSupplierEntity> qw = new QueryWrapper<>();
+        qw.apply("LOWER(TRIM(supplierName)) = {0}", name.toLowerCase());
+        if (StringUtil.isNotEmpty(excludeId)) {
+            qw.ne("f_id", excludeId);
+        }
+        qw.last("LIMIT 1");
+        KcgSupplierEntity exist = this.getOne(qw, false);
+        if (exist != null) {
+            throw new IllegalArgumentException("供应商名称已存在：" + exist.getSupplierName());
+        }
+    }
+
     @Override
     @DSTransactional
     public void create(KcgSupplierForm form) {
-        validateDraft(form);
+        // 保存/提交不做必填校验，字段可按需填写
         KcgSupplierEntity entity = copyBean(form, KcgSupplierEntity.class);
+        assertSupplierNameUnique(entity.getSupplierName(), null);
         entity.setId(RandomUtil.uuId());
         if (StringUtil.isEmpty(entity.getSupplierCode())) {
             entity.setSupplierCode(nextSupplierCode());
@@ -169,13 +195,10 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         }
         String keepCode = db.getSupplierCode();
         KcgSupplierEntity entity = copyBean(form, KcgSupplierEntity.class);
+        assertSupplierNameUnique(entity.getSupplierName(), id);
         entity.setId(id);
         entity.setSupplierCode(keepCode);
-        validateDraft(form);
-        // 提交审核（进入合作审核中）时校验扩展必填项
-        if ("合作审核中".equals(entity.getSupplierStatus()) && !"合作审核中".equals(db.getSupplierStatus())) {
-            validateForAudit(form);
-        }
+        // 保存/提交审核均不做必填校验
         // 状态刚进入【合作审核中】时记录提交人
         if ("合作审核中".equals(entity.getSupplierStatus()) && !"合作审核中".equals(db.getSupplierStatus())) {
             entity.setLastSubmitBy(UserProvider.getLoginUserId());
@@ -277,62 +300,6 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         result.put("clue", clue == null ? empty : clue);
         result.put("purchase", purchase == null ? empty : purchase);
         return result;
-    }
-
-    /**
-     * 草稿最低必填：供应商名称、联系人、联系方式。
-     * 客户明确要求不允许再出现完全空白的供应商草稿。
-     */
-    private void validateDraft(KcgSupplierForm form) {
-        if (form == null) {
-            throw new RuntimeException("提交内容为空");
-        }
-        if (StringUtil.isEmpty(trim(form.getSupplierName()))) {
-            throw new RuntimeException("请填写供应商名称");
-        }
-        if (StringUtil.isEmpty(trim(form.getContactName()))) {
-            throw new RuntimeException("请填写联系人");
-        }
-        if (StringUtil.isEmpty(trim(form.getContactPhone())) && StringUtil.isEmpty(trim(form.getTelephone()))) {
-            throw new RuntimeException("请填写联系方式");
-        }
-        String attach = form.getSupplierAttach();
-        boolean hasQuote = StringUtil.isNotEmpty(attach) && (
-                attach.contains("\"quote\"")
-                || attach.contains("\"qual\"")
-                || attach.contains("\"qualification\"")
-                || (attach.trim().startsWith("[") && attach.contains("url")));
-        if (!hasQuote) {
-            throw new RuntimeException("请上传产品报价单（可放在资质与其他资料中）");
-        }
-    }
-
-    /**
-     * 提交审核前的扩展必填：品牌、品类、地区、营业执照。
-     */
-    private void validateForAudit(KcgSupplierForm form) {
-        if (StringUtil.isEmpty(trim(form.getBrand()))) {
-            throw new RuntimeException("提交审核前必须填写品牌");
-        }
-        if (StringUtil.isEmpty(trim(form.getMainCategory()))) {
-            throw new RuntimeException("提交审核前必须选择品类");
-        }
-        if (StringUtil.isEmpty(trim(form.getProvinceCityDistrict())) && StringUtil.isEmpty(trim(form.getCountryCity()))) {
-            throw new RuntimeException("提交审核前必须填写地区");
-        }
-        boolean hasLicense = false;
-        String attach = form.getSupplierAttach();
-        if (StringUtil.isNotEmpty(attach)) {
-            // 营业执照在 supplierAttach 中以 group=license 标记
-            hasLicense = attach.contains("\"group\":\"license\"") || attach.contains("\"group\": \"license\"");
-        }
-        if (!hasLicense) {
-            throw new RuntimeException("提交审核前必须上传营业执照");
-        }
-    }
-
-    private String trim(String v) {
-        return v == null ? null : v.trim();
     }
 
     private String nextSupplierCode() {

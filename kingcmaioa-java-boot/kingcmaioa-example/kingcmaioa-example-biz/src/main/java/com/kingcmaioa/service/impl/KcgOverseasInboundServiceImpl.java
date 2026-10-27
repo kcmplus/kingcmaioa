@@ -233,9 +233,15 @@ public class KcgOverseasInboundServiceImpl
                     priceCny = poPrice;
                 }
             }
-            // BUG-L03：优先承接国内验收落地成本（含国内运费），再参与美国仓到岸分摊
+            // BUG-L03 / NEW-20261027-04：按头程绑定的采购批次取国内落地成本，避免串用最近一条
             try {
-                BigDecimal domesticLanded = domesticInboundLineMapper.latestLandedUnitCny(productId);
+                BigDecimal domesticLanded = null;
+                if (StringUtil.isNotEmpty(agg.purchaseId)) {
+                    domesticLanded = domesticInboundLineMapper.landedUnitCnyByPurchase(productId, agg.purchaseId);
+                }
+                if (domesticLanded == null || domesticLanded.compareTo(BigDecimal.ZERO) <= 0) {
+                    domesticLanded = domesticInboundLineMapper.latestLandedUnitCny(productId);
+                }
                 if (domesticLanded != null && domesticLanded.compareTo(BigDecimal.ZERO) > 0) {
                     priceCny = domesticLanded;
                 }

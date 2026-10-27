@@ -27,4 +27,13 @@ public interface KcgDomesticInboundLineMapper extends SuperMapper<KcgDomesticInb
             + "WHERE productId = #{productId} AND landedUnitCny IS NOT NULL AND landedUnitCny > 0 "
             + "ORDER BY f_creator_time DESC LIMIT 1")
     java.math.BigDecimal latestLandedUnitCny(@Param("productId") String productId);
+
+    /** 按采购批次取国内落地成本，避免多批次串用最近一条（NEW-20261027-04） */
+    @Select("SELECT l.landedUnitCny FROM mt_kcg_domestic_inbound_line l "
+            + "INNER JOIN mt_kcg_domestic_inbound h ON h.f_id = l.inboundId "
+            + "WHERE l.productId = #{productId} AND h.purchaseId = #{purchaseId} "
+            + "AND l.landedUnitCny IS NOT NULL AND l.landedUnitCny > 0 "
+            + "ORDER BY l.f_creator_time DESC LIMIT 1")
+    java.math.BigDecimal landedUnitCnyByPurchase(@Param("productId") String productId,
+                                                 @Param("purchaseId") String purchaseId);
 }

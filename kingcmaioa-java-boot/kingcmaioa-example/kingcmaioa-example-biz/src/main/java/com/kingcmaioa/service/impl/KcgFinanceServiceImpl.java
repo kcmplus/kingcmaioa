@@ -487,7 +487,9 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         if (exist != null) {
             String st = exist.getStatus() == null ? "" : exist.getStatus().toLowerCase();
             // BUG-L08：待发送对账单允许重算，纳入退货贷项；已确认/已发送保持快照
+            // 真实落库状态为 pending_send，需纳入允许重算列表
             if (!("pending".equals(st) || "draft".equals(st) || "to_send".equals(st)
+                    || "pending_send".equals(st) || "pending_confirm".equals(st)
                     || "待发送".equals(exist.getStatus()) || "草稿".equals(exist.getStatus()))) {
                 return statementDetail(exist.getId());
             }
@@ -790,18 +792,33 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         }
     }
 
+    /**
+     * NEW-20261027-01：同前缀串行分配；Mapper 使用 FOR UPDATE 读取最新号，降低并发撞号。
+     */
     private String nextNo(String prefixHead, String maxNo) {
         String ym = new SimpleDateFormat("yyyyMM").format(new Date());
         String prefix = prefixHead + ym + "-";
-        int seq = 1;
-        if (StringUtil.isNotEmpty(maxNo) && maxNo.startsWith(prefix)) {
-            try {
-                seq = Integer.parseInt(maxNo.substring(prefix.length())) + 1;
-            } catch (Exception ignored) {
-                seq = 1;
+        synchronized (("KCG-DOCNO-" + prefix).intern()) {
+            String max = maxNo;
+            if ("INV-".equals(prefixHead)) {
+                max = invoiceMapper.findMaxInvoiceNoByPrefix(prefix);
+            } else if ("CM-".equals(prefixHead)) {
+                max = cmMapper.findMaxCmNoByPrefix(prefix);
+            } else if ("ST-".equals(prefixHead)) {
+                max = statementMapper.findMaxStatementNoByPrefix(prefix);
+            } else if ("PAY-".equals(prefixHead)) {
+                max = paymentMapper.findMaxPaymentNoByPrefix(prefix);
             }
+            int seq = 1;
+            if (StringUtil.isNotEmpty(max) && max.startsWith(prefix)) {
+                try {
+                    seq = Integer.parseInt(max.substring(prefix.length())) + 1;
+                } catch (Exception ignored) {
+                    seq = 1;
+                }
+            }
+            return prefix + String.format("%04d", seq);
         }
-        return prefix + String.format("%04d", seq);
     }
 
     private static BigDecimal nz(BigDecimal v) {

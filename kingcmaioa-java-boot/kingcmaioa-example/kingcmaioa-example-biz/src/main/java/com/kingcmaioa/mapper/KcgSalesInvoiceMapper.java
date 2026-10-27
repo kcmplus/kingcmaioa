@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgSalesInvoiceMapper extends SuperMapper<KcgSalesInvoiceEntity> {
 
-    @Select("SELECT MAX(invoiceNo) FROM mt_kcg_sales_invoice WHERE invoiceNo LIKE CONCAT(#{prefix}, '%')")
+    @Select("SELECT invoiceNo FROM mt_kcg_sales_invoice WHERE invoiceNo LIKE CONCAT(#{prefix}, '%') ORDER BY invoiceNo DESC LIMIT 1 FOR UPDATE")
     String findMaxInvoiceNoByPrefix(@Param("prefix") String prefix);
 }
