@@ -37,4 +37,9 @@ public interface KcgInboundExceptionService extends SuperService<KcgInboundExcep
 
     /** 推进状态 open→processing→closed；cancelled 单独 */
     void updateStatus(String id, String status, String handleResult);
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

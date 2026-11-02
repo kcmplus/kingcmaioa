@@ -59,4 +59,9 @@ public interface KcgDomesticStockService extends SuperService<KcgDomesticStockEn
 
     /** 出库占位（兼容旧接口） */
     Map<String, Object> outboundStub(Map<String, Object> body);
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

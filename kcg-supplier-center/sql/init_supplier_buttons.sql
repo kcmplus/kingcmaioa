@@ -8,6 +8,8 @@
 --   供应商管理主管：btn_detail / btn_audit / btn_batchAudit / btn_suspend / btn_batchSuspend
 --                   / btn_terminate / btn_batchTerminate / btn_restore / btn_batchRestore / btn_export
 --   采购负责人：btn_detail / btn_export（采购清单阶段后续扩展）
+--   品牌维护（弹框，与列表新增/删除区分）：
+--     btn_brandAdd / btn_brandRemove / btn_batchBrandRemove
 -- ============================================================
 
 -- 确保菜单已开启按钮权限
@@ -144,6 +146,25 @@ INSERT INTO base_module_button (
   f_enabled_mark,f_sort_code,f_creator_time,f_creator_user_id,f_tenant_id
 ) SELECT '870110000000000148','-1','批量重新申请','btn_batchReapply','',NULL,'870110000000000021',1,27,NOW(),'admin','0'
 FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM base_module_button WHERE f_id='870110000000000148' OR (f_module_id='870110000000000021' AND f_en_code='btn_batchReapply'));
+
+-- ---------- 品牌弹框维护（与列表 btn_add / btn_remove / btn_batchRemove 区分） ----------
+INSERT INTO base_module_button (
+  f_id,f_parent_id,f_full_name,f_en_code,f_icon,f_url_address,f_module_id,
+  f_enabled_mark,f_sort_code,f_creator_time,f_creator_user_id,f_tenant_id
+) SELECT '870110000000000151','-1','新增品牌','btn_brandAdd','',NULL,'870110000000000021',1,30,NOW(),'admin','0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM base_module_button WHERE f_id='870110000000000151' OR (f_module_id='870110000000000021' AND f_en_code='btn_brandAdd'));
+
+INSERT INTO base_module_button (
+  f_id,f_parent_id,f_full_name,f_en_code,f_icon,f_url_address,f_module_id,
+  f_enabled_mark,f_sort_code,f_creator_time,f_creator_user_id,f_tenant_id
+) SELECT '870110000000000152','-1','删除品牌','btn_brandRemove','',NULL,'870110000000000021',1,31,NOW(),'admin','0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM base_module_button WHERE f_id='870110000000000152' OR (f_module_id='870110000000000021' AND f_en_code='btn_brandRemove'));
+
+INSERT INTO base_module_button (
+  f_id,f_parent_id,f_full_name,f_en_code,f_icon,f_url_address,f_module_id,
+  f_enabled_mark,f_sort_code,f_creator_time,f_creator_user_id,f_tenant_id
+) SELECT '870110000000000153','-1','批量删除品牌','btn_batchBrandRemove','',NULL,'870110000000000021',1,32,NOW(),'admin','0'
+FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM base_module_button WHERE f_id='870110000000000153' OR (f_module_id='870110000000000021' AND f_en_code='btn_batchBrandRemove'));
 
 -- 校验
 SELECT f_id, f_full_name, f_en_code, f_sort_code, f_enabled_mark

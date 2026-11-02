@@ -1,5 +1,6 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import {
   DeleteOutlined,
   EditOutlined,
@@ -8,6 +9,7 @@ import {
 } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import {
   createBaseData,
   createBaseType,
@@ -23,6 +25,9 @@ import { clearDictCache, DEFAULT_OPTION_PALETTE, resolveOptionStyle } from '../p
 defineOptions({ name: 'KcgBaseData' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
+const route = useRoute();
 
 const [registerTypeModal, { openModal: openTypeModal, closeModal: closeTypeModal }] = useModal();
 const [registerDataModal, { openModal: openDataModal, closeModal: closeDataModal }] = useModal();
@@ -165,11 +170,11 @@ function onSelectType(id: string) {
   loadData();
 }
 
-async function openTypeCreate() {
+async function openTypeCreate(presetEnCode = '') {
   Object.assign(typeForm, {
     id: undefined,
     fullName: '',
-    enCode: '',
+    enCode: presetEnCode || '',
     parentId: '0',
     isTree: 0,
     sortCode: flatTypes.value.length + 1,
@@ -304,7 +309,19 @@ function clearColor(field: 'bgColor' | 'textColor') {
   dataForm[field] = '';
 }
 
-onMounted(() => loadTypes(true));
+onMounted(async () => {
+  await loadTypes(true);
+  // 从业务页齿轮跳转过来：按编码定位分类，没有则自动弹出新增且编码已填好
+  const code = String(route.query.code || '').trim();
+  if (!code) return;
+  const hit = flatTypes.value.find((t) => String(t.enCode || '').toLowerCase() === code.toLowerCase());
+  if (hit) {
+    onSelectType(hit.id);
+  } else {
+    createMessage.info(`基础数据中还没有编码为 ${code} 的分类，请先创建`);
+    openTypeCreate(code);
+  }
+});
 </script>
 
 <template>
@@ -414,7 +431,7 @@ onMounted(() => loadTypes(true));
                 <a-space>
                   <a v-if="isTreeType" @click="openDataCreate(record.id)">加子项</a>
                   <a @click="openDataEdit(record)">编辑</a>
-                  <a class="danger" @click="removeData(record)">删除</a>
+                  <a class="danger" v-if="btn('btn_remove')" @click="removeData(record)">删除</a>
                 </a-space>
               </template>
             </a-table-column>

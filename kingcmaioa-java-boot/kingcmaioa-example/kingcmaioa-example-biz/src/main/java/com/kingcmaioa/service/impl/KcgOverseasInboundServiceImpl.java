@@ -153,8 +153,8 @@ public class KcgOverseasInboundServiceImpl
             throw new IllegalArgumentException("头程明细为空，无法生成入库单");
         }
 
-        // 按商品汇总
-        Map<String, AggLine> byProduct = new LinkedHashMap<>();
+        // NEW-20261027-04：按「商品 + 采购来源」汇总，避免同 SKU 不同采购批次成本被首条覆盖
+        Map<String, AggLine> bySource = new LinkedHashMap<>();
         for (KcgFirstMileLineEntity fl : fmLines) {
             if (fl == null || StringUtil.isEmpty(fl.getProductId())) {
                 continue;
@@ -164,7 +164,10 @@ public class KcgOverseasInboundServiceImpl
                 throw new IllegalArgumentException("头程明细数量必须大于0："
                         + nzStr(fl.getProductName(), fl.getProductId()));
             }
-            AggLine agg = byProduct.computeIfAbsent(fl.getProductId(), k -> new AggLine());
+            String purchaseId = StringUtil.isNotEmpty(fl.getPurchaseId()) ? fl.getPurchaseId().trim() : "";
+            String aggKey = fl.getProductId() + "\0" + purchaseId;
+            AggLine agg = bySource.computeIfAbsent(aggKey, k -> new AggLine());
+            agg.productId = fl.getProductId();
             agg.qty = agg.qty.add(qty);
             if (StringUtil.isEmpty(agg.skuCode)) {
                 agg.skuCode = fl.getSkuCode();
@@ -172,14 +175,14 @@ public class KcgOverseasInboundServiceImpl
             if (StringUtil.isEmpty(agg.productName)) {
                 agg.productName = fl.getProductName();
             }
-            if (StringUtil.isEmpty(agg.purchaseId) && StringUtil.isNotEmpty(fl.getPurchaseId())) {
-                agg.purchaseId = fl.getPurchaseId();
+            if (StringUtil.isEmpty(agg.purchaseId) && StringUtil.isNotEmpty(purchaseId)) {
+                agg.purchaseId = purchaseId;
             }
             if (StringUtil.isEmpty(agg.batchNo) && StringUtil.isNotEmpty(fl.getPurchaseNo())) {
-                // 占位；验收时可改
+                agg.batchNo = fl.getPurchaseNo();
             }
         }
-        if (byProduct.isEmpty()) {
+        if (bySource.isEmpty()) {
             throw new IllegalArgumentException("头程明细汇总后无有效商品");
         }
 
@@ -206,9 +209,8 @@ public class KcgOverseasInboundServiceImpl
         BigDecimal totalActual = BigDecimal.ZERO;
         long sort = 1;
         List<KcgOverseasInboundLineEntity> lines = new ArrayList<>();
-        for (Map.Entry<String, AggLine> e : byProduct.entrySet()) {
-            String productId = e.getKey();
-            AggLine agg = e.getValue();
+        for (AggLine agg : bySource.values()) {
+            String productId = agg.productId;
             KcgProductEntity product = productMapper.selectById(productId);
             BigDecimal unitWeight = BigDecimal.ZERO;
             BigDecimal priceCny = BigDecimal.ZERO;
@@ -238,8 +240,8 @@ public class KcgOverseasInboundServiceImpl
                 BigDecimal domesticLanded = null;
                 if (StringUtil.isNotEmpty(agg.purchaseId)) {
                     domesticLanded = domesticInboundLineMapper.landedUnitCnyByPurchase(productId, agg.purchaseId);
-                }
-                if (domesticLanded == null || domesticLanded.compareTo(BigDecimal.ZERO) <= 0) {
+                } else {
+                    // 无采购来源时才允许按商品取最近落地成本
                     domesticLanded = domesticInboundLineMapper.latestLandedUnitCny(productId);
                 }
                 if (domesticLanded != null && domesticLanded.compareTo(BigDecimal.ZERO) > 0) {
@@ -838,10 +840,34 @@ public class KcgOverseasInboundServiceImpl
     }
 
     private static class AggLine {
+        String productId;
         BigDecimal qty = BigDecimal.ZERO;
         String skuCode;
         String productName;
         String purchaseId;
         String batchNo;
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        lineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KcgOverseasInboundLineEntity>()
+                .eq(KcgOverseasInboundLineEntity::getInboundId, id));
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            delete(id);
+        }
+    }
+
 }

@@ -37,3 +37,10 @@ export function confirmAlloc(id: string) {
 export function pendingPurchaseOptions() {
   return defHttp.get({ url: `${Prefix}/pendingPurchaseOptions` });
 }
+
+export function del(id: string) {
+  return defHttp.delete({ url: `${Prefix}/${id}` });
+}
+export function batchDelete(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/batchRemove`, data: ids });
+}

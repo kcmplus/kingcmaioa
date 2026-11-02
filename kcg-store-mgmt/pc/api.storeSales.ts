@@ -2,8 +2,12 @@ import { defHttp } from '#/api/request';
 
 const Prefix = '/api/example/KcgStoreSales';
 
-export function getMyStores(onlyMine = false) {
-  return defHttp.get({ url: `${Prefix}/myStores`, params: { onlyMine } });
+export function getMyStores(onlyMine = false, ownerId?: string) {
+  return defHttp.get({ url: `${Prefix}/myStores`, params: { onlyMine, ownerId } });
+}
+
+export function getSalesStaff() {
+  return defHttp.get({ url: `${Prefix}/salesStaff` });
 }
 
 export function getProductPool(data: Recordable) {
@@ -76,4 +80,29 @@ export function getReturnDetail(id: string) {
 
 export function inspectReturn(id: string, data?: Recordable) {
   return defHttp.post({ url: `${Prefix}/return/${id}/inspect`, data: data || {} });
+}
+
+export function deleteSo(id: string) {
+  return defHttp.delete({ url: `${Prefix}/so/${id}` });
+}
+export function batchDeleteSo(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/so/batchRemove`, data: ids });
+}
+export function deleteOut(id: string) {
+  return defHttp.delete({ url: `${Prefix}/out/${id}` });
+}
+export function batchDeleteOut(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/out/batchRemove`, data: ids });
+}
+export function deleteDelivery(id: string) {
+  return defHttp.delete({ url: `${Prefix}/delivery/${id}` });
+}
+export function batchDeleteDelivery(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/delivery/batchRemove`, data: ids });
+}
+export function deleteReturn(id: string) {
+  return defHttp.delete({ url: `${Prefix}/return/${id}` });
+}
+export function batchDeleteReturn(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/return/batchRemove`, data: ids });
 }

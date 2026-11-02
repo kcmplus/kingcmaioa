@@ -23,6 +23,7 @@ import com.kingcmaioa.mapper.KcgCreditMemoLineMapper;
 import com.kingcmaioa.mapper.KcgCreditMemoMapper;
 import com.kingcmaioa.mapper.KcgCustStatementLineMapper;
 import com.kingcmaioa.mapper.KcgCustStatementMapper;
+import com.kingcmaioa.mapper.KcgDocNoSeqMapper;
 import com.kingcmaioa.mapper.KcgSalesInvoiceLineMapper;
 import com.kingcmaioa.mapper.KcgSalesInvoiceMapper;
 import com.kingcmaioa.mapper.KcgSmCompanyMapper;
@@ -73,6 +74,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
     private final KcgStoreSoMapper soMapper;
     private final KcgSmCompanyMapper companyMapper;
     private final KcgSmStoreMapper storeMapper;
+    private final KcgDocNoSeqMapper docNoSeqMapper;
 
     @Override
     @DSTransactional
@@ -402,7 +404,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         pay.setCompanyName(company.getCompanyName());
         pay.setCurrency("USD");
         pay.setAmount(amount.setScale(2, RoundingMode.HALF_UP));
-        pay.setPayDate(now);
+        pay.setPayDate(parsePayDate(body.get("payDate"), now));
         String invoiceId = str(body.get("invoiceId"));
         KcgSalesInvoiceEntity inv = null;
         if (StringUtil.isNotEmpty(invoiceId)) {
@@ -486,36 +488,45 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         KcgCustStatementEntity exist = statementMapper.selectOne(existQw);
         if (exist != null) {
             String st = exist.getStatus() == null ? "" : exist.getStatus().toLowerCase();
-            // BUG-L08：待发送对账单允许重算，纳入退货贷项；已确认/已发送保持快照
-            // 真实落库状态为 pending_send，需纳入允许重算列表
+            // BUG-L08：待发送对账单允许重算，纳入退货贷项；已确认保持快照
             if (!("pending".equals(st) || "draft".equals(st) || "to_send".equals(st)
                     || "pending_send".equals(st) || "pending_confirm".equals(st)
                     || "待发送".equals(exist.getStatus()) || "草稿".equals(exist.getStatus()))) {
                 return statementDetail(exist.getId());
             }
+        }
+
+        // 先校验可汇总单据，避免空账期误删已有待发送结算单
+        PeriodDocs docs = loadPeriodDocs(companyId, billPeriod);
+        if (docs.invoices.isEmpty() && docs.cms.isEmpty() && docs.pays.isEmpty()) {
+            throw new IllegalArgumentException("该客户在账期 " + billPeriod + " 无可汇总单据（发票/贷项/收款均为空）");
+        }
+
+        if (exist != null) {
             // 删除旧头+明细后按当前账期数据重建（BUG-L08）
             QueryWrapper<KcgCustStatementLineEntity> delLines = new QueryWrapper<>();
             delLines.eq("statementId", exist.getId());
             statementLineMapper.delete(delLines);
+            QueryWrapper<KcgSalesInvoiceEntity> clearInv = new QueryWrapper<>();
+            clearInv.eq("statementId", exist.getId());
+            List<KcgSalesInvoiceEntity> linkedInvs = invoiceMapper.selectList(clearInv);
+            for (KcgSalesInvoiceEntity li : linkedInvs) {
+                li.setStatementId(null);
+                invoiceMapper.updateById(li);
+            }
+            QueryWrapper<KcgCreditMemoEntity> clearCm = new QueryWrapper<>();
+            clearCm.eq("statementId", exist.getId());
+            List<KcgCreditMemoEntity> linkedCms = cmMapper.selectList(clearCm);
+            for (KcgCreditMemoEntity lc : linkedCms) {
+                lc.setStatementId(null);
+                cmMapper.updateById(lc);
+            }
             statementMapper.deleteById(exist.getId());
         }
 
-        Date[] range = periodRange(billPeriod);
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
-
-        QueryWrapper<KcgSalesInvoiceEntity> iqw = new QueryWrapper<>();
-        iqw.eq("companyId", companyId).ge("invoiceDate", range[0]).lt("invoiceDate", range[1]);
-        List<KcgSalesInvoiceEntity> invoices = invoiceMapper.selectList(iqw);
-
-        QueryWrapper<KcgCreditMemoEntity> cqw = new QueryWrapper<>();
-        cqw.eq("companyId", companyId).eq("status", "confirmed")
-                .ge("confirmTime", range[0]).lt("confirmTime", range[1]);
-        List<KcgCreditMemoEntity> cms = cmMapper.selectList(cqw);
-
-        QueryWrapper<KcgArPaymentEntity> pqw = new QueryWrapper<>();
-        pqw.eq("companyId", companyId).ge("payDate", range[0]).lt("payDate", range[1]);
-        List<KcgArPaymentEntity> pays = paymentMapper.selectList(pqw);
+        BigDecimal opening = resolveOpeningBalance(companyId, billPeriod);
 
         KcgCustStatementEntity st = new KcgCustStatementEntity();
         st.setId(RandomUtil.uuId());
@@ -527,7 +538,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         st.setStatementDate(now);
         st.setStatus("pending_send");
         st.setTemplateCode("KCG-03");
-        st.setOpeningBalance(BigDecimal.ZERO);
+        st.setOpeningBalance(opening);
         st.setCreatorTime(now);
         st.setCreatorUserId(userId);
         st.setLastModifyTime(now);
@@ -539,7 +550,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         BigDecimal cmAmt = BigDecimal.ZERO;
         BigDecimal payAmt = BigDecimal.ZERO;
 
-        for (KcgSalesInvoiceEntity inv : invoices) {
+        for (KcgSalesInvoiceEntity inv : docs.invoices) {
             invAmt = invAmt.add(nz(inv.getTotalAmount()));
             if (StringUtil.isNotEmpty(inv.getStoreName())) {
                 storeNames.add(inv.getStoreName());
@@ -554,7 +565,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
             e.put("credit", BigDecimal.ZERO);
             events.add(e);
         }
-        for (KcgCreditMemoEntity cm : cms) {
+        for (KcgCreditMemoEntity cm : docs.cms) {
             cmAmt = cmAmt.add(nz(cm.getTotalAmount()));
             if (StringUtil.isNotEmpty(cm.getStoreName())) {
                 storeNames.add(cm.getStoreName());
@@ -569,7 +580,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
             e.put("credit", nz(cm.getTotalAmount()));
             events.add(e);
         }
-        for (KcgArPaymentEntity pay : pays) {
+        for (KcgArPaymentEntity pay : docs.pays) {
             payAmt = payAmt.add(nz(pay.getAmount()));
             Map<String, Object> e = new LinkedHashMap<>();
             e.put("date", pay.getPayDate() != null ? pay.getPayDate() : pay.getCreatorTime());
@@ -583,7 +594,8 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         }
         events.sort(Comparator.comparing(a -> (Date) a.get("date"), Comparator.nullsLast(Date::compareTo)));
 
-        BigDecimal balance = BigDecimal.ZERO;
+        // 滚动余额从期初起算
+        BigDecimal balance = opening;
         for (Map<String, Object> e : events) {
             BigDecimal debit = (BigDecimal) e.get("debit");
             BigDecimal credit = (BigDecimal) e.get("credit");
@@ -605,23 +617,70 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         }
 
         st.setStoreNames(String.join(" / ", storeNames));
-        st.setInvoiceCount(invoices.size());
-        st.setCmCount(cms.size());
+        st.setInvoiceCount(docs.invoices.size());
+        st.setCmCount(docs.cms.size());
         st.setInvoiceAmount(invAmt);
         st.setCmAmount(cmAmt);
         st.setPaymentAmount(payAmt);
         st.setClosingBalance(balance);
         statementMapper.insert(st);
 
-        for (KcgSalesInvoiceEntity inv : invoices) {
+        for (KcgSalesInvoiceEntity inv : docs.invoices) {
             inv.setStatementId(st.getId());
             invoiceMapper.updateById(inv);
         }
-        for (KcgCreditMemoEntity cm : cms) {
+        for (KcgCreditMemoEntity cm : docs.cms) {
             cm.setStatementId(st.getId());
             cmMapper.updateById(cm);
         }
         return statementDetail(st.getId());
+    }
+
+    @Override
+    public Map<String, Object> previewStatement(Map<String, Object> body) {
+        if (body == null) {
+            throw new IllegalArgumentException("参数为空");
+        }
+        String companyId = str(body.get("companyId"));
+        String billPeriod = str(body.get("billPeriod"));
+        if (StringUtil.isEmpty(companyId) || StringUtil.isEmpty(billPeriod)) {
+            throw new IllegalArgumentException("客户公司与账期必填（yyyy-MM）");
+        }
+        // 校验账期格式
+        periodRange(billPeriod);
+        KcgSmCompanyEntity company = companyMapper.selectById(companyId);
+        if (company == null) {
+            throw new IllegalArgumentException("客户公司不存在");
+        }
+        PeriodDocs docs = loadPeriodDocs(companyId, billPeriod);
+        BigDecimal invAmt = BigDecimal.ZERO;
+        BigDecimal cmAmt = BigDecimal.ZERO;
+        BigDecimal payAmt = BigDecimal.ZERO;
+        for (KcgSalesInvoiceEntity inv : docs.invoices) {
+            invAmt = invAmt.add(nz(inv.getTotalAmount()));
+        }
+        for (KcgCreditMemoEntity cm : docs.cms) {
+            cmAmt = cmAmt.add(nz(cm.getTotalAmount()));
+        }
+        for (KcgArPaymentEntity pay : docs.pays) {
+            payAmt = payAmt.add(nz(pay.getAmount()));
+        }
+        BigDecimal opening = resolveOpeningBalance(companyId, billPeriod);
+        BigDecimal closing = opening.add(invAmt).subtract(cmAmt).subtract(payAmt);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("companyId", companyId);
+        m.put("companyName", company.getCompanyName());
+        m.put("billPeriod", billPeriod);
+        m.put("invoiceCount", docs.invoices.size());
+        m.put("cmCount", docs.cms.size());
+        m.put("paymentCount", docs.pays.size());
+        m.put("invoiceAmount", invAmt);
+        m.put("cmAmount", cmAmt);
+        m.put("paymentAmount", payAmt);
+        m.put("openingBalance", opening);
+        m.put("closingBalance", closing);
+        m.put("empty", docs.invoices.isEmpty() && docs.cms.isEmpty() && docs.pays.isEmpty());
+        return m;
     }
 
     @Override
@@ -782,6 +841,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
     private Date[] periodRange(String billPeriod) {
         try {
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM");
+            sdf.setLenient(false);
             Date start = sdf.parse(billPeriod);
             Calendar cal = Calendar.getInstance();
             cal.setTime(start);
@@ -792,12 +852,98 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         }
     }
 
+    /** 账期内可汇总的发票 / 已确认贷项 / 收款 */
+    private static final class PeriodDocs {
+        final List<KcgSalesInvoiceEntity> invoices;
+        final List<KcgCreditMemoEntity> cms;
+        final List<KcgArPaymentEntity> pays;
+
+        PeriodDocs(List<KcgSalesInvoiceEntity> invoices, List<KcgCreditMemoEntity> cms,
+                   List<KcgArPaymentEntity> pays) {
+            this.invoices = invoices != null ? invoices : new ArrayList<>();
+            this.cms = cms != null ? cms : new ArrayList<>();
+            this.pays = pays != null ? pays : new ArrayList<>();
+        }
+    }
+
+    private PeriodDocs loadPeriodDocs(String companyId, String billPeriod) {
+        Date[] range = periodRange(billPeriod);
+        QueryWrapper<KcgSalesInvoiceEntity> iqw = new QueryWrapper<>();
+        iqw.eq("companyId", companyId).ge("invoiceDate", range[0]).lt("invoiceDate", range[1]);
+        List<KcgSalesInvoiceEntity> invoices = invoiceMapper.selectList(iqw);
+
+        QueryWrapper<KcgCreditMemoEntity> cqw = new QueryWrapper<>();
+        cqw.eq("companyId", companyId).eq("status", "confirmed")
+                .ge("confirmTime", range[0]).lt("confirmTime", range[1]);
+        List<KcgCreditMemoEntity> cms = cmMapper.selectList(cqw);
+
+        QueryWrapper<KcgArPaymentEntity> pqw = new QueryWrapper<>();
+        pqw.eq("companyId", companyId).ge("payDate", range[0]).lt("payDate", range[1]);
+        List<KcgArPaymentEntity> pays = paymentMapper.selectList(pqw);
+        return new PeriodDocs(invoices, cms, pays);
+    }
+
+    /** 取同公司上一账期结算单期末作为本期期初 */
+    private BigDecimal resolveOpeningBalance(String companyId, String billPeriod) {
+        QueryWrapper<KcgCustStatementEntity> qw = new QueryWrapper<>();
+        qw.eq("companyId", companyId)
+                .lt("billPeriod", billPeriod)
+                .orderByDesc("billPeriod")
+                .last("LIMIT 1");
+        KcgCustStatementEntity prev = statementMapper.selectOne(qw);
+        return prev == null ? BigDecimal.ZERO : nz(prev.getClosingBalance());
+    }
+
+    private static Date parsePayDate(Object raw, Date fallback) {
+        String s = str(raw);
+        if (StringUtil.isEmpty(s)) {
+            return fallback;
+        }
+        try {
+            SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd");
+            sdf.setLenient(false);
+            return sdf.parse(s.length() >= 10 ? s.substring(0, 10) : s);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("到账日期格式应为 yyyy-MM-dd");
+        }
+    }
+
     /**
-     * NEW-20261027-01：同前缀串行分配；Mapper 使用 FOR UPDATE 读取最新号，降低并发撞号。
+     * NEW-20261027-01：序列表原子递增；失败回退同步 MAX（不加 FOR UPDATE，避免死锁）。
      */
     private String nextNo(String prefixHead, String maxNo) {
         String ym = new SimpleDateFormat("yyyyMM").format(new Date());
         String prefix = prefixHead + ym + "-";
+        int hintSeq = parseDocSeq(maxNo, prefix);
+        try {
+            docNoSeqMapper.ensurePrefix(prefix);
+            if (hintSeq > 0) {
+                docNoSeqMapper.raiseTo(prefix, hintSeq);
+            }
+            String freshMax = null;
+            if ("INV-".equals(prefixHead)) {
+                freshMax = invoiceMapper.findMaxInvoiceNoByPrefix(prefix);
+            } else if ("CM-".equals(prefixHead)) {
+                freshMax = cmMapper.findMaxCmNoByPrefix(prefix);
+            } else if ("ST-".equals(prefixHead)) {
+                freshMax = statementMapper.findMaxStatementNoByPrefix(prefix);
+            } else if ("PAY-".equals(prefixHead)) {
+                freshMax = paymentMapper.findMaxPaymentNoByPrefix(prefix);
+            }
+            int freshSeq = parseDocSeq(freshMax, prefix);
+            if (freshSeq > 0) {
+                docNoSeqMapper.raiseTo(prefix, freshSeq);
+            }
+            int bumped = docNoSeqMapper.bump(prefix);
+            if (bumped > 0) {
+                long seq = docNoSeqMapper.lastInsertId();
+                if (seq > 0) {
+                    return prefix + String.format("%04d", seq);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[KcgDocNo] 序列表不可用，回退同步分配 prefix={}: {}", prefix, ex.getMessage());
+        }
         synchronized (("KCG-DOCNO-" + prefix).intern()) {
             String max = maxNo;
             if ("INV-".equals(prefixHead)) {
@@ -809,15 +955,22 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
             } else if ("PAY-".equals(prefixHead)) {
                 max = paymentMapper.findMaxPaymentNoByPrefix(prefix);
             }
-            int seq = 1;
-            if (StringUtil.isNotEmpty(max) && max.startsWith(prefix)) {
-                try {
-                    seq = Integer.parseInt(max.substring(prefix.length())) + 1;
-                } catch (Exception ignored) {
-                    seq = 1;
-                }
+            int seq = parseDocSeq(max, prefix) + 1;
+            if (seq <= 0) {
+                seq = 1;
             }
             return prefix + String.format("%04d", seq);
+        }
+    }
+
+    private static int parseDocSeq(String max, String prefix) {
+        if (StringUtil.isEmpty(max) || !max.startsWith(prefix)) {
+            return 0;
+        }
+        try {
+            return Integer.parseInt(max.substring(prefix.length()));
+        } catch (Exception ignored) {
+            return 0;
         }
     }
 
@@ -845,4 +998,68 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
     private static String str(Object v) {
         return v == null ? null : String.valueOf(v).trim();
     }
+
+    @Override
+    @DSTransactional
+    public void deleteInvoice(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        invoiceLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgSalesInvoiceLineEntity>().eq("invoiceId", id));
+        invoiceMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteInvoice(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteInvoice(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteCreditMemo(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        cmLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgCreditMemoLineEntity>().eq("cmId", id));
+        cmMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteCreditMemo(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteCreditMemo(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteStatement(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        statementLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgCustStatementLineEntity>().eq("statementId", id));
+        statementMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteStatement(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteStatement(id);
+        }
+    }
+
 }

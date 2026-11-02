@@ -38,4 +38,7 @@ public class KcgSupplierPagination extends Pagination {
 
     @Schema(description = "内部负责人（用户id）")
     private String owner;
+
+    @Schema(description = "菜单ID（资源管理数据权限方案绑定用，前端传 route.meta.modelId）")
+    private String menuId;
 }

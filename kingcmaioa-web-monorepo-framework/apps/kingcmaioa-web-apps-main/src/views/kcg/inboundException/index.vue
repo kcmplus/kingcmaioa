@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
   CheckCircleOutlined,
@@ -9,20 +9,19 @@ import {
 } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import KcgListPager from '../_shared/KcgListPager.vue';
-import {
-  getDetail,
-  getKpi,
-  getList,
-  updateLines,
-  updateStatus,
-} from '#/api/kcg/inboundException';
+import { getDetail, getKpi, getList, updateLines, updateStatus,  del, batchDelete } from '#/api/kcg/inboundException';
 
 defineOptions({ name: 'KcgInboundException' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const activeStatus = ref('all');
 const detailLines = ref<Recordable[]>([]);
@@ -61,7 +60,7 @@ const columns = [
   { title: '破损', dataIndex: 'totalDamageQty', key: 'totalDamageQty', width: 80 },
   { title: '丢件', dataIndex: 'totalLostQty', key: 'totalLostQty', width: 80 },
   { title: '状态', key: 'status', width: 100 },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ];
 
 const lineColumns = [
@@ -230,6 +229,40 @@ function onAdvance(status: string) {
   });
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await del(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      reload();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      reload();
+    },
+  });
+}
+
 onMounted(reload);
 </script>
 
@@ -274,7 +307,8 @@ onMounted(reload);
           { label: '国内仓入库', value: 'domestic_inbound' },
         ]"
       />
-      <a-button type="primary" @click="onSearch">查询</a-button>
+      <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" @click="onSearch">查询</a-button>
     </div>
 
     <a-spin :spinning="loading">
@@ -285,7 +319,7 @@ onMounted(reload);
         row-key="id"
         size="middle"
         :scroll="{ x: 1100 }"
-      >
+       :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'bizType'">
             {{ BIZ_LABEL[record.bizType] || record.bizType }}
@@ -297,6 +331,7 @@ onMounted(reload);
           </template>
           <template v-else-if="column.key === 'action'">
             <a-button type="link" size="small" @click="openDetailModal(record)">处理</a-button>
+            <a v-if="btn('btn_remove')" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
           </template>
         </template>
       </a-table>

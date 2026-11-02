@@ -216,7 +216,13 @@ public class KcgSupplierEntity {
 
     /** 经营范围 */
     @TableField(value = "bizScope", updateStrategy = FieldStrategy.ALWAYS)
+    @JSONField(name = "bizScope", alternateNames = {"businessScope"})
     private String bizScope;
+
+    /** 兼容前端经营范围字段名（只读投影，不落库） */
+    @TableField(exist = false)
+    @JSONField(name = "businessScope")
+    private String businessScope;
 
     /** 工商注册号 */
     @TableField(value = "regNo", updateStrategy = FieldStrategy.ALWAYS)

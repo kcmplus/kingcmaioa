@@ -2,11 +2,12 @@
 import { onActivated, onMounted, reactive, ref } from 'vue';
 
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
 
-import { confirmCreditMemo, getCreditMemoDetail, getCreditMemoList } from '#/api/kcg/finance';
+import { confirmCreditMemo, getCreditMemoDetail, getCreditMemoList, deleteCreditMemo, batchDeleteCreditMemo } from '#/api/kcg/finance';
 
 import KcgListPager from '../../_shared/KcgListPager.vue';
 import { exportCreditMemoWord, printCreditMemo } from '../../_shared/kcgPrint';
@@ -15,9 +16,13 @@ import CreditMemoDetail from './CreditMemoDetail.vue';
 defineOptions({ name: 'KcgCreditMemo' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const confirming = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const detail = reactive<Recordable>({ creditMemo: {}, lines: [], company: {}, store: {} });
 const [registerDetail, { openModal }] = useModal();
@@ -40,7 +45,7 @@ const columns = [
   { title: '原发票', dataIndex: 'invoiceNo', key: 'invoiceNo', width: 140 },
   { title: '贷项金额', key: 'totalAmount', width: 120 },
   { title: '状态', key: 'status', width: 100 },
-  { title: '操作', key: 'action', width: 120, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ];
 
 function unwrap(res: any) {
@@ -124,6 +129,40 @@ function doConfirm() {
   });
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteCreditMemo(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteCreditMemo([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(loadData);
 
 // 标签页缓存场景下，切回本页时 onMounted 不会再执行，需在激活时重新拉取
@@ -158,7 +197,8 @@ onActivated(() => {
           placeholder="处理状态"
           :options="Object.entries(statusMap).map(([value, label]) => ({ value, label }))" />
         <div class="kcg-filter-actions">
-          <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
           <a-button @click="loadData"><ReloadOutlined /> 刷新</a-button>
           <a-button @click="onReset">重置</a-button>
         </div>
@@ -167,7 +207,7 @@ onActivated(() => {
 
     <div class="kcg-table-card">
       <div class="kcg-table-scroll">
-        <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle">
+        <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'cmNo'">
               <a class="kcg-link" @click.prevent="showDetail(record)">{{ record.cmNo || '—' }}</a>
@@ -188,7 +228,8 @@ onActivated(() => {
             <template v-else-if="column.key === 'action'">
               <div class="kcg-ops">
                 <a @click.prevent="showDetail(record)">详情</a>
-              </div>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
+            </div>
             </template>
           </template>
         </a-table>

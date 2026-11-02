@@ -66,6 +66,7 @@ export function markArrive(id: string) {
   return defHttp.post({ url: `${Prefix}/${id}/markArrive` });
 }
 
+/** 确认收货；data.lines 可选：id/intactQty/damageQty/lostQty */
 export function markReceive(id: string, data: Recordable = {}) {
   return defHttp.post({ url: `${Prefix}/${id}/markReceive`, data });
 }
@@ -89,6 +90,12 @@ export function clueInfo(id: string) {
 }
 export function clueAudit(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/clueAudit`, data });
+}
+export function deleteClueOrder(id: string) {
+  return defHttp.delete({ url: `${Prefix}/clueOrder/${id}` });
+}
+export function batchDeleteClueOrders(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/clueOrder/batchRemove`, data: ids });
 }
 export function shipCreate(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/shipCreate`, data });

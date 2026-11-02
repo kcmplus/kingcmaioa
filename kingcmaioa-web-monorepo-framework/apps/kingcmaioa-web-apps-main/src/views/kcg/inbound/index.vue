@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import {
@@ -11,9 +11,12 @@ import {
 } from '@ant-design/icons-vue';
 import { Modal } from 'ant-design-vue';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import {
   arrivedShipOptions,
+  batchDelete,
   createFromFirstMile,
+  del,
   getKpi,
   getList,
 } from '#/api/kcg/overseasInbound';
@@ -25,9 +28,11 @@ defineOptions({ name: 'KcgOverseasInbound' });
 
 const route = useRoute();
 const router = useRouter();
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
 const total = ref(0);
 const activeStatus = ref('all');
 const panel = ref<'list' | 'alloc'>('list');
@@ -196,6 +201,40 @@ function onAction(key: string, row: Recordable) {
   goAlloc(row);
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该入库单？删除后不可恢复。',
+    onOk: async () => {
+      await del(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      reload();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      reload();
+    },
+  });
+}
+
 onMounted(async () => {
   try {
     const res: any = await warehouseOptions();
@@ -285,7 +324,7 @@ onMounted(async () => {
         row-key="id"
         size="middle"
         :scroll="{ x: 1100 }"
-      >
+       :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'inboundNo'">
             <a class="oi-link" @click="goAlloc(record)">{{ record.inboundNo }}</a>
@@ -314,6 +353,7 @@ onMounted(async () => {
                 :class="['oi-act', act.tone]"
                 @click="onAction(act.key, record)"
               >{{ act.label }}</a>
+              <a v-if="btn('btn_remove')" class="oi-act danger" style="color:#dc2626" @click="onDelete(record)">删除</a>
             </a-space>
           </template>
         </template>

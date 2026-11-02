@@ -3,6 +3,7 @@ import { computed, nextTick, onActivated, onMounted, reactive, ref, watch } from
 import { useRoute, useRouter } from 'vue-router';
 import { SearchOutlined } from '@ant-design/icons-vue';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import {
@@ -45,6 +46,8 @@ defineOptions({ name: 'KcgProductCenter' });
 const route = useRoute();
 const router = useRouter();
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<any[]>([]);
 const total = ref(0);
@@ -638,7 +641,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
       <div class="kcg-actions head">
         <a-button type="primary" :disabled="!selectedRowKeys.length" @click="onBatchLink">批量关联供应商</a-button>
         <a-button :disabled="!selectedRowKeys.length" @click="onSyncClue">同步需求池</a-button>
-        <a-button danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="onImportClick">⇧ 导入</a-button>
         <a-button @click="onDownloadTemplate">模板</a-button>
         <a-button @click="onExport">⇩ 导出</a-button>
@@ -739,7 +742,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
             <div class="kcg-actions wrap">
               <a class="kcg-link" @click="onDetail(record)">详情</a>
               <a class="kcg-link" @click="onEdit(record)">编辑</a>
-              <a class="kcg-danger" @click="onDelete(record)">删除</a>
+              <a v-if="btn('btn_remove')" class="kcg-danger" @click="onDelete(record)">删除</a>
             </div>
           </template>
         </template>

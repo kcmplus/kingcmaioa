@@ -7,7 +7,7 @@
 import { computed, nextTick, ref } from 'vue';
 import { CloseCircleFilled, PlusOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
-import { useMessage } from '@kingcmaioa/hooks';
+import { useMessage, usePermission } from '@kingcmaioa/hooks';
 import { Pagination as APagination } from 'ant-design-vue';
 import * as baseDataApi from '#/api/kcg/baseData';
 import {
@@ -21,6 +21,9 @@ import {
 
 defineOptions({ name: 'BrandSelect', inheritAttrs: false });
 
+/** 与供应商列表 btn_add / btn_remove / btn_batchRemove 区分的品牌维护权限 */
+const BRAND_BTN_CODES = ['btn_brandAdd', 'btn_brandRemove', 'btn_batchBrandRemove'] as const;
+
 const props = withDefaults(
   defineProps<{
     placeholder?: string;
@@ -32,6 +35,11 @@ const props = withDefaults(
 
 const model = defineModel<string | undefined>({ default: undefined });
 const { createMessage, createConfirm } = useMessage();
+const { hasBtnP } = usePermission();
+/** 严格校验；无权限则隐藏（不可因「三个品牌编码都没有」而全开） */
+function brandBtn(code: (typeof BRAND_BTN_CODES)[number]) {
+  return hasBtnP(code);
+}
 const api: any = baseDataApi as any;
 
 const [registerSelectModal, { openModal: openSelectModal, closeModal: closeSelectModal }] = useModal();
@@ -338,10 +346,15 @@ function handleBatchDelete() {
           <template #prefix><SearchOutlined /></template>
         </a-input>
         <a-button @click="onSearch">搜索</a-button>
-        <a-button type="primary" @click="openAdd">
+        <a-button v-if="brandBtn('btn_brandAdd')" type="primary" @click="openAdd">
           <PlusOutlined /> 新增品牌
         </a-button>
-        <a-button danger :disabled="!selectedKeys.length" @click="handleBatchDelete">批量删除</a-button>
+        <a-button
+          v-if="brandBtn('btn_batchBrandRemove')"
+          danger
+          :disabled="!selectedKeys.length"
+          @click="handleBatchDelete"
+        >批量删除</a-button>
       </div>
 
       <a-table
@@ -358,7 +371,13 @@ function handleBatchDelete() {
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'action'">
             <a-button type="link" size="small" @click="openEdit(record)">编辑</a-button>
-            <a-button type="link" size="small" danger @click="handleDelete(record)">删除</a-button>
+            <a-button
+              v-if="brandBtn('btn_brandRemove')"
+              type="link"
+              size="small"
+              danger
+              @click="handleDelete(record)"
+            >删除</a-button>
           </template>
         </template>
       </a-table>

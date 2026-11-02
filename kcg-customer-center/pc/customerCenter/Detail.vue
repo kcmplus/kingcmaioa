@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import dayjs from 'dayjs';
 import { useRouter } from 'vue-router';
+import { useMessage } from '@kingcmaioa/hooks';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { getInfo } from '#/api/kcg/customerCenter';
 import {
@@ -35,6 +36,7 @@ function onPopupOpenChange(open: boolean) {
 }
 
 const router = useRouter();
+const { createMessage } = useMessage();
 
 const info = ref<Recordable>({});
 const activeTab = ref('business');
@@ -86,12 +88,12 @@ function goAddStore() {
 }
 
 function goStoreDetail(row: Recordable) {
-  const storeId = row?.smStoreId;
-  if (storeId) {
-    router.push(`/kcg/storeMgmt/store/detail?id=${storeId}`);
+  const storeId = row?.smStoreId || row?.id;
+  if (!storeId) {
+    createMessage.warning('该门店尚未关联门店档案，请先在门店管理中建档');
     return;
   }
-  goStores();
+  router.push(`/kcg/storeMgmt/store/detail?id=${storeId}`);
 }
 
 function fmt(val: any) {
@@ -146,14 +148,25 @@ const [registerPopup] = usePopupInner(async (data) => {
   tableOwner.value = [];
   tableTradeRef.value = [];
   tableStore.value = [];
-  if (!data?.id) return;
-  await loadDicts();
-  const res = await getInfo(data.id);
-  const row = res?.data || res || {};
-  info.value = row;
-  tableOwner.value = Array.isArray(row.tableOwner) ? row.tableOwner : [];
-  tableTradeRef.value = Array.isArray(row.tableTradeRef) ? row.tableTradeRef : [];
-  tableStore.value = Array.isArray(row.tableStore) ? row.tableStore : [];
+  if (!data?.id) {
+    createMessage.error('缺少客户ID');
+    return;
+  }
+  try {
+    await loadDicts();
+    const res = await getInfo(data.id);
+    const row = res?.data || res || {};
+    if (!row?.id && !row?.legalName && !row?.applyNo) {
+      createMessage.error('加载客户详情失败');
+      return;
+    }
+    info.value = row;
+    tableOwner.value = Array.isArray(row.tableOwner) ? row.tableOwner : [];
+    tableTradeRef.value = Array.isArray(row.tableTradeRef) ? row.tableTradeRef : [];
+    tableStore.value = Array.isArray(row.tableStore) ? row.tableStore : [];
+  } catch {
+    createMessage.error('加载客户详情失败');
+  }
 });
 </script>
 

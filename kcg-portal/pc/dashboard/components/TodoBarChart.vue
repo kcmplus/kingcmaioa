@@ -15,8 +15,8 @@ const { renderEcharts } = useEcharts(chartRef);
 
 function render() {
   renderEcharts({
-    color: ['#7367F0'],
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+    color: ['#C68A3A'],
+    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (value: number) => `${value} 项` },
     grid: { left: 12, right: 12, top: 24, bottom: 8, containLabel: true },
     xAxis: {
       type: 'category',

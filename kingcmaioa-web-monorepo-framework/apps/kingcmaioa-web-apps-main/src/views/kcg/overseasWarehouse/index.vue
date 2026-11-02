@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 /**
  * 国外仓库商品：顶栏筛选 + 商品列表(默认)/卡片；详情展示入库流水
  * 支持批量改售卖价、同步门店进货（对齐供应链商品「同步需求池」）
@@ -9,8 +9,9 @@ import { InputNumber, Spin as ASpin, Table as ATable } from 'ant-design-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { warehouseOptions as fetchWarehouseOptions } from '#/api/kcg/warehouseMgmt';
-import { batchUpdateSalePrice, getList, syncStorePool } from '#/api/kcg/overseasWarehouse';
+import { batchUpdateSalePrice, getList, syncStorePool, del, batchDelete } from '#/api/kcg/overseasWarehouse';
 import VxSelect from '#/views/kcg/productCenter/VxSelect.vue';
 import Detail from './Detail.vue';
 import { firstImageUrl, qtyText } from './helper/utils';
@@ -18,7 +19,9 @@ import KcgListPager from '../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgOverseasWarehouseGoods' });
 
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const priceSubmitting = ref(false);
 /** 默认列表，可切换卡片 */
@@ -69,7 +72,7 @@ const productColumns = [
   { title: '锁定', key: 'lockQty', width: 90 },
   { title: '门店进货', key: 'storeSyncStatus', width: 100 },
   { title: '仓库', dataIndex: 'warehouseName', key: 'warehouseName', width: 140 },
-  { title: '操作', key: 'action', width: 90, fixed: 'right' as const },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' as const },
 ];
 
 const priceColumns = [
@@ -307,6 +310,40 @@ async function onSyncStore() {
   }
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await del(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadProductList();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadProductList();
+    },
+  });
+}
+
 onMounted(async () => {
   await loadWarehouses();
   await loadProductList();
@@ -341,6 +378,7 @@ onMounted(async () => {
         />
       </div>
       <div class="kcg-actions">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" @click="onSearch">查询</a-button>
         <a-button @click="onReset">重置</a-button>
       </div>
@@ -418,6 +456,7 @@ onMounted(async () => {
               </template>
               <template v-else-if="column.key === 'action'">
                 <a class="kcg-link" @click.stop="openProductDetail(record)">详情</a>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
               </template>
             </template>
           </ATable>

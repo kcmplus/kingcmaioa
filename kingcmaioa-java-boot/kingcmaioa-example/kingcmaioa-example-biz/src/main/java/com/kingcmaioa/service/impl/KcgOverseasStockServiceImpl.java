@@ -890,4 +890,23 @@ public class KcgOverseasStockServiceImpl extends SuperServiceImpl<KcgOverseasSto
         }
         return v.stripTrailingZeros().scale() <= 0;
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        this.removeByIds(ids);
+    }
+
 }

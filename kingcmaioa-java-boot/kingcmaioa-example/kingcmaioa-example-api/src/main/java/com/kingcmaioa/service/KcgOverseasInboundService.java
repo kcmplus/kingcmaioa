@@ -36,4 +36,9 @@ public interface KcgOverseasInboundService extends SuperService<KcgOverseasInbou
 
     /** 可选头程：已到仓且尚无入库单 */
     List<Map<String, Object>> arrivedShipOptions();
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

@@ -91,6 +91,12 @@ export function clueInfo(id: string) {
 export function clueAudit(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/clueAudit`, data });
 }
+export function deleteClueOrder(id: string) {
+  return defHttp.delete({ url: `${Prefix}/clueOrder/${id}` });
+}
+export function batchDeleteClueOrders(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/clueOrder/batchRemove`, data: ids });
+}
 export function shipCreate(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/shipCreate`, data });
 }

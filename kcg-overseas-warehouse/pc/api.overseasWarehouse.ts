@@ -32,3 +32,10 @@ export function batchUpdateSalePrice(data: {
 export function syncStorePool(ids: string[]) {
   return defHttp.post({ url: `${Prefix}/syncStorePool`, data: { ids } });
 }
+
+export function del(id: string) {
+  return defHttp.delete({ url: `${Prefix}/${id}` });
+}
+export function batchDelete(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/batchRemove`, data: ids });
+}

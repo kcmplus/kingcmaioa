@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
-import { create, del, getList, update } from '#/api/kcg/warehouseMgmt';
+import { batchDelete, create, del, getList, update } from '#/api/kcg/warehouseMgmt';
 import KcgListPager from '../_shared/KcgListPager.vue';
 
 const props = defineProps<{
@@ -11,8 +12,12 @@ const props = defineProps<{
 }>();
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const saving = ref(false);
 const editingId = ref('');
@@ -156,6 +161,21 @@ async function onSave() {
   }
 }
 
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 个仓库？`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 function onDelete(row: Recordable) {
   createConfirm({
     iconType: 'warning',
@@ -182,7 +202,10 @@ onMounted(loadData);
   <div class="wh-page">
     <div class="wh-head">
       <div class="wh-title">{{ title }}</div>
-      <a-button type="primary" @click="openCreate">+ 新建仓库</a-button>
+      <div style="display:flex;gap:8px">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" @click="openCreate">+ 新建仓库</a-button>
+      </div>
     </div>
 
     <div class="wh-filter">
@@ -226,7 +249,7 @@ onMounted(loadData);
         :data-source="list"
         :pagination="false"
         :scroll="{ x: 1100 }"
-      >
+       :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.dataIndex === 'enabledMark'">
             <a-tag :color="record.enabledMark === 1 ? 'success' : 'default'">
@@ -235,7 +258,7 @@ onMounted(loadData);
           </template>
           <template v-else-if="column.key === 'action'">
             <a class="wh-link" @click="openEdit(record)">编辑</a>
-            <a class="wh-link danger" @click="onDelete(record)">删除</a>
+            <a v-if="btn('btn_remove')" class="wh-link danger" @click="onDelete(record)">删除</a>
           </template>
         </template>
       </a-table>

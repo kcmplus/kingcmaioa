@@ -366,6 +366,42 @@ public class ResultExceptionHand extends BasicErrorController {
             params.add(showError);
         }
         log.error(logStr.toString(), params.toArray());
+        // #region agent log
+        try {
+            String errMsg = e == null ? "" : String.valueOf(e.getMessage());
+            String path = "";
+            try {
+                path = SaHolder.getRequest().getRequestPath();
+            } catch (Exception ignore) {
+            }
+            if ((errMsg != null && errMsg.contains("No static resource"))
+                    || (path != null && path.contains("/api/example/Kcg"))) {
+                boolean classPresent = false;
+                try {
+                    Class.forName("com.kingcmaioa.controller.KcgProductController");
+                    classPresent = true;
+                } catch (Throwable ignore) {
+                }
+                String cp = System.getProperty("java.class.path", "");
+                boolean exampleOnCp = cp.contains("kingcmaioa-example");
+                String payload = "{\"sessionId\":\"7c8548\",\"runId\":\"pre-fix\",\"hypothesisId\":\"A\","
+                        + "\"location\":\"ResultExceptionHand.printLogLocal\","
+                        + "\"message\":\"KCG No-static-resource diagnostic\","
+                        + "\"data\":{\"path\":\"" + String.valueOf(path).replace("\"", "'")
+                        + "\",\"errMsg\":\"" + String.valueOf(errMsg).replace("\"", "'")
+                        + "\",\"classPresent\":" + classPresent
+                        + ",\"exampleOnCp\":" + exampleOnCp
+                        + ",\"exType\":\"" + (e == null ? "null" : e.getClass().getName())
+                        + "\"},\"timestamp\":" + System.currentTimeMillis() + "}\n";
+                java.nio.file.Files.write(
+                        java.nio.file.Paths.get("d:\\AI\\kingcmaioa_java_boot_v7.0.0\\kingcmaioa_java_boot_v7.0.0\\debug-7c8548.log"),
+                        payload.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                        java.nio.file.StandardOpenOption.CREATE,
+                        java.nio.file.StandardOpenOption.APPEND);
+            }
+        } catch (Throwable ignore) {
+        }
+        // #endregion
     }
     
     /**

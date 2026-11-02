@@ -13,59 +13,79 @@ import type { RouteRecordRaw } from 'vue-router';
  * base_authorize 按 module_id 授权，删掉节点会让门店详情 / 开户审核等页面
  * 失去权限控制，属于业务风险。因此 DB 只负责权限与菜单管理，路由由这里负责。
  *
- * 维护方式：KCG_HIDDEN_PAGES 是隐藏页的唯一声明处，
- * 新增隐藏页只需加一行，path 与 component 都由它派生。
+ * 维护方式：KCG_HIDDEN_PAGES 是隐藏页的唯一声明处。
+ * 组件一律用 #/views 显式懒加载，避免相对 glob 匹配失败落到 not-found。
  */
 const KCG_HIDDEN_PAGES: {
   /** 路由名，需全局唯一 */
   name: string;
-  /** 相对 src/views 的组件路径 */
-  view: string;
+  /** 路由 path（不含 query） */
+  path: string;
   /** 页面标题 */
   title: string;
+  /** 懒加载组件 */
+  component: RouteRecordRaw['component'];
 }[] = [
-  { name: 'KcgStoreDetail', view: 'kcg/storeMgmt/store/detail.vue', title: '门店档案详情' },
-  { name: 'KcgStoreCompanyPage', view: 'kcg/storeMgmt/company/index.vue', title: '客户公司管理' },
-  { name: 'KcgStoreForm', view: 'kcg/storeMgmt/store/form.vue', title: '新增门店' },
-  { name: 'KcgOnboardForm', view: 'kcg/storeMgmt/onboard/form.vue', title: '开户申请' },
-  { name: 'KcgOnboardAudit', view: 'kcg/storeMgmt/onboard/audit.vue', title: '开户审核' },
-  { name: 'KcgOnboardDetail', view: 'kcg/storeMgmt/onboard/detail.vue', title: '开户申请详情' },
-  { name: 'KcgCreditForm', view: 'kcg/storeMgmt/credit/form.vue', title: '信用申请' },
-  { name: 'KcgCreditAudit', view: 'kcg/storeMgmt/credit/audit.vue', title: '授信审核' },
-  { name: 'KcgCreditDetail', view: 'kcg/storeMgmt/credit/detail.vue', title: '信用申请详情' },
+  {
+    name: 'KcgStoreDetail',
+    path: '/kcg/storeMgmt/store/detail',
+    title: '门店档案详情',
+    component: () => import('#/views/kcg/storeMgmt/store/detail.vue'),
+  },
+  {
+    name: 'KcgStoreCompanyPage',
+    path: '/kcg/storeMgmt/company/index',
+    title: '客户公司管理',
+    component: () => import('#/views/kcg/storeMgmt/company/index.vue'),
+  },
+  {
+    name: 'KcgStoreForm',
+    path: '/kcg/storeMgmt/store/form',
+    title: '新增门店',
+    component: () => import('#/views/kcg/storeMgmt/store/form.vue'),
+  },
+  {
+    name: 'KcgOnboardForm',
+    path: '/kcg/storeMgmt/onboard/form',
+    title: '开户申请',
+    component: () => import('#/views/kcg/storeMgmt/onboard/form.vue'),
+  },
+  {
+    name: 'KcgOnboardAudit',
+    path: '/kcg/storeMgmt/onboard/audit',
+    title: '开户审核',
+    component: () => import('#/views/kcg/storeMgmt/onboard/audit.vue'),
+  },
+  {
+    name: 'KcgOnboardDetail',
+    path: '/kcg/storeMgmt/onboard/detail',
+    title: '开户申请详情',
+    component: () => import('#/views/kcg/storeMgmt/onboard/detail.vue'),
+  },
+  {
+    name: 'KcgCreditForm',
+    path: '/kcg/storeMgmt/credit/form',
+    title: '信用申请',
+    component: () => import('#/views/kcg/storeMgmt/credit/form.vue'),
+  },
+  {
+    name: 'KcgCreditAudit',
+    path: '/kcg/storeMgmt/credit/audit',
+    title: '授信审核',
+    component: () => import('#/views/kcg/storeMgmt/credit/audit.vue'),
+  },
+  {
+    name: 'KcgCreditDetail',
+    path: '/kcg/storeMgmt/credit/detail',
+    title: '信用申请详情',
+    component: () => import('#/views/kcg/storeMgmt/credit/detail.vue'),
+  },
 ];
 
-/**
- * 本文件在 src/router/routes/static/ 下，回到 src/views 需要三级 ..。
- * 少一级会匹配不到组件，隐藏页就会被换成 404。
- */
-const viewModules = import.meta.glob('../../../views/**/*.vue');
-
-/**
- * 由 view 派生路由 path：kcg/storeMgmt/store/detail.vue -> /kcg/storeMgmt/store/detail
- * 与后端 base_module.f_page_address 同一写法，便于两边对照。
- */
-function toRoutePath(view: string) {
-  const withoutExt = view.replace(/\.vue$/, '');
-  const dir = withoutExt.split('/').pop() ?? '';
-  return `/${dir === 'index' ? withoutExt.slice(0, -'/index'.length) : withoutExt}`;
-}
-
-function toComponent(view: string) {
-  const normalized = view.replace(/\\/g, '/');
-  const key = Object.keys(viewModules).find((item) => item.replace(/\\/g, '/').endsWith(`/${normalized}`));
-  const loader = key ? viewModules[key] : undefined;
-  if (!loader) {
-    console.warn(`[kcg] 隐藏页组件不存在：${view}`);
-    return () => import('#/views/_core/fallback/not-found.vue');
-  }
-  return loader;
-}
-
 const hiddenPageRoutes: RouteRecordRaw[] = KCG_HIDDEN_PAGES.map((item) => ({
-  path: toRoutePath(item.view),
+  path: item.path,
   name: item.name,
-  component: toComponent(item.view),
+  component: item.component,
   meta: { title: item.title, hideInMenu: true },
 }));
 

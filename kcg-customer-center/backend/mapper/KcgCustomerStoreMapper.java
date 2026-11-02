@@ -13,7 +13,8 @@ import java.util.List;
  */
 public interface KcgCustomerStoreMapper extends SuperMapper<KcgCustomerStoreEntity> {
 
-    @Select("SELECT f_id AS id, f_foreign_id AS foreignId, storeName, storeCode, storePhone, " +
+    /** 显式别名：避免 SELECT * 时 f_id 无法映射到实体 id，导致前端门店 value 为空 */
+    @Select("SELECT f_id AS id, f_foreign_id AS foreignId, smStoreId, storeName, storeCode, storePhone, " +
             "shipContact, shipPhone, shipTime, shipRemark, billToName, billToAddress, billToSameAsReg, " +
             "shipToName, shipToAddress, shipToSameAsShip, f_tenant_id AS tenantId, f_sort_code AS sortCode " +
             "FROM mt_kcg_customer_store WHERE f_foreign_id = #{foreignId} ORDER BY f_sort_code ASC, f_id ASC")
@@ -21,4 +22,7 @@ public interface KcgCustomerStoreMapper extends SuperMapper<KcgCustomerStoreEnti
 
     @Delete("DELETE FROM mt_kcg_customer_store WHERE f_foreign_id = #{foreignId}")
     int deleteByForeignId(@Param("foreignId") String foreignId);
+
+    @Delete("DELETE FROM mt_kcg_customer_store WHERE smStoreId = #{smStoreId}")
+    int deleteBySmStoreId(@Param("smStoreId") String smStoreId);
 }

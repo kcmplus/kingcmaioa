@@ -70,12 +70,26 @@ async function generateAccess(options: GenerateMenuAndRoutesOptions) {
   const { router } = options;
   const root = router.getRoutes().find((item) => item.path === '/');
   if (root?.children) {
-    const existing = new Set(root.children.map((item) => item.name));
-    const added = kcgStaticRoutes.filter((item) => item.name && !existing.has(item.name));
-    if (added.length > 0) {
+    const nameSet = new Set(root.children.map((item) => item.name));
+    let changed = false;
+    for (const item of kcgStaticRoutes) {
+      if (!item.name) continue;
+      const pathIdx = root.children.findIndex((c) => c.path === item.path);
+      if (pathIdx >= 0) {
+        // 同 path 已存在（可能是空组件/404）时强制换成正确页面
+        root.children[pathIdx] = item;
+        nameSet.add(item.name);
+        changed = true;
+        continue;
+      }
+      if (nameSet.has(item.name)) continue;
+      root.children.push(item);
+      nameSet.add(item.name);
+      changed = true;
+    }
+    if (changed) {
       // 与 generateAccessible 的做法保持一致：挂到根路由下，
       // 这样页面仍在 BasicLayout 内（保留侧边栏/顶栏），而不是裸组件。
-      root.children.push(...added);
       if (root.name) {
         router.removeRoute(root.name);
       }

@@ -66,4 +66,16 @@ public interface KcgStoreMgmtService {
     void updateCredit(String id, KcgSmCreditForm form, boolean submit);
 
     void auditCredit(KcgSmAuditForm form);
+
+    void batchDeleteCompany(List<String> ids);
+
+    void batchDeleteStore(List<String> ids);
+
+    void deleteOnboard(String id);
+
+    void batchDeleteOnboard(List<String> ids);
+
+    void deleteCredit(String id);
+
+    void batchDeleteCredit(List<String> ids);
 }

@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 /**
  * 国内仓库商品：顶栏筛选 + 商品视图(列表默认/卡片)/采购单视图；详情可按采购单追溯库存
  * 布局样式对齐「供应链商品中心」
@@ -8,8 +8,9 @@ import { SearchOutlined } from '@ant-design/icons-vue';
 import { Collapse, Spin as ASpin, Table as ATable } from 'ant-design-vue';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { warehouseOptions as fetchWarehouseOptions } from '#/api/kcg/warehouseMgmt';
-import { getList, getListByPo } from '#/api/kcg/domesticWarehouse';
+import { getList, getListByPo, del, batchDelete } from '#/api/kcg/domesticWarehouse';
 import { formatTime } from '#/views/kcg/productCenter/helper/options';
 import VxSelect from '#/views/kcg/productCenter/VxSelect.vue';
 import Detail from './Detail.vue';
@@ -21,7 +22,9 @@ const ACollapsePanel = Collapse.Panel;
 
 defineOptions({ name: 'KcgDomesticWarehouseGoods' });
 
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const viewMode = ref<'product' | 'po'>('product');
 /** 默认列表，可切换卡片 */
@@ -67,7 +70,7 @@ const productColumns = [
   { title: '最近采购单', key: 'latestPoNo', width: 160 },
   { title: '关联单数', key: 'poCount', width: 90 },
   { title: '仓库', dataIndex: 'warehouseName', key: 'warehouseName', width: 140 },
-  { title: '操作', key: 'action', width: 90, fixed: 'right' as const },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' as const },
 ];
 
 const tableScrollX = computed(() => {
@@ -207,6 +210,40 @@ function thumb(row: Recordable) {
   return firstImageUrl(row.productImages || row.mainImage);
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await del(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(async () => {
   await loadWarehouses();
   await loadData();
@@ -237,6 +274,7 @@ onMounted(async () => {
         <a-input v-model:value="query.poNo" placeholder="采购单号" allow-clear @press-enter="onSearch" />
       </div>
       <div class="kcg-actions">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" @click="onSearch">查询</a-button>
         <a-button @click="onReset">重置</a-button>
       </div>
@@ -316,6 +354,7 @@ onMounted(async () => {
               <template v-else-if="column.key === 'poCount'">{{ record.poCount ?? 0 }}</template>
               <template v-else-if="column.key === 'action'">
                 <a class="kcg-link" @click.stop="openProductDetail(record)">详情</a>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
               </template>
             </template>
           </ATable>

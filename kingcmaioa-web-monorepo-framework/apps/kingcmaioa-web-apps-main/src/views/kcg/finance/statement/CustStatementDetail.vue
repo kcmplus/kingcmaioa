@@ -23,6 +23,8 @@ const emit = defineEmits<{
   (e: 'open-invoice', id: string): void;
   (e: 'open-credit-memo', id: string): void;
   (e: 'open-so', ref: Recordable): void;
+  (e: 'print'): void;
+  (e: 'export-pdf'): void;
 }>();
 
 const statusMap: Recordable = {
@@ -104,12 +106,16 @@ const columns = [
           <span>对账日期：<b>{{ fmtDate(statement.statementDate) }}</b></span>
         </div>
       </div>
-      <span
-        class="kcg-dv-chip"
-        :class="status === 'confirmed' ? 'green' : status === 'pending_confirm' ? 'blue' : 'orange'"
-      >
-        {{ statusMap[status] || status }}
-      </span>
+      <div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0">
+        <a-button size="small" @click="emit('print')">打印结算单</a-button>
+        <a-button size="small" @click="emit('export-pdf')">导出 PDF</a-button>
+        <span
+          class="kcg-dv-chip"
+          :class="status === 'confirmed' ? 'green' : status === 'pending_confirm' ? 'blue' : 'orange'"
+        >
+          {{ statusMap[status] || status }}
+        </span>
+      </div>
     </div>
 
     <div class="st-steps">

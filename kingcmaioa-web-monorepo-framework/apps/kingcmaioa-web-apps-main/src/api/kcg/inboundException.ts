@@ -25,3 +25,10 @@ export function updateLines(id: string, lines: Recordable[]) {
 export function updateStatus(id: string, data: { status: string; handleResult?: string }) {
   return defHttp.post({ url: `${Prefix}/${id}/updateStatus`, data });
 }
+
+export function del(id: string) {
+  return defHttp.delete({ url: `${Prefix}/${id}` });
+}
+export function batchDelete(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/batchRemove`, data: ids });
+}

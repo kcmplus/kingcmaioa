@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
+import dayjs from 'dayjs';
 
 defineOptions({ name: 'KcgSalesInvoiceDetail' });
 
@@ -10,6 +11,7 @@ const props = withDefaults(
     company?: Recordable;
     store?: Recordable;
     payAmount?: number;
+    payDate?: string;
     payLoading?: boolean;
     showPay?: boolean;
   }>(),
@@ -19,6 +21,7 @@ const props = withDefaults(
     company: () => ({}),
     store: () => ({}),
     payAmount: 0,
+    payDate: '',
     payLoading: false,
     showPay: true,
   },
@@ -26,6 +29,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
   (e: 'update:payAmount', v: number): void;
+  (e: 'update:payDate', v: string): void;
   (e: 'submit-pay'): void;
   (e: 'print'): void;
   (e: 'open-so', invoice: Recordable): void;
@@ -71,6 +75,16 @@ const payAmountProxy = computed({
   get: () => props.payAmount,
   set: (v: number) => emit('update:payAmount', v),
 });
+
+const payDateTs = computed(() => {
+  if (!props.payDate) return undefined;
+  const d = dayjs(props.payDate);
+  return d.isValid() ? d.valueOf() : undefined;
+});
+
+function onPayDateChange(ts: number | null) {
+  emit('update:payDate', ts != null ? dayjs(ts).format('YYYY-MM-DD') : '');
+}
 
 const storeAddress = computed(() => {
   const s = props.store || {};
@@ -254,13 +268,23 @@ function fmtDate(v: any) {
         <template v-else>该发票已核销结清。</template>
       </span>
       <a-button @click="emit('print')">打印发票</a-button>
+      <kingcmaioa-date-picker
+        v-if="showPay && !isCleared"
+        :value="payDateTs"
+        format="YYYY-MM-DD"
+        placeholder="到账日期"
+        allow-clear
+        style="width: 150px"
+        @update:value="onPayDateChange"
+        @change="onPayDateChange"
+      />
       <a-input-number
         v-if="showPay && !isCleared"
         v-model:value="payAmountProxy"
         :min="0.01"
         :precision="2"
         placeholder="本次收款金额"
-        style="width: 180px"
+        style="width: 160px"
       />
       <a-button
         v-if="showPay && !isCleared"

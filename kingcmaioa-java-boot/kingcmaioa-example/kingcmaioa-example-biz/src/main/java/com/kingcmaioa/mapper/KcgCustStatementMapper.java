@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgCustStatementMapper extends SuperMapper<KcgCustStatementEntity> {
 
-    @Select("SELECT statementNo FROM mt_kcg_cust_statement WHERE statementNo LIKE CONCAT(#{prefix}, '%') ORDER BY statementNo DESC LIMIT 1 FOR UPDATE")
+    @Select("SELECT statementNo FROM mt_kcg_cust_statement WHERE statementNo LIKE CONCAT(#{prefix}, '%') ORDER BY statementNo DESC LIMIT 1")
     String findMaxStatementNoByPrefix(@Param("prefix") String prefix);
 }

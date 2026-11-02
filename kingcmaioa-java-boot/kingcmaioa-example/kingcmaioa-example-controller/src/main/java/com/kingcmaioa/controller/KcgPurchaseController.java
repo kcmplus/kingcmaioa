@@ -298,4 +298,18 @@ public class KcgPurchaseController {
             return ActionResult.fail(ex.getMessage());
         }
     }
+
+    @Operation(summary = "删除线索订单")
+    @DeleteMapping("/clueOrder/{id}")
+    public ActionResult<Object> deleteClueOrder(@PathVariable("id") String id) {
+        kcgPurchaseService.deleteClueOrder(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除线索订单")
+    @DeleteMapping("/clueOrder/batchRemove")
+    public ActionResult<Object> batchDeleteClueOrders(@RequestBody List<String> ids) {
+        kcgPurchaseService.batchDeleteClueOrders(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
 }

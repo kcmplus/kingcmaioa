@@ -4,13 +4,10 @@ import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONWriter;
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.kingcmaioa.base.service.SuperServiceImpl;
 import com.kingcmaioa.entity.KcgProductEntity;
-import com.kingcmaioa.entity.KcgProductWarehouseEntity;
 import com.kingcmaioa.entity.KcgPurchaseAttachEntity;
 import com.kingcmaioa.entity.KcgPurchaseEntity;
 import com.kingcmaioa.entity.KcgPurchaseItemEntity;
@@ -18,7 +15,6 @@ import com.kingcmaioa.entity.KcgPurchaseLogEntity;
 import com.kingcmaioa.entity.KcgPurchasePayEntity;
 import com.kingcmaioa.entity.KcgPurchaseStoreEntity;
 import com.kingcmaioa.mapper.KcgProductMapper;
-import com.kingcmaioa.mapper.KcgProductWarehouseMapper;
 import com.kingcmaioa.mapper.KcgPurchaseAttachMapper;
 import com.kingcmaioa.mapper.KcgPurchaseItemMapper;
 import com.kingcmaioa.mapper.KcgPurchaseLogMapper;
@@ -68,7 +64,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
     private final KcgPurchasePayMapper payMapper;
     private final KcgPurchaseAttachMapper attachMapper;
     private final KcgProductMapper productMapper;
-    private final KcgProductWarehouseMapper warehouseMapper;
     private final KcgClueOrderHelper clueOrderHelper;
     private final KcgOverseasStockService kcgOverseasStockService;
     private final KcgDomesticStockService kcgDomesticStockService;
@@ -241,7 +236,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         Date now = new Date();
         entity.setCreatorTime(now);
         entity.setCreatorUserId(UserProvider.getLoginUserId());
-        deductLines(form.getTableItem(), form.getWarehouse());
         this.save(entity);
         saveChildren(entity.getId(), form, false);
         addLog(entity.getId(), "draft", "创建采购草稿", null);
@@ -268,17 +262,14 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setLastModifyTime(new Date());
         entity.setLastModifyUserId(UserProvider.getLoginUserId());
         this.updateById(entity);
-        // 更新时保留审批日志，不覆盖 tableLog；先归还旧明细库存再按新明细扣减
-        restoreOrderStock(id);
+        // 更新时保留审批日志，不覆盖 tableLog
         saveChildren(id, form, true);
-        deductLines(form.getTableItem(), form.getWarehouse());
         addLog(id, "other", "更新采购草稿", entity.getBuyerName());
     }
 
     @Override
     @DSTransactional
     public void delete(String id) {
-        restoreOrderStock(id);
         deleteChildren(id, false);
         this.removeById(id);
     }
@@ -292,93 +283,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         for (String id : ids) {
             delete(id);
         }
-    }
-
-    /**
-     * 原子扣减商品可售库存（mt_kcg_product.availableStock，前端展示与下单门禁同一来源）。
-     * UPDATE 带 availableStock >= qty 条件，并发下只有一行能扣减成功，其余回滚抛错，不会超卖。
-     * allowNegativeStock=1 的商品不做门禁，直接扣减（可为负）。
-     * 同一事务内同步扣减仓库实物库存（尽力而为，不卡单）。
-     */
-    private void deductStock(String productId, String productName, String warehouse, BigDecimal qty) {
-        if (StringUtil.isEmpty(productId) || qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        String name = StringUtil.isEmpty(productName) ? productId : productName;
-        KcgProductEntity p = productMapper.selectById(productId);
-        if (p == null) {
-            throw new IllegalArgumentException("商品[" + name + "]不存在");
-        }
-        boolean allowNeg = p.getAllowNegativeStock() != null && p.getAllowNegativeStock() == 1;
-        String num = qty.stripTrailingZeros().toPlainString();
-        LambdaUpdateWrapper<KcgProductEntity> uw = new LambdaUpdateWrapper<>();
-        uw.eq(KcgProductEntity::getId, productId);
-        if (!allowNeg) {
-            uw.ge(KcgProductEntity::getAvailableStock, qty);
-        }
-        uw.setSql("availableStock = availableStock - " + num);
-        int n = productMapper.update(null, uw);
-        if (n == 0 && !allowNeg) {
-            throw new IllegalArgumentException("商品[" + name + "]库存不足，无法下单");
-        }
-        if (n == 0) {
-            throw new IllegalArgumentException("商品[" + name + "]库存不足（多人同时下单），请刷新后重试");
-        }
-        adjustWarehouseStock(productId, warehouse, qty.negate());
-    }
-
-    private void deductLines(List<KcgPurchaseItemModel> lines, String defaultWarehouse) {
-        if (lines == null) {
-            return;
-        }
-        for (KcgPurchaseItemModel l : lines) {
-            if (l == null || StringUtil.isEmpty(l.getProductId())) {
-                continue;
-            }
-            BigDecimal qty = l.getQty() == null ? BigDecimal.ZERO : l.getQty();
-            if (qty.compareTo(BigDecimal.ZERO) <= 0) {
-                continue;
-            }
-            String wh = StringUtil.isNotEmpty(l.getTargetWarehouse()) ? l.getTargetWarehouse() : defaultWarehouse;
-            deductStock(l.getProductId(), l.getProductName(), wh, qty);
-        }
-    }
-
-    /** 同步增减仓库实物库存（尽力而为：无仓库行则跳过，异常不抛，不影响主单据） */
-    private void adjustWarehouseStock(String productId, String warehouse, BigDecimal delta) {
-        try {
-            if (StringUtil.isEmpty(productId) || delta == null || delta.compareTo(BigDecimal.ZERO) == 0) {
-                return;
-            }
-            QueryWrapper<KcgProductWarehouseEntity> qw = new QueryWrapper<>();
-            qw.eq("f_foreign_id", productId);
-            if (StringUtil.isNotEmpty(warehouse)) {
-                qw.eq("warehouseName", warehouse);
-            }
-            qw.orderByDesc("actualStock").last("limit 1");
-            KcgProductWarehouseEntity row = warehouseMapper.selectOne(qw);
-            if (row == null) {
-                return;
-            }
-            UpdateWrapper<KcgProductWarehouseEntity> uw = new UpdateWrapper<>();
-            uw.eq("f_id", row.getId());
-            String op = delta.compareTo(BigDecimal.ZERO) > 0 ? "+" : "-";
-            uw.setSql("actualStock = actualStock " + op + " " + delta.abs().stripTrailingZeros().toPlainString());
-            warehouseMapper.update(null, uw);
-        } catch (Exception ignored) {
-            // 仓库同步失败不阻断主流程
-        }
-    }
-
-    private void restoreStock(String productId, String warehouse, BigDecimal qty) {
-        if (StringUtil.isEmpty(productId) || qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
-            return;
-        }
-        LambdaUpdateWrapper<KcgProductEntity> uw = new LambdaUpdateWrapper<>();
-        uw.eq(KcgProductEntity::getId, productId);
-        uw.setSql("availableStock = availableStock + " + qty.stripTrailingZeros().toPlainString());
-        productMapper.update(null, uw);
-        adjustWarehouseStock(productId, warehouse, qty);
     }
 
     /**
@@ -422,25 +326,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
             }
         }
         return null;
-    }
-
-    /** 整单库存归还：删除 / 作废 / 改单前先把旧明细占用的库存加回去 */
-    private void restoreOrderStock(String poId) {
-        if (StringUtil.isEmpty(poId)) {
-            return;
-        }
-        QueryWrapper<KcgPurchaseItemEntity> qw = new QueryWrapper<>();
-        qw.eq("f_foreign_id", poId);
-        List<KcgPurchaseItemEntity> olds = itemMapper.selectList(qw);
-        if (olds == null) {
-            return;
-        }
-        for (KcgPurchaseItemEntity l : olds) {
-            if (l == null || l.getQty() == null || l.getQty().compareTo(BigDecimal.ZERO) <= 0) {
-                continue;
-            }
-            restoreStock(l.getProductId(), l.getTargetWarehouse(), l.getQty());
-        }
     }
 
     @Override
@@ -507,7 +392,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         if (items.isEmpty()) {
             throw new IllegalArgumentException("有效商品明细为空");
         }
-        deductLines(items, null);
 
         KcgPurchaseForm poForm = new KcgPurchaseForm();
         poForm.setPoOrg("KCG供应链");
@@ -621,7 +505,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         if (!hasQty) {
             throw new IllegalArgumentException("补货商品数量必须大于 0");
         }
-        deductLines(poForm.getTableItem(), poForm.getWarehouse());
         boolean submit = "approving".equals(poForm.getPoStatus());
         poForm.setPoStatus(submit ? "approving" : "draft");
         poForm.setPoProgress(poForm.getPoStatus());
@@ -755,7 +638,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setPoProgress("closed");
         entity.setLastModifyTime(new Date());
         entity.setLastModifyUserId(UserProvider.getLoginUserId());
-        restoreOrderStock(id);
         this.updateById(entity);
         addLog(id, "close", "作废采购单", entity.getBuyerName());
     }

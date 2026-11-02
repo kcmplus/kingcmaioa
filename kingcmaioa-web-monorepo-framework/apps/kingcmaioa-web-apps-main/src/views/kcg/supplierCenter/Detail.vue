@@ -1,14 +1,7 @@
 <script lang="ts" setup>
-import { computed, reactive, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, ref } from 'vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
-import { resolveUsersByIds, getUserDisplayName, parseUserIdTokens } from '#/utils/userDisplay';
-import { getAuthMediaUrl } from '#/utils/kingcmaioa';
-import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
 import { getInfo } from '#/api/kcg/supplierCenter';
-import { getList as getPurchaseList } from '#/api/kcg/purchaseCenter';
-import { PO_SCENE_OPTIONS, PURCHASE_TYPE_OPTIONS, displayStatus } from '../purchaseCenter/helper/options';
-import KcgListPager from '../_shared/KcgListPager.vue';
 import {
   CURRENCY_OPTIONS,
   DELIVERY_METHOD_OPTIONS,
@@ -26,20 +19,13 @@ import {
   splitFlags,
 } from './helper/options';
 
-const emit = defineEmits(['register', 'edit', 'audit', 'openChange']);
+const emit = defineEmits(['register', 'edit', 'openChange']);
 function onPopupOpenChange(open: boolean) {
   emit('openChange', open);
 }
 
 const info = ref<Recordable>({});
 const bankRows = ref<any[]>([]);
-const purchaseRows = ref<Recordable[]>([]);
-const purchaseTotal = ref(0);
-const purchasePage = ref(1);
-const purchasePageSize = ref(7);
-const purchaseLoading = ref(false);
-const router = useRouter();
-const operatorUsers = reactive<Record<string, any>>({});
 
 const attachSections = computed(() => {
   const supplier = parseJsonList(info.value.supplierAttach);
@@ -57,25 +43,12 @@ const attachSections = computed(() => {
   ];
 });
 
-const purchaseColumns = [
-  { title: '采购单号', dataIndex: 'poNo', key: 'poNo', width: 170 },
-  { title: '采购场景', dataIndex: 'poScene', key: 'poScene', width: 120 },
-  { title: '采购类型', dataIndex: 'purchaseType', key: 'purchaseType', width: 110 },
-  { title: '商品摘要', dataIndex: 'productSummary', key: 'productSummary', width: 160 },
-  { title: '采购数量', dataIndex: 'totalQty', key: 'totalQty', width: 100 },
-  { title: '采购金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 120 },
-  { title: '预计到货', dataIndex: 'expectArriveDate', key: 'expectArriveDate', width: 120 },
-  { title: '当前状态', dataIndex: 'poStatus', key: 'poStatus', width: 110 },
-  { title: '采购专员', dataIndex: 'buyerName', key: 'buyerName', width: 110 },
-];
-
 const attachCount = computed(() => attachSections.value.reduce((sum, s) => sum + s.files.length, 0));
-const filePreviewRef = ref<any>(null);
+
+const title = computed(() => (info.value.supplierName ? `供应商详情 · ${info.value.supplierName}` : '供应商详情'));
 
 const region = computed(() => (info.value.supplierRegion === '海外' ? '海外' : '国内'));
 const isOverseas = computed(() => region.value === '海外');
-
-const title = computed(() => (info.value.supplierName ? `供应商详情 · ${info.value.supplierName}` : '供应商详情'));
 
 function pickId(d: Recordable = {}) { return d.id || d.f_id || ''; }
 function fmt(val: any) {
@@ -103,102 +76,6 @@ function onEdit() {
   closePopup();
 }
 
-function onAudit(result: 'pass' | 'reject') {
-  emit('audit', { id: pickId(info.value), record: { ...info.value }, result });
-  closePopup();
-}
-
-function openPreview(file: any, index: number) {
-  const url = typeof file === 'string' ? file : file?.url || file?.fileUrl || file?.downloadUrl || '';
-  if (!url) return;
-  const name = typeof file === 'string' ? `附件${index + 1}` : file?.name || file?.fileName || `附件${index + 1}`;
-  filePreviewRef.value?.init({
-    name,
-    url,
-    fileId: file?.fileId || file?.id || file?.fileName || name,
-    fileVersionId: file?.fileVersionId,
-  });
-}
-
-function purchaseId(row: Recordable = {}) {
-  return String(row.id || row.f_id || '').trim();
-}
-
-async function loadPurchaseRows() {
-  const supplierName = String(info.value.supplierName || '').trim();
-  if (!supplierName) {
-    purchaseRows.value = [];
-    purchaseTotal.value = 0;
-    return;
-  }
-  purchaseLoading.value = true;
-  try {
-    const res = await getPurchaseList({
-      supplierName,
-      supplierId: pickId(info.value),
-      currentPage: purchasePage.value,
-      pageSize: purchasePageSize.value,
-      sidx: 'creatorTime',
-      sort: 'desc',
-    });
-    const payload = (res as any)?.data || res || {};
-    purchaseRows.value = (payload.list || []).map((row: Recordable) => ({ ...row, id: purchaseId(row) }));
-    purchaseTotal.value = Number(payload.pagination?.total || payload.total || purchaseRows.value.length);
-  } catch (e) {
-    purchaseRows.value = [];
-    purchaseTotal.value = 0;
-    console.warn('[KcgSupplier Detail] purchase list failed', e);
-  } finally {
-    purchaseLoading.value = false;
-  }
-}
-
-function onPurchasePageChange(page: number, pageSize: number) {
-  purchasePage.value = pageSize !== purchasePageSize.value ? 1 : page;
-  purchasePageSize.value = pageSize;
-  loadPurchaseRows();
-}
-
-function goPurchase(row: Recordable) {
-  router.push({ path: '/kcg/purchaseCenter/index', query: { poNo: row.poNo || '' } });
-}
-
-function operatorRawValues() {
-  return [
-    info.value.lastModifyUserId || info.value.lastModifyBy,
-    info.value.auditUserId || info.value.auditorId || info.value.lastAuditBy,
-    info.value.creatorUserId || info.value.creatorId || info.value.creatorBy,
-    info.value.lastModifyUserName || info.value.lastModifyUser,
-    info.value.auditUserName || info.value.auditorName,
-    info.value.creatorName || info.value.creatorUserName || info.value.creatorUser,
-  ].filter(Boolean);
-}
-
-async function loadOperatorUsers() {
-  const ids = [...new Set(operatorRawValues().flatMap((value) => parseUserIdTokens(value)))];
-  if (!ids.length) return;
-  try {
-    const users = await resolveUsersByIds(ids);
-    users.forEach((user: any) => {
-      if (user?.id) operatorUsers[String(user.id)] = user;
-    });
-  } catch {
-    // 姓名解析失败时保留后端原始值
-  }
-}
-
-function operatorName(raw: any) {
-  const id = parseUserIdTokens(raw)[0];
-  return getUserDisplayName((id && operatorUsers[id]) || raw) || '-';
-}
-
-function operatorAvatar(raw: any) {
-  const id = parseUserIdTokens(raw)[0];
-  const icon = id ? operatorUsers[id]?.headIcon || operatorUsers[id]?.avatar : '';
-  if (!icon) return undefined;
-  try { return getAuthMediaUrl(icon); } catch { return icon; }
-}
-
 async function init(data: { id?: string; record?: Recordable } = {}) {
   if (data.record && Object.keys(data.record).length) applyInfo(data.record);
   else applyInfo({});
@@ -209,9 +86,6 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
     const res = await getInfo(id);
     const detail = (res?.data && typeof res.data === 'object' ? res.data : null) || (res && typeof res === 'object' && !res.code ? res : null) || {};
     if (detail && (pickId(detail) || detail.supplierName)) applyInfo(detail);
-    await loadOperatorUsers();
-    purchasePage.value = 1;
-    await loadPurchaseRows();
   } catch (e) {
     console.warn('[KcgSupplier Detail] getInfo failed', e);
   } finally { changeLoading(false); }
@@ -219,9 +93,8 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
 
 const timeline = computed(() => {
   const rows: any[] = [];
-  if (info.value.lastModifyTime) rows.push({ text: '供应商资料最近更新', time: fmt(info.value.lastModifyTime), operator: info.value.lastModifyUserId || info.value.lastModifyBy || info.value.lastModifyUserName || info.value.lastModifyUser, dot: 'green' });
-  if (info.value.lastAuditAt || info.value.auditTime) rows.push({ text: info.value.supplierStatus === '合作中' ? '合作审核通过' : '供应商审核', time: fmt(info.value.lastAuditAt || info.value.auditTime), operator: info.value.auditUserId || info.value.auditorId || info.value.lastAuditBy || info.value.auditUserName || info.value.auditorName, dot: 'purple' });
-  if (info.value.creatorTime) rows.push({ text: '创建供应商主档', time: fmt(info.value.creatorTime), operator: info.value.creatorUserId || info.value.creatorId || info.value.creatorBy || info.value.creatorName || info.value.creatorUserName || info.value.creatorUser, dot: 'purple' });
+  if (info.value.lastModifyTime) rows.push({ text: '供应商资料最近更新', time: fmt(info.value.lastModifyTime), dot: 'green' });
+  if (info.value.creatorTime) rows.push({ text: '创建供应商主档', time: fmt(info.value.creatorTime), dot: 'purple' });
   return rows.length ? rows : [{ text: '暂无操作记录', time: '', dot: 'gray' }];
 });
 </script>
@@ -237,8 +110,6 @@ const timeline = computed(() => {
     destroy-on-close
   >
     <template #insertToolbar>
-      <a-button v-if="info.supplierStatus === '合作审核中'" v-auth="'btn_audit'" type="primary" @click="onAudit('pass')">审核通过</a-button>
-      <a-button v-if="info.supplierStatus === '合作审核中'" v-auth="'btn_audit'" danger @click="onAudit('reject')">审核驳回</a-button>
       <a-button v-auth="'btn_edit'" type="primary" @click="onEdit">编辑</a-button>
     </template>
     <div class="kcg-detail">
@@ -275,7 +146,7 @@ const timeline = computed(() => {
               <div class="kcg-kv"><dt>供应商来源</dt><dd>{{ labelOf(SUPPLIER_SOURCE_OPTIONS, info.supplierSource) }}</dd></div>
               <div class="kcg-kv"><dt>内部负责人</dt><dd><kingcmaioa-user-select v-if="info.buyerOwner" :value="info.buyerOwner" disabled /><span v-else>-</span></dd></div>
               <div class="kcg-kv full"><dt>具体经营地址</dt><dd>{{ info.businessAddress || '-' }}</dd></div>
-              <div class="kcg-kv full"><dt>经营范围</dt><dd>{{ info.businessScope || '-' }}</dd></div>
+              <div class="kcg-kv full"><dt>经营范围</dt><dd>{{ info.businessScope || info.bizScope || '-' }}</dd></div>
             </dl>
           </div>
 
@@ -320,8 +191,8 @@ const timeline = computed(() => {
                   <div class="kcg-file-group-title">{{ section.label }}<span>{{ section.files.length }} 个</span></div>
                   <div v-for="(f, i) in section.files" :key="`${section.key}-${i}`" class="kcg-file-row">
                     <span class="kcg-file-icon">▧</span>
-                    <span class="kcg-file-name">{{ f.name || f.fileName || f }}</span>
-                    <a class="kcg-link" @click="openPreview(f, i)">预览</a>
+                    <span class="kcg-file-name">{{ f.name || f }}</span>
+                    <a class="kcg-link">预览</a>
                   </div>
                 </div>
               </template>
@@ -352,53 +223,13 @@ const timeline = computed(() => {
             <div class="kcg-timeline">
               <div v-for="(t, i) in timeline" :key="i" class="kcg-timeline-item" :class="t.dot">
                 <div class="kcg-t-text">{{ t.text }}</div>
-                <div class="kcg-t-operator">
-                  <a-avatar :size="24" :src="operatorAvatar(t.operator)">{{ operatorName(t.operator).slice(0, 1) }}</a-avatar>
-                  <span>{{ operatorName(t.operator) }}</span>
-                </div>
                 <div v-if="t.time" class="kcg-t-time">{{ t.time }}</div>
               </div>
             </div>
           </div>
         </div>
       </div>
-
-      <div class="kcg-card kcg-sec kcg-purchase-card">
-          <div class="kcg-sec-title">关联采购单<span class="kcg-sec-sub">{{ purchaseTotal }} 条</span></div>
-          <a-table
-            size="middle"
-            :columns="purchaseColumns"
-            :data-source="purchaseRows"
-            :loading="purchaseLoading"
-            :pagination="false"
-            :scroll="{ x: 1120 }"
-            :row-key="(row: any) => row.id || row.poNo"
-            bordered
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'poNo'">
-                <a class="kcg-link" @click="goPurchase(record)">{{ record.poNo || '-' }}</a>
-              </template>
-              <template v-else-if="column.key === 'poScene'">{{ labelOf(PO_SCENE_OPTIONS, record.poScene) }}</template>
-              <template v-else-if="column.key === 'purchaseType'">{{ labelOf(PURCHASE_TYPE_OPTIONS, record.purchaseType) }}</template>
-              <template v-else-if="column.key === 'poStatus'">
-                <span class="pc-status" :class="`st-${record.poStatus || 'draft'}`">{{ displayStatus(record).label }}</span>
-              </template>
-              <template v-else-if="column.key === 'expectArriveDate'">{{ record.expectArriveDate ? String(record.expectArriveDate).slice(0, 10) : '-' }}</template>
-              <template v-else-if="column.key === 'totalAmount'">{{ record.totalAmount == null ? '-' : record.totalAmount }}</template>
-              <template v-else>{{ record[column.dataIndex] ?? '-' }}</template>
-            </template>
-          </a-table>
-          <div v-if="!purchaseLoading && !purchaseRows.length" class="kcg-empty">暂无关联采购单</div>
-          <KcgListPager
-            v-model:current="purchasePage"
-            v-model:page-size="purchasePageSize"
-            :total="purchaseTotal"
-            @change="onPurchasePageChange"
-          />
-        </div>
-      </div>
-    <Preview ref="filePreviewRef" :show-download="true" />
+    </div>
   </BasicPopup>
 </template>
 
@@ -463,21 +294,6 @@ const timeline = computed(() => {
 .kcg-timeline-item:after { content: ""; position: absolute; left: 9px; top: 19px; bottom: 0; width: 2px; border-radius: 1px; background: #ece7f8; }
 .kcg-timeline-item:last-child:after { display: none; }
 .kcg-t-text { color: #3f3a55; font-size: 13px; font-weight: 600; }
-.kcg-t-operator { display: inline-flex; align-items: center; gap: 7px; color: #6d6782; font-size: 12px; margin-top: 5px; }
-.kcg-t-operator :deep(.ant-avatar) { background: #eeeafd; color: #6d5ef0; font-size: 12px; }
 .kcg-t-time { color: #a5a3b8; font-size: 12px; margin-top: 4px; }
-.kcg-purchase-card { grid-column: 1 / -1; padding-bottom: 0; }
-.kcg-purchase-card :deep(.ant-table-wrapper) { overflow-x: auto; }
-.kcg-purchase-card :deep(.kcg-pager) { margin: 12px -20px 0; }
-.pc-status { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; line-height: 18px; background: #f3f4f6; color: #4b5563; }
-.pc-status.st-draft { background: #f3f4f6; color: #6b7280; }
-.pc-status.st-approving { background: #fff7ed; color: #ea580c; }
-.pc-status.st-toShip { background: #fffbeb; color: #d97706; }
-.pc-status.st-shipping { background: #efeaff; color: #6d5bd0; }
-.pc-status.st-toReceive,
-.pc-status.st-domesticArrived,
-.pc-status.st-partial { background: #fdf2f8; color: #db2777; }
-.pc-status.st-done { background: #ecfdf5; color: #16a34a; }
-.pc-status.st-closed { background: #f3f4f6; color: #9ca3af; }
 </style>
 

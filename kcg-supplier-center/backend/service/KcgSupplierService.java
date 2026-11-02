@@ -16,6 +16,12 @@ public interface KcgSupplierService extends SuperService<KcgSupplierEntity> {
 
     KcgSupplierEntity getInfo(String id);
 
+    /**
+     * 按供应商名称查重（忽略大小写与首尾空格）。
+     * 存在时返回 {exists:true, id, supplierName, supplierCode}，不存在返回 {exists:false}。
+     */
+    java.util.Map<String, Object> findByName(String supplierName, String excludeId);
+
     void create(KcgSupplierForm form);
 
     void update(String id, KcgSupplierForm form);

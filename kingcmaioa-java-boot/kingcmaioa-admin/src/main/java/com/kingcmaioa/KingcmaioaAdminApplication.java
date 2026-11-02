@@ -31,6 +31,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.web.servlet.support.SpringBootServletInitializer;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  *
@@ -46,7 +48,47 @@ public class KingcmaioaAdminApplication extends SpringBootServletInitializer {
     
     public static void main(String[] args) {
         SpringApplication springApplication = new SpringApplication(KingcmaioaAdminApplication.class);
-        springApplication.run(args);
+        ConfigurableApplicationContext ctx = springApplication.run(args);
+        // #region agent log
+        try {
+            boolean classPresent = false;
+            String classLoadErr = null;
+            try {
+                Class.forName("com.kingcmaioa.controller.KcgProductController");
+                classPresent = true;
+            } catch (Throwable t) {
+                classLoadErr = t.getClass().getSimpleName() + ":" + t.getMessage();
+            }
+            String[] restBeans = ctx.getBeanNamesForAnnotation(RestController.class);
+            java.util.List<String> kcgBeans = new java.util.ArrayList<>();
+            for (String n : restBeans) {
+                if (n.toLowerCase().contains("kcg")) {
+                    kcgBeans.add(n);
+                }
+            }
+            String cp = System.getProperty("java.class.path", "");
+            boolean exampleOnCp = cp.contains("kingcmaioa-example");
+            long exampleCpHits = java.util.Arrays.stream(cp.split(java.io.File.pathSeparator))
+                    .filter(p -> p.contains("kingcmaioa-example")).count();
+            String payload = "{\"sessionId\":\"7c8548\",\"runId\":\"pre-fix\",\"hypothesisId\":\"A\","
+                    + "\"location\":\"KingcmaioaAdminApplication.java:startup\","
+                    + "\"message\":\"KCG controller classpath/bean check\","
+                    + "\"data\":{\"classPresent\":" + classPresent
+                    + ",\"classLoadErr\":" + (classLoadErr == null ? "null" : ("\"" + classLoadErr.replace("\"", "'") + "\""))
+                    + ",\"kcgBeanCount\":" + kcgBeans.size()
+                    + ",\"kcgBeans\":\"" + String.join(",", kcgBeans).replace("\"", "'") + "\""
+                    + ",\"exampleOnCp\":" + exampleOnCp
+                    + ",\"exampleCpHits\":" + exampleCpHits
+                    + ",\"restBeanTotal\":" + restBeans.length
+                    + "},\"timestamp\":" + System.currentTimeMillis() + "}\n";
+            java.nio.file.Files.write(
+                    java.nio.file.Paths.get("d:\\AI\\kingcmaioa_java_boot_v7.0.0\\kingcmaioa_java_boot_v7.0.0\\debug-7c8548.log"),
+                    payload.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                    java.nio.file.StandardOpenOption.CREATE,
+                    java.nio.file.StandardOpenOption.APPEND);
+        } catch (Throwable ignore) {
+        }
+        // #endregion
         log.error("KingcmaioaAdmin启动完成");
     }
     

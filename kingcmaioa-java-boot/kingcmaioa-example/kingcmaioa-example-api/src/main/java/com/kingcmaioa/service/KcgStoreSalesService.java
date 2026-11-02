@@ -54,4 +54,20 @@ public interface KcgStoreSalesService {
     Map<String, Object> returnDetail(String id);
 
     Map<String, Object> inspectReturn(String id, Map<String, Object> body);
+
+    void deleteSo(String id);
+
+    void batchDeleteSo(List<String> ids);
+
+    void deleteOut(String id);
+
+    void batchDeleteOut(List<String> ids);
+
+    void deleteDelivery(String id);
+
+    void batchDeleteDelivery(List<String> ids);
+
+    void deleteReturn(String id);
+
+    void batchDeleteReturn(List<String> ids);
 }

@@ -146,7 +146,7 @@ const timeline = computed(() => {
               <div class="kcg-kv"><dt>供应商来源</dt><dd>{{ labelOf(SUPPLIER_SOURCE_OPTIONS, info.supplierSource) }}</dd></div>
               <div class="kcg-kv"><dt>内部负责人</dt><dd><kingcmaioa-user-select v-if="info.buyerOwner" :value="info.buyerOwner" disabled /><span v-else>-</span></dd></div>
               <div class="kcg-kv full"><dt>具体经营地址</dt><dd>{{ info.businessAddress || '-' }}</dd></div>
-              <div class="kcg-kv full"><dt>经营范围</dt><dd>{{ info.businessScope || '-' }}</dd></div>
+              <div class="kcg-kv full"><dt>经营范围</dt><dd>{{ info.businessScope || info.bizScope || '-' }}</dd></div>
             </dl>
           </div>
 

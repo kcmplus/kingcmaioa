@@ -10,6 +10,14 @@ export function getInfo(id: string) {
   return defHttp.get({ url: `${Prefix}/${id}` });
 }
 
+/** 供应商名称查重：输入后即时校验，存在时返回 {exists, id, supplierName, supplierCode} */
+export function checkName(supplierName: string, excludeId?: string) {
+  return defHttp.get({
+    url: `${Prefix}/checkName`,
+    params: { supplierName, excludeId },
+  });
+}
+
 export function create(data: Recordable) {
   return defHttp.post({ url: Prefix, data });
 }

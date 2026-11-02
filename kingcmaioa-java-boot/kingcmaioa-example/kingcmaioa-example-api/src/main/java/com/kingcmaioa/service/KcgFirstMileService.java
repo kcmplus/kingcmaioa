@@ -49,4 +49,9 @@ public interface KcgFirstMileService extends SuperService<KcgFirstMileEntity> {
      * warehouseCodes 逗号分隔；空或 all 表示全部国内仓。
      */
     List<Map<String, Object>> productOptions(String warehouseCodes, String keyword);
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

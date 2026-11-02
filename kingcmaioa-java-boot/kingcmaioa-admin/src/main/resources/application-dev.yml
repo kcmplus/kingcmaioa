@@ -8,7 +8,7 @@ server:
   tomcat:
     uri-encoding: UTF-8   # Tomcat请求URI编码，统一UTF-8避免中文乱码
     max-part-count: 1000  # 单个请求最大文件上传分片数，防止超大文件上传超限
-  port: 30000 # tomcat监听端口，避免端口冲突
+  port: 30029 # tomcat监听端口，避免端口冲突
 
 # ===================== Spring 核心配置 =====================
 spring:
@@ -262,6 +262,8 @@ lock4j:
 
 # ===================== 自定义业务配置 =====================
 config:
+  ApiDomain: http://127.0.0.1:30029 # 开发环境后端接口域名
+  FrontDomain: http://127.0.0.1:3000 # 开发环境前端页面域名
   TestVersion: false # 是否开启测试环境：true-测试特性开启，false-生产模式
   ocrUrl: http://192.168.10.12:10888 # OCR服务访问地址（图文识别）
   sharding-sphere-enabled: false # 是否启用分库分表（Apache ShardingSphere）
@@ -418,7 +420,7 @@ oauth:
   # 默认SSO协议（cas/auth2）
   defaultSSO: cas
   # 后端登录接口地址
-  loginPath: http://127.0.0.1:30000/api/oauth/Login
+  loginPath: http://127.0.0.1:30029/api/oauth/Login
   # 登录配置
   login:
     # JWT生成秘钥

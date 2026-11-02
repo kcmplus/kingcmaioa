@@ -4,17 +4,22 @@ import { useRoute, useRouter } from 'vue-router';
 import { SearchOutlined } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
-import { confirmOut, getOutDetail, getOutList } from '#/api/kcg/storeSales';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
+import { confirmOut, getOutDetail, getOutList, deleteOut, batchDeleteOut } from '#/api/kcg/storeSales';
 import KcgListPager from '../../_shared/KcgListPager.vue';
 import { printPickList } from '../../_shared/kcgPrint';
 
 defineOptions({ name: 'KcgStoreSalesOut' });
 
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const detail = reactive<Recordable>({ out: {}, lines: [] as Recordable[] });
 const boxCount = ref<number>(0);
@@ -42,7 +47,7 @@ const columns = [
   { title: '件数', dataIndex: 'totalQty', key: 'totalQty', width: 80 },
   { title: '状态', key: 'status', width: 100 },
   { title: '送货单', dataIndex: 'deliveryNo', key: 'deliveryNo', width: 140 },
-  { title: '操作', key: 'action', width: 140, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ];
 
 function unwrap(res: any) {
@@ -130,16 +135,26 @@ function goSo(record: Recordable) {
   router.push({ path: '/kcg/storeMgmt/storeOrder/index', query: soId ? { soId } : { soNo } });
 }
 
+function isSelfRoute() {
+  return String(route.path || '').includes('/storeMgmt/salesOut');
+}
+
 function goDelivery(record: Recordable) {
   const id = record?.deliveryId || detail.out?.deliveryId;
   const no = record?.deliveryNo || detail.out?.deliveryNo;
   if (!id && !no) return;
-  router.push({ path: '/kcg/storeMgmt/delivery/index', query: id ? { id } : { no } });
+  // 使用专用 query，避免与出库页共用 id 时 keep-alive 误拉出库详情
+  router.push({
+    path: '/kcg/storeMgmt/delivery/index',
+    query: id ? { deliveryId: id } : { deliveryNo: no },
+  });
 }
 
 async function openFromQuery() {
-  const id = String(route.query.id || '').trim();
-  const no = String(route.query.no || '').trim();
+  // keep-alive 下其它页改 query 也会触发 watch，必须先确认仍在出库页
+  if (!isSelfRoute()) return;
+  const id = String(route.query.outId || route.query.id || '').trim();
+  const no = String(route.query.outNo || route.query.no || '').trim();
   if (!id && !no) return;
   try {
     if (id) {
@@ -152,16 +167,51 @@ async function openFromQuery() {
       if (hit?.id) await showDetail(hit);
     }
   } finally {
-    router.replace({ path: route.path, query: {} });
+    if (isSelfRoute()) router.replace({ path: route.path, query: {} });
   }
 }
 
 watch(
-  () => [route.query.id, route.query.no],
+  () => [route.path, route.query.outId, route.query.outNo, route.query.id, route.query.no],
   () => {
-    if (route.query.id || route.query.no) openFromQuery();
+    if (!isSelfRoute()) return;
+    if (route.query.outId || route.query.outNo || route.query.id || route.query.no) openFromQuery();
   },
 );
+
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteOut(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteOut([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
 
 onMounted(async () => {
   await loadData();
@@ -201,7 +251,8 @@ onMounted(async () => {
           ]"
         />
         <div class="kcg-filter-actions">
-          <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
           <a-button @click="onReset">重置</a-button>
         </div>
       </div>
@@ -209,7 +260,7 @@ onMounted(async () => {
 
     <div class="kcg-table-card">
       <div class="kcg-table-scroll">
-      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle">
+      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'outNo'">
             <a class="kcg-link" @click.prevent="showDetail(record)">{{ record.outNo || '—' }}</a>
@@ -232,6 +283,7 @@ onMounted(async () => {
             <div class="kcg-ops">
               <a @click.prevent="showDetail(record)">详情</a>
               <a @click.prevent="printRow(record)">打印</a>
+            <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
             </div>
           </template>
         </template>

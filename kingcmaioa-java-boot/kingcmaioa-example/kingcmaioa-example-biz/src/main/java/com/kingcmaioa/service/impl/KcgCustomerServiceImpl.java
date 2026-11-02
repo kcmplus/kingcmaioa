@@ -120,37 +120,92 @@ public class KcgCustomerServiceImpl extends SuperServiceImpl<KcgCustomerMapper, 
         if (entity != null) {
             entity.setTableOwner(ownerMapper.listByForeignId(id));
             entity.setTableTradeRef(tradeRefMapper.listByForeignId(id));
-            List<KcgCustomerStoreEntity> stores = storeMapper.listByForeignId(id);
-            if (stores != null) {
-                for (KcgCustomerStoreEntity s : stores) {
-                    if (StringUtil.isNotEmpty(s.getSmStoreId())) {
-                        KcgSmStoreEntity sm = smStoreMapper.selectById(s.getSmStoreId());
-                        if (sm != null) {
-                            s.setStoreNo(sm.getStoreNo());
-                            if (StringUtil.isEmpty(s.getStoreName())) {
-                                s.setStoreName(sm.getStoreName());
-                            }
-                        }
-                    }
-                }
-            }
-            entity.setTableStore(stores);
+            entity.setTableStore(mergeCustomerStores(id, entity.getSmCompanyId()));
             fillCompanySummary(entity);
         }
         return entity;
     }
 
-    private void fillCompanySummary(KcgCustomerEntity e) {
-        if (e == null || StringUtil.isEmpty(e.getSmCompanyId())) {
-            return;
+    /**
+     * 合并客户门店子表 + 门店管理中按 customerId/companyId 挂靠的门店，保证详情可点进门店。
+     */
+    private List<KcgCustomerStoreEntity> mergeCustomerStores(String customerId, String smCompanyId) {
+        List<KcgCustomerStoreEntity> stores = storeMapper.listByForeignId(customerId);
+        if (stores == null) {
+            stores = new java.util.ArrayList<>();
         }
-        KcgSmCompanyEntity co = smCompanyMapper.selectById(e.getSmCompanyId());
-        if (co != null) {
-            e.setAccountNo(co.getAccountNo());
-            e.setCompanyName(co.getCompanyName());
+        java.util.Set<String> linked = new java.util.HashSet<>();
+        for (KcgCustomerStoreEntity s : stores) {
+            if (s != null && StringUtil.isNotEmpty(s.getSmStoreId())) {
+                linked.add(s.getSmStoreId());
+                KcgSmStoreEntity sm = smStoreMapper.selectById(s.getSmStoreId());
+                if (sm != null) {
+                    s.setStoreNo(sm.getStoreNo());
+                    if (StringUtil.isEmpty(s.getStoreName())) {
+                        s.setStoreName(sm.getStoreName());
+                    }
+                    if (StringUtil.isEmpty(s.getStoreCode())) {
+                        s.setStoreCode(sm.getStoreNo());
+                    }
+                    if (StringUtil.isEmpty(s.getStorePhone())) {
+                        s.setStorePhone(sm.getStorePhone());
+                    }
+                }
+            }
         }
         QueryWrapper<KcgSmStoreEntity> sq = new QueryWrapper<>();
-        sq.eq("companyId", e.getSmCompanyId());
+        if (StringUtil.isNotEmpty(smCompanyId)) {
+            sq.and(w -> w.eq("customerId", customerId).or().eq("companyId", smCompanyId));
+        } else {
+            sq.eq("customerId", customerId);
+        }
+        sq.orderByDesc("f_creator_time");
+        List<KcgSmStoreEntity> smList = smStoreMapper.selectList(sq);
+        if (smList != null) {
+            for (KcgSmStoreEntity sm : smList) {
+                if (sm == null || StringUtil.isEmpty(sm.getId()) || linked.contains(sm.getId())) {
+                    continue;
+                }
+                linked.add(sm.getId());
+                KcgCustomerStoreEntity row = new KcgCustomerStoreEntity();
+                row.setId(sm.getId());
+                row.setForeignId(customerId);
+                row.setSmStoreId(sm.getId());
+                row.setStoreName(sm.getStoreName());
+                row.setStoreCode(sm.getStoreNo());
+                row.setStoreNo(sm.getStoreNo());
+                row.setStorePhone(sm.getStorePhone());
+                row.setShipContact(sm.getContactName());
+                row.setShipPhone(sm.getContactPhone());
+                row.setShipToAddress(sm.getAddress());
+                stores.add(row);
+            }
+        }
+        return stores;
+    }
+
+    private void fillCompanySummary(KcgCustomerEntity e) {
+        if (e == null) {
+            return;
+        }
+        if (StringUtil.isNotEmpty(e.getSmCompanyId())) {
+            KcgSmCompanyEntity co = smCompanyMapper.selectById(e.getSmCompanyId());
+            if (co != null) {
+                e.setAccountNo(co.getAccountNo());
+                e.setCompanyName(co.getCompanyName());
+            }
+        }
+        QueryWrapper<KcgSmStoreEntity> sq = new QueryWrapper<>();
+        if (StringUtil.isNotEmpty(e.getSmCompanyId())) {
+            String companyId = e.getSmCompanyId();
+            String customerId = e.getId();
+            sq.and(w -> w.eq("customerId", customerId).or().eq("companyId", companyId));
+        } else if (StringUtil.isNotEmpty(e.getId())) {
+            sq.eq("customerId", e.getId());
+        } else {
+            e.setStoreCount(0);
+            return;
+        }
         Long cnt = smStoreMapper.selectCount(sq);
         e.setStoreCount(cnt == null ? 0 : cnt.intValue());
     }

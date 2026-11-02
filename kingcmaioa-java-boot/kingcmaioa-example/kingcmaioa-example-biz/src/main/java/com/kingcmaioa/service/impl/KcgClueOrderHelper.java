@@ -709,4 +709,22 @@ public class KcgClueOrderHelper {
         }
         return old + "\n" + line;
     }
+
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        lineMapper.delete(new LambdaQueryWrapper<KcgClueOrderLineEntity>().eq(KcgClueOrderLineEntity::getOrderId, id));
+        orderMapper.deleteById(id);
+    }
+
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            delete(id);
+        }
+    }
+
 }

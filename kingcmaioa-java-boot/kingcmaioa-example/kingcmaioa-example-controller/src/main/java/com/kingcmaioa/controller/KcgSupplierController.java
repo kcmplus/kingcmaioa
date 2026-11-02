@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -46,6 +47,14 @@ public class KcgSupplierController {
         vo.setList(realList);
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
         return ActionResult.success(vo);
+    }
+
+    @Operation(summary = "按供应商名称查重：前端输入后即时提示，避免填完整再被拦截")
+    @GetMapping("/checkName")
+    public ActionResult<Map<String, Object>> checkName(
+            @RequestParam("supplierName") String supplierName,
+            @RequestParam(value = "excludeId", required = false) String excludeId) {
+        return ActionResult.success(kcgSupplierService.findByName(supplierName, excludeId));
     }
 
     @Operation(summary = "详情")

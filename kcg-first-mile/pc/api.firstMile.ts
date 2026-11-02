@@ -43,6 +43,13 @@ export function cancelFirstMile(id: string) {
   return defHttp.post({ url: `${Prefix}/${id}/cancel` });
 }
 
+export function del(id: string) {
+  return defHttp.delete({ url: `${Prefix}/${id}` });
+}
+export function batchDelete(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/batchRemove`, data: ids });
+}
+
 /** warehouseCodes：逗号分隔；空或 all=全部国内仓 */
 export function poOptions(warehouseCodes: string) {
   return defHttp.get({ url: `${Prefix}/poOptions`, params: { warehouseCodes } });

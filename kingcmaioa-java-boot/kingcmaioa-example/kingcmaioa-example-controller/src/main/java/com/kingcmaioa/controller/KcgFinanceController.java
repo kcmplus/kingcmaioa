@@ -24,6 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.kingcmaioa.constant.MsgCode;
 
 /**
  * 财务对账
@@ -108,6 +110,16 @@ public class KcgFinanceController {
         }
     }
 
+    @Operation(summary = "预览客户结算单汇总")
+    @PostMapping("/statement/preview")
+    public ActionResult<Map<String, Object>> previewStatement(@RequestBody Map<String, Object> body) {
+        try {
+            return ActionResult.success(financeService.previewStatement(body));
+        } catch (IllegalArgumentException ex) {
+            return ActionResult.fail(ex.getMessage());
+        }
+    }
+
     @Operation(summary = "客户结算单列表")
     @PostMapping("/statement/getList")
     public ActionResult<PageListVO<Map<String, Object>>> listStatement(@RequestBody KcgFinancePagination pagination) {
@@ -151,4 +163,47 @@ public class KcgFinanceController {
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
         return ActionResult.success(vo);
     }
+
+    @Operation(summary = "删除销售发票")
+    @DeleteMapping("/invoice/{id}")
+    public ActionResult<Object> deleteInvoice(@PathVariable("id") String id) {
+        financeService.deleteInvoice(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除销售发票")
+    @DeleteMapping("/invoice/batchRemove")
+    public ActionResult<Object> batchDeleteInvoice(@RequestBody List<String> ids) {
+        financeService.batchDeleteInvoice(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除 Credit Memo")
+    @DeleteMapping("/creditMemo/{id}")
+    public ActionResult<Object> deleteCreditMemo(@PathVariable("id") String id) {
+        financeService.deleteCreditMemo(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除 Credit Memo")
+    @DeleteMapping("/creditMemo/batchRemove")
+    public ActionResult<Object> batchDeleteCreditMemo(@RequestBody List<String> ids) {
+        financeService.batchDeleteCreditMemo(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除客户结算单")
+    @DeleteMapping("/statement/{id}")
+    public ActionResult<Object> deleteStatement(@PathVariable("id") String id) {
+        financeService.deleteStatement(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除客户结算单")
+    @DeleteMapping("/statement/batchRemove")
+    public ActionResult<Object> batchDeleteStatement(@RequestBody List<String> ids) {
+        financeService.batchDeleteStatement(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

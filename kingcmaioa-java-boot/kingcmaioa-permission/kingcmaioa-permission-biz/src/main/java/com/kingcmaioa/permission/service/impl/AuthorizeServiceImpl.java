@@ -222,8 +222,12 @@ public class AuthorizeServiceImpl extends SuperServiceImpl<AuthorizeMapper, Auth
         if (!isAdmin) {
             //获取用户所有权限
             List<String> objectIds = new ArrayList<>();
-            List<String> positionIds = userInfo.getPositionIds();
-            List<String> roleIds = roleMapper.getListByIds(userInfo.getRoleIds())
+            // positionIds/roleIds 在登录后 CurrentUser 灌入前可能为 null，直接 addAll 会 NPE，导致应用中心空白
+            List<String> positionIds = userInfo.getPositionIds() == null ? Collections.emptyList()
+                    : userInfo.getPositionIds();
+            List<String> rawRoleIds = userInfo.getRoleIds() == null ? Collections.emptyList()
+                    : userInfo.getRoleIds();
+            List<String> roleIds = roleMapper.getListByIds(rawRoleIds)
                     .stream()
                     .filter(t -> !PermissionConst.ORGANIZE.equals(t.getType()))
                     .map(RoleEntity::getId)

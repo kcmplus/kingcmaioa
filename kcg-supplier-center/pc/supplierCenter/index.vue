@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
+import { useRoute } from 'vue-router';
 import { DownOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import { useMessage, usePermission } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
@@ -37,27 +38,18 @@ import {
 
 defineOptions({ name: 'KcgSupplierCenter' });
 
+const route = useRoute();
 const { createMessage, createConfirm } = useMessage();
 /** 按钮权限：与菜单 base_module_button.f_en_code 对应，可在角色权限里勾选 */
 const { hasBtnP } = usePermission();
-
-/** 本页用到的全部按钮编码，用于判断权限数据是否已下发 */
-const ALL_BTN_CODES = [
-  'btn_detail', 'btn_edit', 'btn_remove', 'btn_add', 'btn_import', 'btn_export',
-  'btn_submit', 'btn_audit', 'btn_withdraw', 'btn_suspend', 'btn_restore', 'btn_reapply', 'btn_terminate',
-  'btn_batchSubmit', 'btn_batchAudit', 'btn_batchWithdraw', 'btn_batchSuspend',
-  'btn_batchRestore', 'btn_batchReapply', 'btn_batchTerminate', 'btn_batchRemove',
-];
+/** 资源管理数据权限：传当前菜单 ID，后端按权限集合勾选的方案过滤 */
+const menuId = computed(() => String((route.meta as any)?.modelId || (route.meta as any)?.id || '').trim());
 
 /**
- * 该菜单是否下发了按钮权限。
- * 未下发（菜单未配 base_module_button / 角色未授权）时按「全部可见」处理，
- * 避免「修改、审核」等按钮因权限数据缺失而整体不显示；
- * 一旦配置了任意一个按钮权限，则严格按逐个编码校验。
+ * 严格按 hasBtnP 校验。
+ * 旧逻辑「用户一个编码都没有时全部可见」会导致：没配删除权限时反而能看到并操作删除。
  */
-const btnAuthEnabled = computed(() => ALL_BTN_CODES.some((code) => hasBtnP(code)));
 function btn(code: string) {
-  if (!btnAuthEnabled.value) return true;
   return hasBtnP(code);
 }
 
@@ -266,6 +258,7 @@ function baseParams() {
     supplierType: query.supplierType || undefined,
     qualification: query.qualification || undefined,
     owner: query.owner || undefined,
+    menuId: menuId.value || undefined,
     currentPage: query.currentPage,
     pageSize: query.pageSize,
   };
@@ -335,6 +328,10 @@ function onDetail(row: any) { openDetailPopup(true, { id: pickId(row), record: {
 function onDetailEdit(data: { id?: string; record?: Recordable }) {
   closeDetailPopup();
   openFormPopup(true, { id: data.id, record: data.record });
+}
+function onDetailAudit(data: { id?: string; record?: Recordable; result?: 'pass' | 'reject' }) {
+  closeDetailPopup();
+  onAudit(data.record || { id: data.id }, data.result || 'pass');
 }
 function onDelete(row: any) {
   createConfirm({
@@ -534,11 +531,11 @@ const auditRow = ref<any>(null);
 const auditMode = ref<'single' | 'batch'>('single');
 const auditBatchIds = ref<string[]>([]);
 
-function onAudit(row: any) {
+function onAudit(row: any, result: 'pass' | 'reject' = 'pass') {
   auditMode.value = 'single';
   auditRow.value = row;
   auditBatchIds.value = [];
-  auditResult.value = 'pass';
+  auditResult.value = result;
   auditComment.value = '';
   openAuditModal(true);
 }
@@ -696,7 +693,7 @@ onMounted(() => { loadFilterDicts(); loadData(); });
     </div>
 
     <Form @register="registerForm" @reload="loadData" @open-change="onFormOpenChange" />
-    <Detail @register="registerDetail" @edit="onDetailEdit" @open-change="onDetailOpenChange" />
+    <Detail @register="registerDetail" @edit="onDetailEdit" @audit="onDetailAudit" @open-change="onDetailOpenChange" />
 
     <BasicModal
       @register="registerAuditModal"

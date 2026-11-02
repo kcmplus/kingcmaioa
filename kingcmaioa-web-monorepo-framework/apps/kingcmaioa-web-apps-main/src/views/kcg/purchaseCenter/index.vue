@@ -20,6 +20,8 @@ import { useMessage } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import {
   approvePass,
+  batchDelete,
+  del,
   getInfo,
   getKpi,
   getList,
@@ -28,6 +30,7 @@ import {
   markArriveDomestic,
   submitApprove,
 } from '#/api/kcg/purchaseCenter';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { createFromClueOrders } from '#/api/kcg/purchaseCenter';
 import Detail from './Detail.vue';
 import LogisticsFlowModal from './LogisticsFlowModal.vue';
@@ -49,6 +52,7 @@ import { printPurchaseOrder, printPurchaseOrders } from './helper/printOrder';
 defineOptions({ name: 'KcgPurchaseCenter' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
 const total = ref(0);
@@ -149,6 +153,7 @@ function rowActions(row: Recordable) {
   }
   // closed: 仅查看
   more.push({ key: 'print', label: '打印' });
+  if (btn('btn_remove')) more.push({ key: 'delete', label: '删除', danger: true });
   return { primary, more };
 }
 
@@ -283,6 +288,22 @@ function runWithConfirm(title: string, content: string, fn: () => Promise<void>)
   });
 }
 
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条采购单？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+      loadKpi();
+    },
+  });
+}
+
 async function handleAction(key: string, row: Recordable) {
   const id = pickId(row);
   switch (key) {
@@ -306,6 +327,15 @@ async function handleAction(key: string, row: Recordable) {
       runWithConfirm('审批通过', `确认通过采购单 ${row.poNo || ''}？通过后进入待发货。`, async () => {
         await approvePass(id);
         createMessage.success('审批通过');
+      });
+      break;
+    case 'delete':
+      runWithConfirm('删除采购单', `确认删除采购单 ${row.poNo || ''}？删除后不可恢复。`, async () => {
+        await del(id);
+        createMessage.success('已删除');
+        selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+        loadData();
+        loadKpi();
       });
       break;
     case 'invalidate':
@@ -485,6 +515,7 @@ watch(
     <div class="pc-head">
       <div class="pc-title">采购单</div>
       <div class="pc-head-actions">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="onExport"><ExportOutlined /> 批量导出</a-button>
         <a-button @click="onPrintSelected"><PrinterOutlined /> 打印采购单</a-button>
         <a-button @click="onFieldSetting"><SettingOutlined /> 字段设置</a-button>

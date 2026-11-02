@@ -4,26 +4,24 @@ import { useRoute, useRouter } from 'vue-router';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import KcgListPager from '../../_shared/KcgListPager.vue';
-import { printReturn } from '../../_shared/kcgPrint';
+import { exportReturnPdf, printReturn } from '../../_shared/kcgPrint';
 import { getCreditMemoDetail } from '#/api/kcg/finance';
 import CreditMemoDetail from '../../finance/creditMemo/CreditMemoDetail.vue';
-import {
-  createReturn,
-  getReturnDetail,
-  getReturnList,
-  getSoDetail,
-  getSoList,
-  inspectReturn,
-} from '#/api/kcg/storeSales';
+import { createReturn, getReturnDetail, getReturnList, getSoDetail, getSoList, inspectReturn,  deleteReturn, batchDeleteReturn } from '#/api/kcg/storeSales';
 
 defineOptions({ name: 'KcgStoreReturn' });
 
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const detail = reactive<Recordable>({ rtn: {}, lines: [] as Recordable[] });
 const createForm = reactive({
@@ -58,12 +56,18 @@ const columns = [
   { title: '申请数量', dataIndex: 'totalQty', key: 'totalQty', width: 90 },
   { title: '验收结果', key: 'status', width: 100 },
   { title: 'Credit Memo', dataIndex: 'creditMemoNo', key: 'creditMemoNo', width: 140 },
-  { title: '操作', key: 'action', width: 100, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ];
 
 function printReturnDoc() {
   if (!detail.rtn?.rtnNo) return;
   printReturn({ rtn: detail.rtn, lines: detail.lines || [] });
+}
+
+function exportReturnDoc() {
+  if (!detail.rtn?.rtnNo) return;
+  exportReturnPdf({ rtn: detail.rtn, lines: detail.lines || [] });
+  createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
 }
 
 function unwrap(res: any) {
@@ -178,7 +182,10 @@ function goDelivery(record: Recordable) {
   const id = record?.deliveryId || detail.rtn?.deliveryId;
   const no = record?.deliveryNo || detail.rtn?.deliveryNo;
   if (!id && !no) return;
-  router.push({ path: '/kcg/storeMgmt/delivery/index', query: id ? { id } : { no } });
+  router.push({
+    path: '/kcg/storeMgmt/delivery/index',
+    query: id ? { deliveryId: id } : { deliveryNo: no },
+  });
 }
 
 function goInvoice(record: Recordable) {
@@ -212,6 +219,40 @@ watch(
     if (route.query.id || route.query.no) openFromQuery();
   },
 );
+
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteReturn(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteReturn([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
 
 onMounted(async () => {
   await loadData();
@@ -256,7 +297,8 @@ onMounted(async () => {
           ]"
         />
         <div class="kcg-filter-actions">
-          <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
           <a-button @click="onReset">重置</a-button>
         </div>
       </div>
@@ -264,7 +306,7 @@ onMounted(async () => {
 
     <div class="kcg-table-card">
       <div class="kcg-table-scroll">
-      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle">
+      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'rtnNo'">
             <a class="kcg-link" @click.prevent="showDetail(record)">{{ record.rtnNo || '—' }}</a>
@@ -287,6 +329,7 @@ onMounted(async () => {
           <template v-else-if="column.key === 'action'">
             <div class="kcg-ops">
               <a @click.prevent="showDetail(record)">详情</a>
+            <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
             </div>
           </template>
         </template>
@@ -347,7 +390,8 @@ onMounted(async () => {
         <span class="kcg-status" :class="`st-${detail.rtn.status || 'draft'}`">
           {{ statusMap[detail.rtn.status] || detail.rtn.status }}
         </span>
-        <a-button size="small" style="margin-left: auto" @click="printReturnDoc">打印售后单</a-button>
+        <a-button size="small" style="margin-left: auto" @click="printReturnDoc">打印退货单</a-button>
+        <a-button size="small" @click="exportReturnDoc">导出 PDF</a-button>
       </div>
       <a-descriptions bordered size="small" :column="2">
         <a-descriptions-item label="退货单号">{{ detail.rtn.rtnNo }}</a-descriptions-item>

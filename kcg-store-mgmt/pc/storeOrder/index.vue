@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 
 import {
@@ -21,10 +22,10 @@ import {
 } from '@ant-design/icons-vue';
 
 import { getCreditMemoDetail } from '#/api/kcg/finance';
-import { auditSo, createReturn, getMyStores, getSalesStaff, getSoDetail, getSoKpi, getSoList } from '#/api/kcg/storeSales';
+import { auditSo, createReturn, getMyStores, getSalesStaff, getSoDetail, getSoKpi, getSoList, deleteSo, batchDeleteSo } from '#/api/kcg/storeSales';
 
 import KcgListPager from '../../_shared/KcgListPager.vue';
-import { exportDeliveryWord, printDelivery, printInvoice, printPickList, printReturn } from '../../_shared/kcgPrint';
+import { exportDeliveryPdf, printDelivery, printInvoice, printPickList, printReturn } from '../../_shared/kcgPrint';
 import CreditMemoDetail from '../../finance/creditMemo/CreditMemoDetail.vue';
 import { lb, storePhotoSrc, tradeMap } from '../helper/labels';
 
@@ -33,10 +34,14 @@ defineOptions({ name: 'KcgStoreOrder' });
 const router = useRouter();
 const route = useRoute();
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const auditing = ref(false);
 const stores = ref<Recordable[]>([]);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const detail = reactive<Recordable>({
   so: {},
@@ -510,10 +515,10 @@ function openRelatedDocPage(tab: Recordable) {
   let query: Recordable = {};
   if (tab.kind === 'out' && d.out?.out?.id) {
     path = '/kcg/storeMgmt/salesOut/index';
-    query = { id: d.out.out.id };
+    query = { outId: d.out.out.id };
   } else if (tab.kind === 'delivery' && d.delivery?.delivery?.id) {
     path = '/kcg/storeMgmt/delivery/index';
-    query = { id: d.delivery.delivery.id };
+    query = { deliveryId: d.delivery.delivery.id };
   } else if (tab.kind === 'invoice' && d.invoice?.invoice?.id) {
     path = '/kcg/finance/invoice/index';
     query = { id: d.invoice.invoice.id };
@@ -756,13 +761,14 @@ function printDeliveryDoc() {
 function exportDeliveryDoc() {
   const delivery = docs.value.delivery;
   if (!delivery?.delivery) return;
-  exportDeliveryWord({
+  exportDeliveryPdf({
     delivery: delivery.delivery,
     lines: delivery.lines || [],
     company: docs.value.company,
     store: docs.value.store,
     invoice: docs.value.invoice?.invoice,
   });
+  createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
 }
 
 function printInvoiceDoc() {
@@ -793,13 +799,13 @@ async function openCmDetail(cmId: string) {
 function goPick() {
   const outId = docs.value.out?.out?.id;
   closeDetail();
-  router.push({ path: '/kcg/storeMgmt/salesOut/index', query: outId ? { id: outId } : {} });
+  router.push({ path: '/kcg/storeMgmt/salesOut/index', query: outId ? { outId } : {} });
 }
 
 function goDelivery() {
   const deliveryId = docs.value.delivery?.delivery?.id;
   closeDetail();
-  router.push({ path: '/kcg/storeMgmt/delivery/index', query: deliveryId ? { id: deliveryId } : {} });
+  router.push({ path: '/kcg/storeMgmt/delivery/index', query: deliveryId ? { deliveryId } : {} });
 }
 
 function openAfterSales() {
@@ -933,6 +939,40 @@ watch(
   },
 );
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteSo(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteSo([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(async () => {
   await loadStaff();
   await loadStores();
@@ -1063,7 +1103,8 @@ onMounted(async () => {
           <template #prefix><SearchOutlined /></template>
         </a-input>
         <div class="kcg-filter-actions">
-          <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
           <a-button @click="onReset">重置</a-button>
         </div>
       </div>
@@ -1072,7 +1113,7 @@ onMounted(async () => {
     <div class="kcg-table-card">
       <div v-if="currentStore" class="kcg-table-title">{{ currentStore.storeName }} 的订单</div>
       <div class="kcg-table-scroll">
-        <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle">
+        <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'creatorTime'">{{ fmtDate(record.creatorTime) }}</template>
             <template v-else-if="column.key === 'ordererName'">{{ record.ordererName || '—' }}</template>
@@ -1126,7 +1167,8 @@ onMounted(async () => {
                 <a v-if="record.status === 'pending_audit'" @click.prevent="showDetail(record)">审核</a>
                 <a v-if="record.status === 'pending_ship'" @click.prevent="showDetail(record)">出库</a>
                 <a v-if="['shipped', 'completed'].includes(record.status)" @click.prevent="showDetail(record)"> 售后 </a>
-              </div>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
+            </div>
             </template>
           </template>
         </a-table>
@@ -1295,7 +1337,7 @@ onMounted(async () => {
                   <a @click.prevent="openRelatedFromDetail(record)">详情</a>
                   <a v-if="record.kind === 'pick'" @click.prevent="printPick">打印一式两份</a>
                   <a v-if="record.kind === 'delivery'" @click.prevent="printDeliveryDoc">打印送货单</a>
-                  <a v-if="record.kind === 'delivery'" @click.prevent="exportDeliveryDoc">导出 Word</a>
+                  <a v-if="record.kind === 'delivery'" @click.prevent="exportDeliveryDoc">导出 PDF</a>
                   <a v-if="record.kind === 'invoice'" @click.prevent="printInvoiceDoc">打印发票</a>
                   <a v-if="record.kind === 'return'" @click.prevent="printReturnDoc(record.raw)">打印售后单</a>
                   <a v-if="record.kind === 'return' && record.cmId" @click.prevent="openCmDetail(record.cmId)">查看贷项单</a>

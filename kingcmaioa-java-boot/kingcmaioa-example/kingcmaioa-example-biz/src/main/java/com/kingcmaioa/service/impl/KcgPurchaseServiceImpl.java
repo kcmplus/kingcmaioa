@@ -2081,4 +2081,17 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         }
         return out;
     }
+
+    @Override
+    @DSTransactional
+    public void deleteClueOrder(String id) {
+        clueOrderHelper.delete(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteClueOrders(List<String> ids) {
+        clueOrderHelper.batchDelete(ids);
+    }
+
 }

@@ -13,4 +13,6 @@ public class KcgSmCreditPagination extends Pagination {
     private String status;
     private String storeId;
     private String companyId;
+    /** 按客户筛选：匹配门店 customerId 关联的授信申请 */
+    private String customerId;
 }

@@ -11,7 +11,10 @@ import com.kingcmaioa.util.JsonUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import com.kingcmaioa.constant.MsgCode;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -80,4 +83,19 @@ public class KcgDomesticStockController {
     public ActionResult<Map<String, Object>> outbound(@RequestBody Map<String, Object> body) {
         return ActionResult.success(kcgDomesticStockService.outboundStub(body));
     }
+
+    @Operation(summary = "删除")
+    @DeleteMapping("/{id}")
+    public ActionResult<Object> delete(@PathVariable("id") String id) {
+        kcgDomesticStockService.delete(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除")
+    @DeleteMapping("/batchRemove")
+    public ActionResult<Object> batchDelete(@RequestBody List<String> ids) {
+        kcgDomesticStockService.batchDelete(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

@@ -2,6 +2,7 @@ package com.kingcmaioa.service.impl;
 
 import com.baomidou.dynamic.datasource.annotation.DSTransactional;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.kingcmaioa.entity.KcgOverseasStockEntity;
@@ -19,6 +20,7 @@ import com.kingcmaioa.entity.KcgStoreSoEntity;
 import com.kingcmaioa.entity.KcgStoreSoLineEntity;
 import com.kingcmaioa.entity.KcgWarehouseEntity;
 import com.kingcmaioa.entity.KcgCreditMemoEntity;
+import com.kingcmaioa.mapper.KcgDocNoSeqMapper;
 import com.kingcmaioa.mapper.KcgOverseasStockMapper;
 import com.kingcmaioa.mapper.KcgProductMapper;
 import com.kingcmaioa.mapper.KcgSmCompanyMapper;
@@ -80,6 +82,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
     private final KcgFinanceService financeService;
     private final UserService userService;
     private final KcgDataScopeService dataScopeService;
+    private final KcgDocNoSeqMapper docNoSeqMapper;
 
     @Override
     public List<Map<String, Object>> myStores(boolean onlyMine, String ownerId) {
@@ -835,19 +838,22 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             throw new IllegalArgumentException("仅待拣货出库单可确认");
         }
         // NEW-20261027-01：状态原子抢占，避免同一出库单并发确认撞发票号
+        // 注意：实体字段多为 FieldStrategy.ALWAYS，禁止用空实体 update()，否则会把 outNo/仓/门店等刷成 null
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
-        KcgStoreOutEntity claim = new KcgStoreOutEntity();
-        claim.setStatus("shipping");
-        claim.setLastModifyTime(now);
-        claim.setLastModifyUserId(userId);
-        QueryWrapper<KcgStoreOutEntity> claimQw = new QueryWrapper<>();
-        claimQw.eq("f_id", id).eq("status", "pending_pick");
-        int claimed = outMapper.update(claim, claimQw);
+        UpdateWrapper<KcgStoreOutEntity> claimUw = new UpdateWrapper<>();
+        claimUw.eq("f_id", id).eq("status", "pending_pick")
+                .set("status", "shipping")
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", userId);
+        int claimed = outMapper.update(null, claimUw);
         if (claimed <= 0) {
             throw new IllegalArgumentException("出库单已被确认或状态已变更，请刷新后重试");
         }
         out = outMapper.selectById(id);
+        if (out == null || StringUtil.isEmpty(out.getOutNo())) {
+            throw new IllegalArgumentException("出库单数据异常，请刷新后重试");
+        }
         QueryWrapper<KcgStoreOutLineEntity> qw = new QueryWrapper<>();
         qw.eq("outId", id);
         List<KcgStoreOutLineEntity> lines = outLineMapper.selectList(qw);
@@ -1200,17 +1206,17 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
         // NEW-20261027-01：验收状态原子抢占，避免并发验收撞贷项号
-        KcgStoreReturnEntity claim = new KcgStoreReturnEntity();
-        claim.setStatus(reject ? "rejected" : "inspecting");
-        claim.setInspectUser(userId);
-        claim.setInspectUserId(userId);
-        claim.setInspectTime(now);
-        claim.setInspectResult(body != null ? str(body.get("inspectResult")) : null);
-        claim.setLastModifyTime(now);
-        claim.setLastModifyUserId(userId);
-        QueryWrapper<KcgStoreReturnEntity> claimQw = new QueryWrapper<>();
-        claimQw.eq("f_id", id).eq("status", "pending_inspect");
-        int claimed = returnMapper.update(claim, claimQw);
+        // 注意：实体字段多为 FieldStrategy.ALWAYS，禁止用空实体 update()，否则会把单号/门店等刷成 null
+        UpdateWrapper<KcgStoreReturnEntity> claimUw = new UpdateWrapper<>();
+        claimUw.eq("f_id", id).eq("status", "pending_inspect")
+                .set("status", reject ? "rejected" : "inspecting")
+                .set("inspectUser", userId)
+                .set("inspectUserId", userId)
+                .set("inspectTime", now)
+                .set("inspectResult", body != null ? str(body.get("inspectResult")) : null)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", userId);
+        int claimed = returnMapper.update(null, claimUw);
         if (claimed <= 0) {
             throw new IllegalArgumentException("退货单已被验收或状态已变更，请刷新后重试");
         }
@@ -1351,14 +1357,44 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
     }
 
     /**
-     * NEW-20261027-01：同前缀串行分配单号；配合 Mapper FOR UPDATE 降低并发撞号。
+     * NEW-20261027-01：优先用序列表原子递增；失败时回退 JVM 同步 + 业务表 MAX（不加 FOR UPDATE，避免死锁）。
      */
     private String nextNo(String prefixHead, String maxHintPrefix) {
         String ym = new SimpleDateFormat("yyyyMM").format(new Date());
         String prefix = prefixHead + ym + "-";
+        int hintSeq = parseDocSeq(maxHintPrefix, prefix, prefixHead, ym);
+        try {
+            docNoSeqMapper.ensurePrefix(prefix);
+            if (hintSeq > 0) {
+                docNoSeqMapper.raiseTo(prefix, hintSeq);
+            }
+            // 锁内再读业务表最大号，防止序列落后
+            String freshMax = null;
+            if ("SO-".equals(prefixHead)) {
+                freshMax = soMapper.findMaxSoNoByPrefix(prefix);
+            } else if ("OUT-".equals(prefixHead)) {
+                freshMax = outMapper.findMaxOutNoByPrefix(prefix);
+            } else if ("PL-".equals(prefixHead)) {
+                freshMax = deliveryMapper.findMaxDeliveryNoByPrefix(prefix);
+            } else if ("RTN-".equals(prefixHead)) {
+                freshMax = returnMapper.findMaxRtnNoByPrefix(prefix);
+            }
+            int freshSeq = parseDocSeq(freshMax, prefix, prefixHead, ym);
+            if (freshSeq > 0) {
+                docNoSeqMapper.raiseTo(prefix, freshSeq);
+            }
+            int bumped = docNoSeqMapper.bump(prefix);
+            if (bumped > 0) {
+                long seq = docNoSeqMapper.lastInsertId();
+                if (seq > 0) {
+                    return prefix + String.format("%04d", seq);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("[KcgDocNo] 序列表不可用，回退同步分配 prefix={}: {}", prefix, ex.getMessage());
+        }
         synchronized (("KCG-DOCNO-" + prefix).intern()) {
             String max = maxHintPrefix;
-            // 锁内再读一次最新号，避免并发读到同一 MAX
             if ("SO-".equals(prefixHead)) {
                 max = soMapper.findMaxSoNoByPrefix(prefix);
             } else if ("OUT-".equals(prefixHead)) {
@@ -1368,25 +1404,32 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             } else if ("RTN-".equals(prefixHead)) {
                 max = returnMapper.findMaxRtnNoByPrefix(prefix);
             }
-            int seq = 1;
-            if (StringUtil.isNotEmpty(max) && max.startsWith(prefix)) {
-                try {
-                    seq = Integer.parseInt(max.substring(prefix.length())) + 1;
-                } catch (Exception ignored) {
-                    seq = 1;
-                }
-            } else if (StringUtil.isNotEmpty(max) && max.startsWith(prefixHead + ym)) {
-                try {
-                    int idx = max.lastIndexOf('-');
-                    if (idx > 0) {
-                        seq = Integer.parseInt(max.substring(idx + 1)) + 1;
-                    }
-                } catch (Exception ignored) {
-                    seq = 1;
-                }
+            int seq = parseDocSeq(max, prefix, prefixHead, ym) + 1;
+            if (seq <= 0) {
+                seq = 1;
             }
             return prefix + String.format("%04d", seq);
         }
+    }
+
+    private static int parseDocSeq(String max, String prefix, String prefixHead, String ym) {
+        if (StringUtil.isEmpty(max)) {
+            return 0;
+        }
+        try {
+            if (max.startsWith(prefix)) {
+                return Integer.parseInt(max.substring(prefix.length()));
+            }
+            if (max.startsWith(prefixHead + ym)) {
+                int idx = max.lastIndexOf('-');
+                if (idx > 0) {
+                    return Integer.parseInt(max.substring(idx + 1));
+                }
+            }
+        } catch (Exception ignored) {
+            return 0;
+        }
+        return 0;
     }
 
     private Map<String, KcgProductEntity> loadProductsByStock(List<KcgOverseasStockEntity> rows) {
@@ -1528,4 +1571,89 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         }
         return sum;
     }
+
+    @Override
+    @DSTransactional
+    public void deleteSo(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        soLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgStoreSoLineEntity>().eq("soId", id));
+        soMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteSo(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteSo(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteOut(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        outLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgStoreOutLineEntity>().eq("outId", id));
+        outMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteOut(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteOut(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteDelivery(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        deliveryLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgStoreDeliveryLineEntity>().eq("deliveryId", id));
+        deliveryMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteDelivery(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteDelivery(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteReturn(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        returnLineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.QueryWrapper<KcgStoreReturnLineEntity>().eq("rtnId", id));
+        returnMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteReturn(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteReturn(id);
+        }
+    }
+
 }

@@ -871,4 +871,27 @@ public class KcgDomesticInboundServiceImpl
         String productName;
         BigDecimal unitPrice;
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        lineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KcgDomesticInboundLineEntity>()
+                .eq(KcgDomesticInboundLineEntity::getInboundId, id));
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            delete(id);
+        }
+    }
+
 }

@@ -335,4 +335,27 @@ public class KcgInboundExceptionServiceImpl
     private static String nzStr(String a, String b) {
         return StringUtil.isNotEmpty(a) ? a : (b == null ? "" : b);
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        lineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KcgInboundExceptionLineEntity>()
+                .eq(KcgInboundExceptionLineEntity::getExceptionId, id));
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            delete(id);
+        }
+    }
+
 }

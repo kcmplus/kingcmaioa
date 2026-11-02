@@ -34,6 +34,10 @@ export function generateStatement(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/statement/generate`, data });
 }
 
+export function previewStatement(data: Recordable) {
+  return defHttp.post({ url: `${Prefix}/statement/preview`, data });
+}
+
 export function getStatementList(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/statement/getList`, data });
 }
@@ -48,4 +52,23 @@ export function updateStatementStatus(id: string, status: string) {
 
 export function getCreditExposure(companyId: string) {
   return defHttp.get({ url: `${Prefix}/creditExposure`, params: { companyId } });
+}
+
+export function deleteInvoice(id: string) {
+  return defHttp.delete({ url: `${Prefix}/invoice/${id}` });
+}
+export function batchDeleteInvoice(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/invoice/batchRemove`, data: ids });
+}
+export function deleteCreditMemo(id: string) {
+  return defHttp.delete({ url: `${Prefix}/creditMemo/${id}` });
+}
+export function batchDeleteCreditMemo(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/creditMemo/batchRemove`, data: ids });
+}
+export function deleteStatement(id: string) {
+  return defHttp.delete({ url: `${Prefix}/statement/${id}` });
+}
+export function batchDeleteStatement(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/statement/batchRemove`, data: ids });
 }

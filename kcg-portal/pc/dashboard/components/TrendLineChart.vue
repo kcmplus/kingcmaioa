@@ -19,9 +19,9 @@ const { renderEcharts } = useEcharts(chartRef);
 function render() {
   const empty = !props.dates?.length;
   renderEcharts({
-    color: ['#7367F0', '#00CFE8', '#28C76F'],
-    tooltip: { trigger: 'axis' },
-    legend: { data: ['采购单', '国内入库', '销售单'], top: 0 },
+    color: ['#3476AE', '#3F9B79', '#B96855'],
+    tooltip: { trigger: 'axis', axisPointer: { type: 'line', lineStyle: { color: '#9cb2ba' } } },
+    legend: { data: ['采购新增', '国内入库新增', '销售新增'], top: 0, textStyle: { color: '#6e808c', fontSize: 11 } },
     grid: { left: 12, right: 12, top: 40, bottom: 8, containLabel: true },
     xAxis: {
       type: 'category',

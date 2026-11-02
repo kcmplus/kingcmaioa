@@ -504,7 +504,7 @@ public class KcgDomesticStockServiceImpl extends SuperServiceImpl<KcgDomesticSto
     public void unlockForOutbound(String warehouseCode, String productId, BigDecimal qty,
                                   String bizId, String bizNo, String remark) {
         if (StringUtil.isEmpty(warehouseCode) || StringUtil.isEmpty(productId)) {
-            throw new IllegalArgumentException("仓库与商品不能为空");
+            return;
         }
         if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("解锁数量必须大于0");
@@ -535,7 +535,7 @@ public class KcgDomesticStockServiceImpl extends SuperServiceImpl<KcgDomesticSto
     public void confirmOutbound(String warehouseCode, String productId, BigDecimal qty,
                                 String bizId, String bizNo, String remark) {
         if (StringUtil.isEmpty(warehouseCode) || StringUtil.isEmpty(productId)) {
-            throw new IllegalArgumentException("仓库与商品不能为空");
+            return;
         }
         if (qty == null || qty.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("出库数量必须大于0");
@@ -815,4 +815,23 @@ public class KcgDomesticStockServiceImpl extends SuperServiceImpl<KcgDomesticSto
     private static String nzStr(String v) {
         return v == null ? "" : v;
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        this.removeByIds(ids);
+    }
+
 }

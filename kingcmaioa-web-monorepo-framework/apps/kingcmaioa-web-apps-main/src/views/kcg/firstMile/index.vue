@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { computed, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import {
@@ -12,16 +12,9 @@ import {
 } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
-import {
-  cancelFirstMile,
-  confirmInbound,
-  getKpi,
-  getList,
-  markArrive,
-  markPacked,
-  markShip,
-} from '#/api/kcg/firstMile';
+import { cancelFirstMile, confirmInbound, getKpi, getList, markArrive, markPacked, markShip, del, batchDelete } from '#/api/kcg/firstMile';
 import { warehouseOptions } from '#/api/kcg/warehouseMgmt';
 import Create from './Create.vue';
 import Detail from './Detail.vue';
@@ -32,8 +25,12 @@ defineOptions({ name: 'KcgFirstMile' });
 
 const router = useRouter();
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const activeStatus = ref('all');
 const panel = ref<'list' | 'create' | 'detail'>('list');
@@ -248,6 +245,10 @@ async function submitShip() {
 
 function doAction(key: string, row: Recordable) {
   const id = pickId(row);
+  if (key === 'delete') {
+    onDelete(row);
+    return;
+  }
   if (key === 'detail') {
     goDetail(row);
     return;
@@ -322,7 +323,46 @@ function rowActions(row: Recordable) {
   } else if (st === 'arrived') {
     acts.push({ key: 'inbound', label: '办理入库验收', tone: 'success' });
   }
+  if (btn('btn_remove')) {
+    acts.push({ key: 'delete', label: '删除', tone: 'danger' });
+  }
   return acts;
+}
+
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await del(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadList();
+      loadKpi();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDelete([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadList();
+      loadKpi();
+    },
+  });
 }
 
 onMounted(async () => {
@@ -383,6 +423,7 @@ onMounted(async () => {
           show-search
           option-filter-prop="label"
         />
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" @click="onSearch">
           <SearchOutlined /> 查询
         </a-button>
@@ -400,7 +441,7 @@ onMounted(async () => {
         row-key="id"
         size="middle"
         :scroll="{ x: 1200 }"
-      >
+       :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'shipNo'">
             <a @click="goDetail(record)">{{ record.shipNo }}</a>

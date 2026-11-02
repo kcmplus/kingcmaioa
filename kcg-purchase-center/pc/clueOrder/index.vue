@@ -1,12 +1,13 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 /**
  * 需求单列表 — 勾选已通过且未完全采购的需求单，进入按供应商创建采购单
  */
 import { computed, onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useGo, useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { usePopup } from '@kingcmaioa/ui/popup';
-import { clueAudit, clueList } from '#/api/kcg/purchaseCenter';
+import { clueAudit, clueList, deleteClueOrder, batchDeleteClueOrders } from '#/api/kcg/purchaseCenter';
 import ProductDetail from '#/views/kcg/productCenter/Detail.vue';
 import Detail from './Detail.vue';
 import CreateFromClue from './CreateFromClue.vue';
@@ -16,7 +17,9 @@ import KcgListPager from '../_shared/KcgListPager.vue';
 defineOptions({ name: 'KcgClueOrderList' });
 
 const SELECT_KEY = 'kcg_clue_po_select';
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const go = useGo();
 const route = useRoute();
 const router = useRouter();
@@ -54,7 +57,7 @@ const columns = [
   { title: '未采购量', key: 'remainQty', width: 100 },
   { title: '审核状态', key: 'status', width: 90 },
   { title: '采购状态', key: 'buyStatus', width: 100 },
-  { title: '操作', key: 'action', width: 100, fixed: 'right' as const },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' as const },
 ];
 
 const selectedRows = computed(() =>
@@ -301,6 +304,40 @@ function tryOpenCreateFromPool() {
   }
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteClueOrder(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteClueOrders([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(() => {
   if (!tryOpenCreateFromPool()) loadData();
 });
@@ -392,6 +429,7 @@ watch(
         />
       </div>
       <div class="cl-f-actions">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" @click="onSearch">查询</a-button>
         <a-button @click="onReset">重置</a-button>
       </div>
@@ -440,6 +478,7 @@ watch(
           </template>
           <template v-else-if="column.key === 'action'">
             <a class="cl-link" @click="onDetail(record)">详情</a>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
           </template>
         </template>
       </a-table>

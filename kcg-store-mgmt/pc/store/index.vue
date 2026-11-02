@@ -1,16 +1,22 @@
 <script lang="ts" setup>
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getStoreList, getStoreStats } from '#/api/kcg/storeMgmt';
+import { useMessage } from '@kingcmaioa/hooks';
+import { batchDeleteStore, deleteStore, getStoreList, getStoreStats } from '#/api/kcg/storeMgmt';
 import { accountMap, creditMap, lb, storePhotoSrc, tradeMap } from '../helper/labels';
 import KcgListPager from '../../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgStoreProfileList' });
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 
 const router = useRouter();
 const route = useRoute();
 const loading = ref(false);
 const list = ref<any[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const stats = reactive({ total: 0, profile: 0, auditing: 0, tradeable: 0 });
 
@@ -37,7 +43,7 @@ const columns = [
   { title: '开户状态', key: 'accountStatus', width: 90 },
   { title: '授信状态', key: 'creditStatus', width: 90 },
   { title: '交易方式', key: 'tradeMethod', width: 110 },
-  { title: '下一步', key: 'next', width: 120, fixed: 'right' as const },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' as const },
 ];
 
 function unwrapList(res: any) {
@@ -123,6 +129,40 @@ function syncQueryFromRoute(force = false) {
   return true;
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteStore(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteStore([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(() => {
   loadStats();
   syncQueryFromRoute(true);
@@ -149,6 +189,7 @@ watch(
         <a-input v-model:value="query.keyword" allow-clear placeholder="名称 / 编号 / 城市" style="width: 240px" @press-enter="loadData" />
         <a-select v-model:value="query.accountStatus" allow-clear placeholder="开户状态" :options="accountOpts" style="width: 150px" />
         <a-select v-model:value="query.creditStatus" allow-clear placeholder="授信状态" :options="creditOpts" style="width: 150px" />
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" class="vx-primary" @click="() => { query.currentPage = 1; loadData(); }">查询</a-button>
         <a-tag v-if="query.customerId" closable color="purple" @close="() => { query.customerId = undefined; loadData(); }">按客户筛选中</a-tag>
         <a-tag v-if="query.companyId" closable color="blue" @close="() => { query.companyId = undefined; loadData(); }">按客户公司筛选中</a-tag>
@@ -171,9 +212,20 @@ watch(
     </div>
 
     <div class="vx-card">
-      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false">
+      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'storeNo'">
+          <template v-if="column.key === 'action'">
+            <a-space :size="8">
+              <a class="vx-link" @click="router.push(nextOf(record).path)">{{ nextOf(record).text }}</a>
+              <a
+                v-if="nextOf(record).text !== '详情'"
+                class="vx-link"
+                @click="router.push(`/kcg/storeMgmt/store/detail?id=${record.id}`)"
+              >详情</a>
+              <a v-if="btn('btn_remove')" style="color:#dc2626" @click.prevent="onDelete(record)">删除</a>
+            </a-space>
+          </template>
+          <template v-else-if="column.key === 'storeNo'">
             <a class="vx-link" @click="router.push(`/kcg/storeMgmt/store/detail?id=${record.id}`)">{{ record.storeNo || '-' }}</a>
           </template>
           <template v-else-if="column.key === 'storefront'">
@@ -200,11 +252,8 @@ watch(
             <span class="vx-tag soft">{{ lb(creditMap, record.creditStatus) }}</span>
           </template>
           <template v-else-if="column.key === 'tradeMethod'">{{ tradeLabel(record) }}</template>
-          <template v-else-if="column.key === 'next'">
-            <a class="vx-link" @click="router.push(nextOf(record).path)">{{ nextOf(record).text }}</a>
-          </template>
         </template>
-      </a-table>
+</a-table>
       <KcgListPager
         v-model:current="query.currentPage"
         v-model:page-size="query.pageSize"

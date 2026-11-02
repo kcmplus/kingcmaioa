@@ -1,6 +1,8 @@
 package com.kingcmaioa.model.kcgsupplier;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Data;
 
@@ -80,7 +82,13 @@ public class KcgSupplierForm {
     private String evalResult;
     private String taxIdNo;
     private String enterpriseType;
+    /** 经营范围（库字段 bizScope；兼容前端 businessScope） */
+    @JsonProperty("bizScope")
+    @JsonAlias({"businessScope"})
     private String bizScope;
+    /** 兼容旧前端字段名，写入时归一到 bizScope */
+    @Schema(hidden = true)
+    private String businessScope;
     private String regNo;
     private String payeeName;
     private String settleMode;

@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import {
   createBaseData,
   createBaseType,
@@ -24,6 +25,8 @@ import { clearDictCache, DEFAULT_OPTION_PALETTE, resolveOptionStyle } from '../p
 defineOptions({ name: 'KcgBaseData' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const route = useRoute();
 
 const [registerTypeModal, { openModal: openTypeModal, closeModal: closeTypeModal }] = useModal();
@@ -428,7 +431,7 @@ onMounted(async () => {
                 <a-space>
                   <a v-if="isTreeType" @click="openDataCreate(record.id)">加子项</a>
                   <a @click="openDataEdit(record)">编辑</a>
-                  <a class="danger" @click="removeData(record)">删除</a>
+                  <a class="danger" v-if="btn('btn_remove')" @click="removeData(record)">删除</a>
                 </a-space>
               </template>
             </a-table-column>

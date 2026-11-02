@@ -32,13 +32,21 @@ async function load() {
   loading.value = true;
   try {
     const res: any = await getStoreInfo(id.value);
-    store.value = res?.data?.info || res?.data || res || {};
+    const row = res?.data?.info || res?.data || res || {};
+    if (!row?.id && !row?.storeNo && !row?.storeName) {
+      createMessage.error('加载门店详情失败');
+      store.value = {};
+      return;
+    }
+    store.value = row;
     const [onb, cr] = await Promise.all([
       getOnboardList({ storeId: id.value, currentPage: 1, pageSize: 20 }).catch(() => null),
       getCreditList({ storeId: id.value, currentPage: 1, pageSize: 20 }).catch(() => null),
     ]);
-    onboardList.value = (onb?.data || onb || {}).list || [];
-    creditList.value = (cr?.data || cr || {}).list || [];
+    const onbList = (onb?.data || onb || {}).list || [];
+    const crList = (cr?.data || cr || {}).list || [];
+    onboardList.value = onbList.map((r: any) => ({ ...r, id: r.id || r.f_id }));
+    creditList.value = crList.map((r: any) => ({ ...r, id: r.id || r.f_id }));
   } catch {
     createMessage.error('加载门店详情失败');
   } finally {
@@ -172,35 +180,40 @@ function fmt(v: any) {
 }
 
 const onboardColumns = [
-  { title: '申请编号', dataIndex: 'applyNo', width: 160 },
+  { title: '申请编号', dataIndex: 'applyNo', key: 'applyNo', width: 160 },
   { title: '法定公司名称', dataIndex: 'legalName' },
-  { title: '申请额度', dataIndex: 'applyLimit', width: 120, align: 'right' as const },
-  { title: '申请账期', dataIndex: 'applyTerm', width: 110 },
-  { title: '状态', dataIndex: 'status', width: 110 },
-  { title: '申请时间', dataIndex: 'applyTime', width: 170 },
+  { title: '申请人', dataIndex: 'applicant', width: 120 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 110 },
+  { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime', width: 170 },
   { title: '操作', key: 'op', width: 110, fixed: 'right' as const },
 ];
 const creditColumns = [
-  { title: '申请编号', dataIndex: 'applyNo', width: 160 },
-  { title: '申请额度', dataIndex: 'applyLimit', width: 130, align: 'right' as const },
+  { title: '申请编号', dataIndex: 'applyNo', key: 'applyNo', width: 160 },
+  { title: '申请额度', dataIndex: 'applyLimit', key: 'applyLimit', width: 130, align: 'right' as const },
   { title: '批准额度', dataIndex: 'approvedLimit', width: 130, align: 'right' as const },
   { title: '账期', dataIndex: 'approvedTerm', width: 100 },
-  { title: '状态', dataIndex: 'status', width: 110 },
-  { title: '申请时间', dataIndex: 'applyTime', width: 170 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 110 },
+  { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime', width: 170 },
   { title: '操作', key: 'op', width: 110, fixed: 'right' as const },
 ];
 
 function goApply(row: any, kind: 'onboard' | 'credit') {
   const base = kind === 'onboard' ? '/kcg/storeMgmt/onboard' : '/kcg/storeMgmt/credit';
+  if (!row?.id) {
+    createMessage.warning('缺少申请ID');
+    return;
+  }
   if (row.status === 'pending') return router.push(`${base}/audit?id=${row.id}`);
-  if (row.status === 'approved') return router.push(`${base}/detail?id=${row.id}`);
-  return router.push(`${base}/form?id=${row.id}`);
+  if (['draft', 'returned', 'rejected'].includes(String(row.status || ''))) {
+    return router.push(`${base}/form?id=${row.id}`);
+  }
+  return router.push(`${base}/detail?id=${row.id}`);
 }
 
 function actionOf(row: any) {
   if (row.status === 'pending') return '去审核';
-  if (row.status === 'approved') return '详情';
-  return '编辑';
+  if (['draft', 'returned', 'rejected'].includes(String(row.status || ''))) return '编辑';
+  return '详情';
 }
 
 /** 顶部主操作：已开户 / 已授信不再重复申请，已审核中则跳转对应记录查看进度 */
@@ -422,10 +435,6 @@ onMounted(load);
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'applyNo'">
                 <a class="sd-link mono" @click="goApply(record, 'onboard')">{{ record.applyNo || '-' }}</a>
-              </template>
-              <template v-else-if="column.key === 'applyLimit'">
-                <span v-if="record.applyLimit != null">${{ Number(record.applyLimit).toLocaleString() }}</span>
-                <span v-else>-</span>
               </template>
               <template v-else-if="column.key === 'status'">
                 <span class="sd-chip" :style="{ background: tone(record.status).bg, color: tone(record.status).fg }">

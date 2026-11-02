@@ -25,3 +25,10 @@ export function manualAdjust(data: Recordable) {
 export function outbound(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/outbound`, data });
 }
+
+export function del(id: string) {
+  return defHttp.delete({ url: `${Prefix}/${id}` });
+}
+export function batchDelete(ids: string[]) {
+  return defHttp.delete({ url: `${Prefix}/batchRemove`, data: ids });
+}

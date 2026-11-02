@@ -2,9 +2,11 @@
 import { onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ReloadOutlined, SearchOutlined } from '@ant-design/icons-vue';
+import dayjs from 'dayjs';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
-import { createPayment, getInvoiceDetail, getInvoiceList } from '#/api/kcg/finance';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
+import { createPayment, getInvoiceDetail, getInvoiceList, deleteInvoice, batchDeleteInvoice } from '#/api/kcg/finance';
 import KcgListPager from '../../_shared/KcgListPager.vue';
 import { printInvoice } from '../../_shared/kcgPrint';
 import SalesInvoiceDetail from './SalesInvoiceDetail.vue';
@@ -12,14 +14,19 @@ import SalesInvoiceDetail from './SalesInvoiceDetail.vue';
 defineOptions({ name: 'KcgSalesInvoice' });
 
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const paying = ref(false);
 const list = ref<Recordable[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const detail = reactive<Recordable>({ invoice: {}, lines: [], company: {}, store: {} });
 const payAmount = ref<number>(0);
+const payDate = ref<string>(dayjs().format('YYYY-MM-DD'));
 const [registerDetail, { openModal }] = useModal();
 
 const query = reactive({
@@ -44,7 +51,7 @@ const columns = [
   { title: '金额', key: 'totalAmount', width: 120 },
   { title: '到期日', key: 'dueDate', width: 120 },
   { title: '收款状态', key: 'paymentStatus', width: 100 },
-  { title: '操作', key: 'action', width: 100, fixed: 'right' },
+  { title: '操作', key: 'action', width: 160, fixed: 'right' },
 ];
 
 function unwrap(res: any) {
@@ -90,6 +97,7 @@ async function loadDetail(id: string) {
   detail.company = data.company || {};
   detail.store = data.store || {};
   payAmount.value = Number(detail.invoice.totalAmount || 0);
+  payDate.value = dayjs().format('YYYY-MM-DD');
 }
 
 async function showDetail(row: Recordable) {
@@ -114,12 +122,16 @@ function doPay() {
     createMessage.warning('请输入本次收款金额');
     return;
   }
+  if (!payDate.value) {
+    createMessage.warning('请选择到账日期');
+    return;
+  }
   createConfirm({
     iconType: 'warning',
     title: '登记收款',
     content: `为发票 ${inv.invoiceNo} 登记收款 ${inv.currency || 'USD'} ${Number(
       payAmount.value,
-    ).toFixed(2)}。`,
+    ).toFixed(2)}（到账日期 ${payDate.value}）。`,
     onOk: async () => {
       paying.value = true;
       try {
@@ -128,6 +140,7 @@ function doPay() {
           amount: payAmount.value,
           invoiceId: inv.id,
           invoiceNo: inv.invoiceNo,
+          payDate: payDate.value,
         });
         createMessage.success('收款已登记');
         await loadDetail(inv.id);
@@ -146,7 +159,10 @@ function goSo(inv: Recordable) {
 
 function goDelivery(inv: Recordable) {
   if (!inv?.deliveryId && !inv?.deliveryNo) return;
-  router.push({ path: '/kcg/storeMgmt/delivery/index', query: inv.deliveryId ? { id: inv.deliveryId } : { no: inv.deliveryNo } });
+  router.push({
+    path: '/kcg/storeMgmt/delivery/index',
+    query: inv.deliveryId ? { deliveryId: inv.deliveryId } : { deliveryNo: inv.deliveryNo },
+  });
 }
 
 async function openFromQuery() {
@@ -174,6 +190,40 @@ watch(
     if (route.query.id || route.query.no) openFromQuery();
   },
 );
+
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteInvoice(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteInvoice([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
 
 onMounted(async () => {
   await loadData();
@@ -219,7 +269,8 @@ onActivated(() => {
           :options="Object.entries(payMap).map(([value, label]) => ({ value, label }))"
         />
         <div class="kcg-filter-actions">
-          <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
+        <a-button type="primary" class="kcg-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
           <a-button @click="loadData"><ReloadOutlined /> 刷新</a-button>
           <a-button @click="onReset">重置</a-button>
         </div>
@@ -228,7 +279,7 @@ onActivated(() => {
 
     <div class="kcg-table-card">
       <div class="kcg-table-scroll">
-      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle">
+      <a-table :columns="columns" :data-source="list" :loading="loading" row-key="id" :pagination="false" size="middle" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'invoiceNo'">
             <a class="kcg-link" @click.prevent="showDetail(record)">{{ record.invoiceNo || '—' }}</a>
@@ -253,6 +304,7 @@ onActivated(() => {
           <template v-else-if="column.key === 'action'">
             <div class="kcg-ops">
               <a @click.prevent="showDetail(record)">详情</a>
+            <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
             </div>
           </template>
         </template>
@@ -281,6 +333,7 @@ onActivated(() => {
         :company="detail.company"
         :store="detail.store"
         v-model:pay-amount="payAmount"
+        v-model:pay-date="payDate"
         :pay-loading="paying"
         @submit-pay="doPay"
         @print="printInvoiceDoc"

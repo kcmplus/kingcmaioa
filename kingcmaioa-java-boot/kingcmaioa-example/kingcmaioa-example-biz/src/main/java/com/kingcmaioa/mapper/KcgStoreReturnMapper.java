@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgStoreReturnMapper extends SuperMapper<KcgStoreReturnEntity> {
 
-    @Select("SELECT rtnNo FROM mt_kcg_store_return WHERE rtnNo LIKE CONCAT(#{prefix}, '%') ORDER BY rtnNo DESC LIMIT 1 FOR UPDATE")
+    @Select("SELECT rtnNo FROM mt_kcg_store_return WHERE rtnNo LIKE CONCAT(#{prefix}, '%') ORDER BY rtnNo DESC LIMIT 1")
     String findMaxRtnNoByPrefix(@Param("prefix") String prefix);
 }

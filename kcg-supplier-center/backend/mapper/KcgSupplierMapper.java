@@ -44,4 +44,15 @@ public interface KcgSupplierMapper extends SuperMapper<KcgSupplierEntity> {
             + "GROUP BY p.f_id, p.poNo, p.poStatus, p.f_creator_time "
             + "ORDER BY p.f_creator_time DESC LIMIT 200")
     List<Map<String, Object>> listPurchaseOrdersBySupplier(@Param("supplierId") String supplierId);
+
+    /**
+     * 按方案主键查菜单下数据权限方案（绕过身份切换过滤，只看实际授权绑定）
+     */
+    @Select("<script>"
+            + "SELECT f_id AS id, f_en_code AS enCode, f_all_data AS allData, f_condition_json AS conditionJson "
+            + "FROM base_module_scheme "
+            + "WHERE f_module_id = #{menuId} AND f_id IN "
+            + "<foreach collection='ids' item='id' open='(' separator=',' close=')'>#{id}</foreach>"
+            + "</script>")
+    List<Map<String, Object>> listBoundSchemes(@Param("menuId") String menuId, @Param("ids") List<String> ids);
 }

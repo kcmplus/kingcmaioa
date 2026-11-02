@@ -79,4 +79,9 @@ public interface KcgOverseasStockService extends SuperService<KcgOverseasStockEn
      * 同步到门店进货商品池：将 storeSyncStatus 置为已同步，门店进货单仅展示已同步商品
      */
     Map<String, Object> syncStorePool(List<String> ids);
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

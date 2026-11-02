@@ -177,7 +177,29 @@ public class SystemController extends SuperController<SystemService, SystemEntit
             "monitor.flowMonitor", "monitor.userOnline"}, mode = SaMode.OR)
     @GetMapping
     public ActionResult<ListVO<SystemListVO>> list(SystemPageVO page) {
-        List<SystemEntity> list = systemService.getList(page);
+        UserInfo curUser = UserProvider.getUser();
+        List<SystemEntity> list;
+        // 普通用户「全部应用」：按角色系统授权展示（非创建者过滤），避免非管理员在应用中心空白
+        if (page.getType() != null
+                && Objects.equals(page.getType(), 1)
+                && !Boolean.TRUE.equals(curUser.getIsAdministrator())
+                && !Boolean.TRUE.equals(curUser.getIsDevRole())) {
+            AuthorizeVO authorizeByUser = authorizeService.getAuthorizeByUser(false);
+            List<String> systemIds = authorizeByUser.getSystemList()
+                    .stream()
+                    .map(SystemBaeModel::getId)
+                    .collect(Collectors.toList());
+            list = systemService.getListByIdsKey(systemIds, page.getKeyword(), page.getTagId());
+            if ("ASC".equalsIgnoreCase(page.getSort())) {
+                list.sort(java.util.Comparator.comparing(SystemEntity::getCreatorTime,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())));
+            } else {
+                list.sort(java.util.Comparator.comparing(SystemEntity::getCreatorTime,
+                        java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())).reversed());
+            }
+        } else {
+            list = systemService.getList(page);
+        }
         List<SystemListVO> jsonToList = JsonUtil.getJsonToList(list, SystemListVO.class);
         //根据置顶排序
         List<String> topList = systemTopService.getObjectIdList(KingcmaioaConst.SYS_APP_CENTER, getCurStand());

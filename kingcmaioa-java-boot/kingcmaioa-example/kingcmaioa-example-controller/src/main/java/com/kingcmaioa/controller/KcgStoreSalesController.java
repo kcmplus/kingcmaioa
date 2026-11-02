@@ -23,6 +23,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.kingcmaioa.constant.MsgCode;
 
 /**
  * 门店销售履约
@@ -226,4 +228,61 @@ public class KcgStoreSalesController {
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
         return ActionResult.success(vo);
     }
+
+    @Operation(summary = "删除门店订单")
+    @DeleteMapping("/so/{id}")
+    public ActionResult<Object> deleteSo(@PathVariable("id") String id) {
+        storeSalesService.deleteSo(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除门店订单")
+    @DeleteMapping("/so/batchRemove")
+    public ActionResult<Object> batchDeleteSo(@RequestBody List<String> ids) {
+        storeSalesService.batchDeleteSo(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除拣货出库单")
+    @DeleteMapping("/out/{id}")
+    public ActionResult<Object> deleteOut(@PathVariable("id") String id) {
+        storeSalesService.deleteOut(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除拣货出库单")
+    @DeleteMapping("/out/batchRemove")
+    public ActionResult<Object> batchDeleteOut(@RequestBody List<String> ids) {
+        storeSalesService.batchDeleteOut(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除送货单")
+    @DeleteMapping("/delivery/{id}")
+    public ActionResult<Object> deleteDelivery(@PathVariable("id") String id) {
+        storeSalesService.deleteDelivery(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除送货单")
+    @DeleteMapping("/delivery/batchRemove")
+    public ActionResult<Object> batchDeleteDelivery(@RequestBody List<String> ids) {
+        storeSalesService.batchDeleteDelivery(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除售后单")
+    @DeleteMapping("/return/{id}")
+    public ActionResult<Object> deleteReturn(@PathVariable("id") String id) {
+        storeSalesService.deleteReturn(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除售后单")
+    @DeleteMapping("/return/batchRemove")
+    public ActionResult<Object> batchDeleteReturn(@RequestBody List<String> ids) {
+        storeSalesService.batchDeleteReturn(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

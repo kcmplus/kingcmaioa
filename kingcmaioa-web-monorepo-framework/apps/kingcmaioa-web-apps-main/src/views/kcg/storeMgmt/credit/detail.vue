@@ -100,7 +100,13 @@ async function load() {
   loading.value = true;
   try {
     const res: any = await getCreditInfo(id.value);
-    info.value = res?.data?.info || res?.data || res || {};
+    const row = res?.data?.info || res?.data || res || {};
+    if (!row?.id && !row?.applyNo) {
+      createMessage.error('加载信用申请失败');
+      info.value = {};
+      return;
+    }
+    info.value = row;
   } catch {
     createMessage.error('加载信用申请失败');
   } finally {

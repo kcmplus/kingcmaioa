@@ -51,6 +51,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 
 /**
  * 门店管理 + 开户 + 授信
@@ -491,6 +492,7 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         storeMapper.insert(entity);
         savePhotos(entity.getId(), form.getPhotos());
         updatePhotoCount(entity.getId());
+        syncCustomerStoreLink(entity);
     }
 
     @Override
@@ -528,6 +530,44 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         storeMapper.updateById(entity);
         savePhotos(id, form.getPhotos());
         updatePhotoCount(id);
+        syncCustomerStoreLink(entity);
+    }
+
+    /**
+     * 门店档案 ↔ 客户门店子表双向同步，保证客户详情能看到门店管理新建的店。
+     */
+    private void syncCustomerStoreLink(KcgSmStoreEntity store) {
+        if (store == null || StringUtil.isEmpty(store.getId()) || StringUtil.isEmpty(store.getCustomerId())) {
+            return;
+        }
+        QueryWrapper<KcgCustomerStoreEntity> qw = new QueryWrapper<>();
+        qw.eq("smStoreId", store.getId()).last("LIMIT 1");
+        KcgCustomerStoreEntity exist = customerStoreMapper.selectOne(qw);
+        if (exist == null) {
+            KcgCustomerStoreEntity row = new KcgCustomerStoreEntity();
+            row.setId(RandomUtil.uuId());
+            row.setForeignId(store.getCustomerId());
+            row.setSmStoreId(store.getId());
+            row.setStoreName(store.getStoreName());
+            row.setStoreCode(store.getStoreNo());
+            row.setStorePhone(store.getStorePhone());
+            row.setShipContact(store.getContactName());
+            row.setShipPhone(store.getContactPhone());
+            row.setBillToSameAsReg(0);
+            row.setShipToSameAsShip(0);
+            row.setSortCode(System.currentTimeMillis() % 100000);
+            customerStoreMapper.insert(row);
+            return;
+        }
+        UpdateWrapper<KcgCustomerStoreEntity> uw = new UpdateWrapper<>();
+        uw.eq("f_id", exist.getId())
+                .set("f_foreign_id", store.getCustomerId())
+                .set("storeName", store.getStoreName())
+                .set("storeCode", store.getStoreNo())
+                .set("storePhone", store.getStorePhone())
+                .set("shipContact", store.getContactName())
+                .set("shipPhone", store.getContactPhone());
+        customerStoreMapper.update(null, uw);
     }
 
     /**
@@ -586,6 +626,7 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
     @DSTransactional
     public void deleteStore(String id) {
         photoMapper.deleteByStoreId(id);
+        customerStoreMapper.deleteBySmStoreId(id);
         storeMapper.deleteById(id);
     }
 
@@ -632,11 +673,32 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         if (StringUtil.isNotEmpty(pagination.getCompanyId())) {
             qw.eq("companyId", pagination.getCompanyId());
         }
+        applyCustomerStoreFilter(qw, pagination.getCustomerId());
         qw.orderByDesc("f_creator_time").orderByDesc("f_id");
         Page<KcgSmOnboardEntity> page = new Page<>(pagination.getCurrentPage(), pagination.getPageSize());
         IPage<KcgSmOnboardEntity> result = onboardMapper.selectPage(page, qw);
         fillOnboardNames(result.getRecords());
         return pagination.setData(result.getRecords(), result.getTotal());
+    }
+
+    /** 按客户下挂门店过滤开户/授信申请 */
+    private void applyCustomerStoreFilter(QueryWrapper<?> qw, String customerId) {
+        if (StringUtil.isEmpty(customerId)) {
+            return;
+        }
+        QueryWrapper<KcgSmStoreEntity> sq = new QueryWrapper<>();
+        sq.eq("customerId", customerId).select("f_id");
+        List<KcgSmStoreEntity> stores = storeMapper.selectList(sq);
+        if (stores == null || stores.isEmpty()) {
+            qw.eq("storeId", "__none__");
+            return;
+        }
+        List<String> storeIds = stores.stream().map(KcgSmStoreEntity::getId).filter(StringUtil::isNotEmpty).collect(Collectors.toList());
+        if (storeIds.isEmpty()) {
+            qw.eq("storeId", "__none__");
+        } else {
+            qw.in("storeId", storeIds);
+        }
     }
 
     @Override
@@ -734,7 +796,16 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
             // 仅改状态与审核信息，保留申请正文全部字段
             uw.set("status", "approved");
             onboardMapper.update(null, uw);
-            setAccountStatus(db.getStoreId(), db.getCompanyId(), "opened", "prepaid");
+            // 已授信门店保持 credit，否则开户通过后为预付款
+            String trade = "prepaid";
+            if (StringUtil.isNotEmpty(db.getStoreId())) {
+                KcgSmStoreEntity store = storeMapper.selectById(db.getStoreId());
+                if (store != null && "approved".equalsIgnoreCase(store.getCreditStatus())
+                        && "credit".equalsIgnoreCase(store.getTradeMethod())) {
+                    trade = "credit";
+                }
+            }
+            setAccountStatus(db.getStoreId(), db.getCompanyId(), "opened", trade);
             syncCompanyFromOnboard(db);
         } else if ("reject".equalsIgnoreCase(action) || "return".equalsIgnoreCase(action)) {
             // 拒绝/退回：保留原填写数据，回退为草稿以便继续编辑再提交
@@ -803,6 +874,7 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         if (StringUtil.isNotEmpty(pagination.getCompanyId())) {
             qw.eq("companyId", pagination.getCompanyId());
         }
+        applyCustomerStoreFilter(qw, pagination.getCustomerId());
         qw.orderByDesc("f_creator_time").orderByDesc("f_id");
         Page<KcgSmCreditEntity> page = new Page<>(pagination.getCurrentPage(), pagination.getPageSize());
         IPage<KcgSmCreditEntity> result = creditMapper.selectPage(page, qw);
@@ -1039,4 +1111,68 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         }
         return prefix + String.format("%05d", max + 1);
     }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteCompany(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteCompany(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteStore(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteStore(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteOnboard(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        onboardMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteOnboard(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteOnboard(id);
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void deleteCredit(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        creditRefMapper.deleteByForeignId(id);
+        creditMapper.deleteById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDeleteCredit(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            deleteCredit(id);
+        }
+    }
+
 }

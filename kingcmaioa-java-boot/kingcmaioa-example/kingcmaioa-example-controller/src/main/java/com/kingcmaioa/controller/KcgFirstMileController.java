@@ -22,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.kingcmaioa.constant.MsgCode;
 
 /**
  * 头程运输单
@@ -164,4 +166,19 @@ public class KcgFirstMileController {
             return ActionResult.fail(ex.getMessage());
         }
     }
+
+    @Operation(summary = "删除")
+    @DeleteMapping("/{id}")
+    public ActionResult<Object> delete(@PathVariable("id") String id) {
+        kcgFirstMileService.delete(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除")
+    @DeleteMapping("/batchRemove")
+    public ActionResult<Object> batchDelete(@RequestBody List<String> ids) {
+        kcgFirstMileService.batchDelete(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

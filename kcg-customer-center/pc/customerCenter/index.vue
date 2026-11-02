@@ -11,6 +11,7 @@ import {
 import { Pagination } from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import { batchDelete, del, getList } from '#/api/kcg/customerCenter';
 import Form from './Form.vue';
@@ -33,6 +34,8 @@ defineOptions({ name: 'KcgCustomerCenter' });
 const route = useRoute();
 const router = useRouter();
 const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<any[]>([]);
 const selectedRowKeys = ref<string[]>([]);
@@ -76,7 +79,7 @@ const allColumnDefs = ref<ColDef[]>([
   { key: 'customerStatus', title: '状态', width: 100, sortKey: 'customerStatus', hideable: true, defaultVisible: true },
   { key: 'applyDate', title: '申请日期', width: 110, sortKey: 'applyDate', hideable: true, defaultVisible: true },
   { key: 'creatorTime', title: '创建时间', dataIndex: 'creatorTime', width: 140, sortKey: 'creatorTime', hideable: true, defaultVisible: false },
-  { key: 'action', title: '操作', width: 150, fixed: 'right', hideable: false, defaultVisible: true },
+  { key: 'action', title: '操作', width: 220, fixed: 'right', hideable: false, defaultVisible: true },
 ]);
 
 const visibleColKeys = ref<string[]>(
@@ -341,12 +344,20 @@ function goStores(record: Recordable) {
   router.push(`/kcg/storeMgmt/store/index?${q}`);
 }
 function goOnboard(record: Recordable) {
-  const name = record.legalName || record.dbaName || record.applyNo || '';
-  router.push(`/kcg/storeMgmt/onboard/index?keyword=${encodeURIComponent(name)}`);
+  const id = pickId(record);
+  if (!id) {
+    createMessage.warning('缺少客户ID');
+    return;
+  }
+  router.push(`/kcg/storeMgmt/onboard/index?customerId=${encodeURIComponent(id)}`);
 }
 function goCredit(record: Recordable) {
-  const name = record.legalName || record.dbaName || record.applyNo || '';
-  router.push(`/kcg/storeMgmt/credit/index?keyword=${encodeURIComponent(name)}`);
+  const id = pickId(record);
+  if (!id) {
+    createMessage.warning('缺少客户ID');
+    return;
+  }
+  router.push(`/kcg/storeMgmt/credit/index?customerId=${encodeURIComponent(id)}`);
 }
 
 function onDelete(record: Recordable) {
@@ -381,9 +392,10 @@ onMounted(async () => {
   loadColPrefs();
   await loadDictBundles();
   await loadData();
-  const openId = route.query.openId as string;
-  if (openId) {
-    openFormPopup(true, { id: openId });
+  // openId / openDetailId：从门店/开户/授信「查看客户」进入，打开详情弹层（非编辑）
+  const openDetailId = String(route.query.openDetailId || route.query.openId || '');
+  if (openDetailId) {
+    openDetailPopup(true, { id: openDetailId });
   }
 });
 </script>
@@ -430,7 +442,7 @@ onMounted(async () => {
           <a-button @click="onReset"><ReloadOutlined /> 重置</a-button>
         </div>
         <div class="vx-toolbar-right">
-          <a-button danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">
+          <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">
             <DeleteOutlined /> 批量删除
           </a-button>
           <a-button type="primary" class="vx-btn-primary" @click="onAdd">
@@ -497,17 +509,17 @@ onMounted(async () => {
               </span>
               <span v-else-if="column.key === 'applyDate'" class="vx-muted-num">{{ formatDate(record.applyDate) }}</span>
               <span v-else-if="column.key === 'creatorTime'" class="vx-muted-num">{{ formatTime(record.creatorTime) }}</span>
-              <a-space v-else-if="column.key === 'action'" :size="2">
+              <a-space v-else-if="column.key === 'action'" :size="8">
+                <a class="vx-link" @click.stop="onDetail(record)">详情</a>
                 <a class="vx-link" @click.stop="onEdit(record)">编辑</a>
+                <a v-if="btn('btn_remove')" class="vx-link vx-danger" @click.stop="onDelete(record)">删除</a>
                 <a-dropdown>
-                  <a-button type="text" size="small" class="vx-icon-btn" @click.stop>⋯</a-button>
+                  <a class="vx-link" @click.stop>更多</a>
                   <template #overlay>
                     <a-menu>
-                      <a-menu-item @click="onDetail(record)">详情</a-menu-item>
                       <a-menu-item @click="goStores(record)">查看门店</a-menu-item>
                       <a-menu-item @click="goOnboard(record)">开户申请</a-menu-item>
                       <a-menu-item @click="goCredit(record)">信用申请</a-menu-item>
-                      <a-menu-item danger @click="onDelete(record)">删除</a-menu-item>
                     </a-menu>
                   </template>
                 </a-dropdown>
@@ -637,6 +649,7 @@ onMounted(async () => {
 }
 .vx-name-cell { cursor: pointer; }
 .vx-link { color: #6d5ae6; cursor: pointer; }
+.vx-danger { color: #dc2626 !important; }
 .vx-name {
   font-weight: 600;
   color: #7367f0;

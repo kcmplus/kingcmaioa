@@ -9,6 +9,6 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface KcgArPaymentMapper extends SuperMapper<KcgArPaymentEntity> {
 
-    @Select("SELECT paymentNo FROM mt_kcg_ar_payment WHERE paymentNo LIKE CONCAT(#{prefix}, '%') ORDER BY paymentNo DESC LIMIT 1 FOR UPDATE")
+    @Select("SELECT paymentNo FROM mt_kcg_ar_payment WHERE paymentNo LIKE CONCAT(#{prefix}, '%') ORDER BY paymentNo DESC LIMIT 1")
     String findMaxPaymentNoByPrefix(@Param("prefix") String prefix);
 }

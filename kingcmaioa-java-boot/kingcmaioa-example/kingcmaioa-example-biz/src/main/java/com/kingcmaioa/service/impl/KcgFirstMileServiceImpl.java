@@ -782,4 +782,28 @@ public class KcgFirstMileServiceImpl extends SuperServiceImpl<KcgFirstMileMapper
             return null;
         }
     }
+
+    @Override
+    @DSTransactional
+    public void delete(String id) {
+        if (StringUtil.isEmpty(id)) {
+            return;
+        }
+        attachMapper.deleteByForeignId(id);
+        lineMapper.delete(new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<KcgFirstMileLineEntity>()
+                .eq(KcgFirstMileLineEntity::getShipId, id));
+        this.removeById(id);
+    }
+
+    @Override
+    @DSTransactional
+    public void batchDelete(List<String> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        for (String id : ids) {
+            delete(id);
+        }
+    }
+
 }

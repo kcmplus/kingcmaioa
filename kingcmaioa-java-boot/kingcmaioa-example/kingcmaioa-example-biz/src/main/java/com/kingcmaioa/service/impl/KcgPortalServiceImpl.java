@@ -30,7 +30,9 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Calendar;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -61,7 +63,7 @@ public class KcgPortalServiceImpl implements KcgPortalService {
         Date[] range = resolveRange(startMs, endMs);
         Date start = range[0];
         Date endExclusive = range[1];
-        String v = view == null || view.isBlank() ? "all" : view.trim().toLowerCase();
+        String v = view == null || view.trim().isEmpty() ? "all" : view.trim().toLowerCase();
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("start", start.getTime());
@@ -218,8 +220,8 @@ public class KcgPortalServiceImpl implements KcgPortalService {
 
     private Map<String, Object> buildTodoBar(Map<String, Long> c) {
         Map<String, Object> bar = new LinkedHashMap<>();
-        bar.put("labels", List.of("供应商待审", "采购待审", "国内待入库", "头程在途", "海外待入库", "销售待审", "财务待办"));
-        bar.put("values", List.of(
+        bar.put("labels", Arrays.asList("供应商待审", "采购待审", "国内待入库", "头程在途", "海外待入库", "销售待审", "财务待办"));
+        bar.put("values", Arrays.asList(
                 nz(c.get("supplierPending")),
                 nz(c.get("purchasePending")),
                 nz(c.get("domesticPending")),
@@ -250,7 +252,7 @@ public class KcgPortalServiceImpl implements KcgPortalService {
             return normalizePie(rows);
         } catch (Exception e) {
             log.warn("[KcgPortal] pie failed: {}", e.getMessage());
-            return List.of();
+            return null;
         }
     }
 
@@ -303,7 +305,7 @@ public class KcgPortalServiceImpl implements KcgPortalService {
             return call.get();
         } catch (Exception e) {
             log.warn("[KcgPortal] trend failed: {}", e.getMessage());
-            return List.of();
+            return Collections.emptyList();
         }
     }
 
@@ -357,7 +359,7 @@ public class KcgPortalServiceImpl implements KcgPortalService {
     }
 
     private String firstImage(String productImages) {
-        if (productImages == null || productImages.isBlank()) return "";
+        if (productImages == null || productImages.trim().isEmpty()) return "";
         String raw = productImages.trim();
         try {
             if (raw.startsWith("[")) {

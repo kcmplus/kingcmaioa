@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.kingcmaioa.constant.MsgCode;
 
 /**
  * 入库异常单（破损/丢件）
@@ -93,4 +95,19 @@ public class KcgInboundExceptionController {
             return ActionResult.fail(ex.getMessage());
         }
     }
+
+    @Operation(summary = "删除")
+    @DeleteMapping("/{id}")
+    public ActionResult<Object> delete(@PathVariable("id") String id) {
+        kcgInboundExceptionService.delete(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除")
+    @DeleteMapping("/batchRemove")
+    public ActionResult<Object> batchDelete(@RequestBody List<String> ids) {
+        kcgInboundExceptionService.batchDelete(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

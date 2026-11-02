@@ -39,6 +39,9 @@ public interface KcgFinanceService {
 
     Map<String, Object> generateStatement(Map<String, Object> body);
 
+    /** 生成前预览：返回账期内将汇总的发票/贷项/收款条数与金额 */
+    Map<String, Object> previewStatement(Map<String, Object> body);
+
     List<KcgCustStatementEntity> listStatement(KcgFinancePagination pagination);
 
     Map<String, Object> statementDetail(String id);
@@ -53,4 +56,16 @@ public interface KcgFinanceService {
 
     /** 客户公司当前敞口：未核销发票 - 已确认CM - 收款 */
     BigDecimal calcCreditExposure(String companyId);
+
+    void deleteInvoice(String id);
+
+    void batchDeleteInvoice(List<String> ids);
+
+    void deleteCreditMemo(String id);
+
+    void batchDeleteCreditMemo(List<String> ids);
+
+    void deleteStatement(String id);
+
+    void batchDeleteStatement(List<String> ids);
 }

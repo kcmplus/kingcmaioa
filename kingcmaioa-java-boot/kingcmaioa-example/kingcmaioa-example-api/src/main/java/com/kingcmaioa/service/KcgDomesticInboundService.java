@@ -36,4 +36,9 @@ public interface KcgDomesticInboundService extends SuperService<KcgDomesticInbou
 
     /** 可选采购单：待收货且尚无入库单 */
     List<Map<String, Object>> pendingPurchaseOptions();
+
+    void delete(String id);
+
+    void batchDelete(List<String> ids);
+
 }

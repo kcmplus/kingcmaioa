@@ -1,18 +1,23 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
-import { createCompany, createCustomerFromCompany, getCompanyInfo, getCompanyList } from '#/api/kcg/storeMgmt';
+import { batchDeleteCompany, createCompany, createCustomerFromCompany, deleteCompany, getCompanyInfo, getCompanyList } from '#/api/kcg/storeMgmt';
 import { accountMap, creditDisplay, creditMap, lb, tradeMap } from '../helper/labels';
 import KcgListPager from '../../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgStoreCompanyList' });
 
 const router = useRouter();
-const { createMessage } = useMessage();
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+
 const loading = ref(false);
 const list = ref<any[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const expandedRowKeys = ref<string[]>([]);
 const saving = ref(false);
@@ -47,7 +52,8 @@ const columns = [
   { title: '开户状态', key: 'accountStatus', width: 100 },
   { title: '授信额度 / 账期', key: 'credit', width: 150 },
   { title: '交易方式', key: 'tradeMethod', width: 100 },
-  { title: '下一步', key: 'next', width: 150, fixed: 'right' as const },
+  { title: '下一步', key: 'next', width: 150 },
+  { title: '操作', key: 'action', width: 100, fixed: 'right' as const },
 ];
 
 function unwrapList(res: any) {
@@ -165,6 +171,40 @@ function onPageChange(page: number, pageSize: number) {
   loadData();
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteCompany(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      loadData();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteCompany([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      loadData();
+    },
+  });
+}
+
 onMounted(loadData);
 </script>
 
@@ -185,6 +225,7 @@ onMounted(loadData);
         <a-input v-model:value="query.keyword" allow-clear placeholder="公司名称 / 账户编号" style="width: 240px" @press-enter="loadData" />
         <a-select v-model:value="query.accountStatus" allow-clear placeholder="开户状态" :options="accountOpts" style="width: 150px" />
         <a-select v-model:value="query.creditStatus" allow-clear placeholder="授信状态" :options="creditOpts" style="width: 150px" />
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" class="vx-primary" @click="() => { query.currentPage = 1; loadData(); }">查询</a-button>
       </div>
       <div class="vx-actions">
@@ -203,9 +244,12 @@ onMounted(loadData);
         :pagination="false"
         :expanded-row-keys="expandedRowKeys"
         @expand="onExpand"
-      >
+       :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'accountNo'">
+          <template v-if="column.key === 'action'">
+            <a v-if="btn('btn_remove')" style="color:#dc2626" @click.prevent="onDelete(record)">删除</a>
+          </template>
+          <template v-else-if="column.key === 'accountNo'">
             <a class="vx-link" @click="onExpand(true, record)">{{ record.accountNo || '-' }}</a>
           </template>
           <template v-else-if="column.key === 'customer'">
@@ -243,7 +287,7 @@ onMounted(loadData);
             <span v-if="!(record._stores || []).length" class="vx-muted">暂无关联门店</span>
           </div>
         </template>
-      </a-table>
+</a-table>
       <KcgListPager
         v-model:current="query.currentPage"
         v-model:page-size="query.pageSize"

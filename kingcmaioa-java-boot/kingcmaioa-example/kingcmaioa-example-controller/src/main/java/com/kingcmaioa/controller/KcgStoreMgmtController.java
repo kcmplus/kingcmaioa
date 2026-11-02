@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -89,6 +90,13 @@ public class KcgStoreMgmtController {
         return ActionResult.success(MsgCode.SU003.get());
     }
 
+    @Operation(summary = "批量删除公司")
+    @DeleteMapping("/company/batchRemove")
+    public ActionResult<Object> batchDeleteCompany(@RequestBody List<String> ids) {
+        kcgStoreMgmtService.batchDeleteCompany(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
     @Operation(summary = "从客户公司创建客户档案")
     @PostMapping("/company/{id}/createCustomer")
     public ActionResult<Object> createCustomer(@PathVariable("id") String id) {
@@ -115,7 +123,7 @@ public class KcgStoreMgmtController {
     @PostMapping("/store/getList")
     public ActionResult<PageListVO<Map<String, Object>>> storeList(@RequestBody KcgSmStorePagination pagination) {
         List<KcgSmStoreEntity> list = kcgStoreMgmtService.getStoreList(pagination);
-        List<Map<String, Object>> realList = JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list));
+        List<Map<String, Object>> realList = ensureListIds(list, JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list)));
         PageListVO<Map<String, Object>> vo = new PageListVO<>();
         vo.setList(realList);
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
@@ -171,11 +179,18 @@ public class KcgStoreMgmtController {
         return ActionResult.success(MsgCode.SU003.get());
     }
 
+    @Operation(summary = "批量删除门店")
+    @DeleteMapping("/store/batchRemove")
+    public ActionResult<Object> batchDeleteStore(@RequestBody List<String> ids) {
+        kcgStoreMgmtService.batchDeleteStore(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
     @Operation(summary = "开户分页")
     @PostMapping("/onboard/getList")
     public ActionResult<PageListVO<Map<String, Object>>> onboardList(@RequestBody KcgSmOnboardPagination pagination) {
         List<KcgSmOnboardEntity> list = kcgStoreMgmtService.getOnboardList(pagination);
-        List<Map<String, Object>> realList = JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list));
+        List<Map<String, Object>> realList = ensureListIds(list, JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list)));
         PageListVO<Map<String, Object>> vo = new PageListVO<>();
         vo.setList(realList);
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
@@ -237,7 +252,7 @@ public class KcgStoreMgmtController {
     @PostMapping("/credit/getList")
     public ActionResult<PageListVO<Map<String, Object>>> creditList(@RequestBody KcgSmCreditPagination pagination) {
         List<KcgSmCreditEntity> list = kcgStoreMgmtService.getCreditList(pagination);
-        List<Map<String, Object>> realList = JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list));
+        List<Map<String, Object>> realList = ensureListIds(list, JsonUtil.getJsonToListMap(JsonUtil.getObjectToString(list)));
         PageListVO<Map<String, Object>> vo = new PageListVO<>();
         vo.setList(realList);
         vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
@@ -294,4 +309,60 @@ public class KcgStoreMgmtController {
             return ActionResult.fail(ex.getMessage());
         }
     }
+    @Operation(summary = "删除开户申请")
+    @DeleteMapping("/onboard/{id}")
+    public ActionResult<Object> deleteOnboard(@PathVariable("id") String id) {
+        kcgStoreMgmtService.deleteOnboard(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除开户申请")
+    @DeleteMapping("/onboard/batchRemove")
+    public ActionResult<Object> batchDeleteOnboard(@RequestBody List<String> ids) {
+        kcgStoreMgmtService.batchDeleteOnboard(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "删除信用申请")
+    @DeleteMapping("/credit/{id}")
+    public ActionResult<Object> deleteCredit(@PathVariable("id") String id) {
+        kcgStoreMgmtService.deleteCredit(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除信用申请")
+    @DeleteMapping("/credit/batchRemove")
+    public ActionResult<Object> batchDeleteCredit(@RequestBody List<String> ids) {
+        kcgStoreMgmtService.batchDeleteCredit(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    /** 列表序列化偶发丢失 id 时，从实体回填，避免前端详情跳转 id=undefined */
+    private static List<Map<String, Object>> ensureListIds(List<?> entities, List<Map<String, Object>> maps) {
+        if (maps == null) {
+            return new ArrayList<>();
+        }
+        if (entities == null) {
+            return maps;
+        }
+        for (int i = 0; i < maps.size() && i < entities.size(); i++) {
+            Map<String, Object> row = maps.get(i);
+            if (row == null) {
+                continue;
+            }
+            if (row.get("id") != null && String.valueOf(row.get("id")).length() > 0) {
+                continue;
+            }
+            Object ent = entities.get(i);
+            if (ent instanceof KcgSmStoreEntity) {
+                row.put("id", ((KcgSmStoreEntity) ent).getId());
+            } else if (ent instanceof KcgSmOnboardEntity) {
+                row.put("id", ((KcgSmOnboardEntity) ent).getId());
+            } else if (ent instanceof KcgSmCreditEntity) {
+                row.put("id", ((KcgSmCreditEntity) ent).getId());
+            }
+        }
+        return maps;
+    }
+
 }

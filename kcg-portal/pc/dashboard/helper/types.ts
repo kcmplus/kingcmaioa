@@ -1,5 +1,4 @@
-export type RangePreset = '7d' | '30d' | 'month' | 'quarter' | 'custom';
-
+export type RangePreset = 'today' | '7d' | '30d' | 'month' | 'quarter' | 'custom';
 export type PortalView = 'all' | 'purchase' | 'warehouse' | 'sales';
 
 export type KpiItem = {
@@ -26,6 +25,7 @@ export type RecentDoc = {
   status: string;
   type?: string;
   path?: string;
+  creatorTime?: string;
 };
 
 export type HotProduct = {
@@ -45,12 +45,7 @@ export type PortalOverview = {
   kpis: KpiItem[];
   todoBar: { labels: string[]; values: number[] };
   statusPie: { name: string; value: number }[];
-  trend: {
-    dates: string[];
-    purchase: number[];
-    inbound: number[];
-    sales: number[];
-  };
+  trend: { dates: string[]; purchase: number[]; inbound: number[]; sales: number[] };
   hotProducts: HotProduct[];
   todos: TodoItem[];
   recentDocs: RecentDoc[];

@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.kingcmaioa.constant.MsgCode;
 
 /**
  * 国内仓入库 + 运费分摊
@@ -121,4 +123,19 @@ public class KcgDomesticInboundController {
     public ActionResult<List<Map<String, Object>>> pendingPurchaseOptions() {
         return ActionResult.success(kcgDomesticInboundService.pendingPurchaseOptions());
     }
+
+    @Operation(summary = "删除")
+    @DeleteMapping("/{id}")
+    public ActionResult<Object> delete(@PathVariable("id") String id) {
+        kcgDomesticInboundService.delete(id);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
+    @Operation(summary = "批量删除")
+    @DeleteMapping("/batchRemove")
+    public ActionResult<Object> batchDelete(@RequestBody List<String> ids) {
+        kcgDomesticInboundService.batchDelete(ids);
+        return ActionResult.success(MsgCode.SU003.get());
+    }
+
 }

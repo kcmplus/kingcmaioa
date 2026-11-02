@@ -1,20 +1,28 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
+import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { getCreditList } from '#/api/kcg/storeMgmt';
+import { useMessage } from '@kingcmaioa/hooks';
+import { getCreditList, deleteCredit, batchDeleteCredit } from '#/api/kcg/storeMgmt';
 import { applyStatusMap, lb } from '../helper/labels';
-import KcgListPager from '../_shared/KcgListPager.vue';
+import KcgListPager from '../../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgCreditList' });
+const { createMessage, createConfirm } = useMessage();
+const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 
 const router = useRouter();
 const route = useRoute();
 const loading = ref(false);
 const list = ref<any[]>([]);
+const selectedRowKeys = ref<string[]>([]);
+
 const total = ref(0);
 const query = reactive({
   keyword: (route.query.keyword as string) || '',
   status: undefined as string | undefined,
+  customerId: (route.query.customerId as string) || undefined,
+  storeId: (route.query.storeId as string) || undefined,
   currentPage: 1,
   pageSize: 10,
 });
@@ -29,7 +37,7 @@ async function load() {
   loading.value = true;
   try {
     const r = unwrap(await getCreditList({ ...query }));
-    list.value = r.list;
+    list.value = (r.list || []).map((row: any) => ({ ...row, id: row.id || row.f_id }));
     total.value = r.total;
   } catch {
     list.value = [];
@@ -49,6 +57,40 @@ function onPageChange(page: number, pageSize: number) {
   load();
 }
 
+
+function pickDelId(row: Recordable = {}) {
+  return String(row?.id || row?.f_id || '').trim();
+}
+function onDelete(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '确认删除',
+    content: '确认删除该记录？删除后不可恢复。',
+    onOk: async () => {
+      await deleteCredit(id);
+      createMessage.success('已删除');
+      selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
+      load();
+    },
+  });
+}
+function onBatchDelete() {
+  if (!selectedRowKeys.value.length) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '批量删除',
+    content: `确认删除选中的 ${selectedRowKeys.value.length} 条记录？删除后不可恢复。`,
+    onOk: async () => {
+      await batchDeleteCredit([...selectedRowKeys.value]);
+      createMessage.success('已删除');
+      selectedRowKeys.value = [];
+      load();
+    },
+  });
+}
+
 onMounted(load);
 </script>
 
@@ -61,12 +103,13 @@ onMounted(load);
         <a-button type="primary" class="vx-primary" @click="() => { query.currentPage = 1; load(); }">查询</a-button>
       </div>
       <div class="vx-actions">
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="router.push('/kcg/storeMgmt/store/index')">门店管理</a-button>
         <a-button type="primary" class="vx-primary" @click="router.push('/kcg/storeMgmt/credit/form')">+ 新建信用申请</a-button>
       </div>
     </div>
     <div class="vx-card">
-      <a-table :data-source="list" :loading="loading" row-key="id" :pagination="false">
+      <a-table :data-source="list" :loading="loading" row-key="id" :pagination="false" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <a-table-column title="申请编号" data-index="applyNo" :width="150" />
         <a-table-column title="门店编号" :width="120">
           <template #default="{ record }">
@@ -91,11 +134,11 @@ onMounted(load);
         <a-table-column title="申请账期" data-index="applyTerm" :width="100" />
         <a-table-column title="状态" :width="100">
           <template #default="{ record }">
-            <span class="vx-tag">{{ lb(applyStatusMap, record.status) }}</span>
+            <span class="vx-tag" :class="record.status">{{ lb(applyStatusMap, record.status) }}</span>
           </template>
         </a-table-column>
         <a-table-column title="申请时间" data-index="applyTime" :width="170" />
-        <a-table-column title="操作" :width="140" fixed="right">
+        <a-table-column title="操作" :width="200" fixed="right">
           <template #default="{ record }">
             <a class="vx-link" @click="router.push(`/kcg/storeMgmt/credit/detail?id=${record.id}`)">详情</a>
             <a
@@ -104,6 +147,11 @@ onMounted(load);
               style="margin-left: 8px"
               @click="router.push(`/kcg/storeMgmt/credit/audit?id=${record.id}`)"
             >审核</a>
+            <a
+              v-if="btn('btn_remove')"
+              style="color:#dc2626;margin-left:8px"
+              @click.prevent="onDelete(record)"
+            >删除</a>
           </template>
         </a-table-column>
       </a-table>
@@ -125,6 +173,11 @@ onMounted(load);
 .vx-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;flex:1}.vx-primary{background:var(--vx-primary)!important;border-color:var(--vx-primary)!important}
 .vx-link{color:#6d5ae6;cursor:pointer}.vx-muted{color:#9a95b0}
 .vx-tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;background:var(--vx-primary-soft);color:#6d5ae6}
+.vx-tag.pending{background:#fff4e5;color:#d48806}
+.vx-tag.approved{background:#e7f7ee;color:#1f9d57}
+.vx-tag.rejected{background:#ffecec;color:#cf1322}
+.vx-tag.returned{background:#fff1f0;color:#d46b08}
+.vx-tag.draft{background:#f2f3f7;color:#6b7280}
 .vx-pager{display:flex;justify-content:flex-end;margin-top:12px}
 
 /* sticky pager shell (aligned with customerCenter) */

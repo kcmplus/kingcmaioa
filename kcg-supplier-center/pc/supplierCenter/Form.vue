@@ -3,7 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
-import { create, getInfo, update } from '#/api/kcg/supplierCenter';
+import { checkName, create, getInfo, update } from '#/api/kcg/supplierCenter';
 import VxSelect from './VxSelect.vue';
 import DictSelect from './DictSelect.vue';
 import BrandSelect from './BrandSelect.vue';
@@ -361,6 +361,8 @@ async function init(data: Recordable) {
       const info = (res?.data && typeof res.data === 'object' ? res.data : null) || (res && typeof res === 'object' && !res.code ? res : null) || (data.record || {});
       Object.keys(form).forEach((k) => { if (info[k] !== undefined) form[k] = info[k]; });
       form.id = info.id || info.f_id || id;
+      // 经营范围：前端 businessScope ↔ 后端 bizScope
+      form.businessScope = info.businessScope || info.bizScope || form.businessScope;
       if (!form.supplierRegion) form.supplierRegion = '国内';
       if (!form.developDate && info.firstCoopDate) form.developDate = info.firstCoopDate;
       form.foundDate = normalizeDate(form.foundDate);
@@ -386,11 +388,67 @@ async function init(data: Recordable) {
   }
 }
 
+/** 供应商名称输入后即时查重，重复则前端提示并禁止保存/提交 */
+const nameDup = ref<Recordable | null>(null);
+const nameChecking = ref(false);
+let nameCheckTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function runNameCheck(raw?: string) {
+  const name = String(raw ?? form.supplierName ?? '').trim();
+  nameDup.value = null;
+  if (!name) return;
+  nameChecking.value = true;
+  try {
+    const res: any = await checkName(name, isEdit.value ? form.id : undefined);
+    const data = res?.data || res;
+    if (data?.exists) {
+      nameDup.value = data;
+      createMessage.warning(`供应商名称「${data.supplierName || name}」已存在，请更换名称后再保存`);
+    }
+  } catch {
+    // 查重接口异常时不阻断录入，仍由保存兜底
+  } finally {
+    nameChecking.value = false;
+  }
+}
+
+function onSupplierNameInput() {
+  nameDup.value = null;
+  if (nameCheckTimer) clearTimeout(nameCheckTimer);
+  nameCheckTimer = setTimeout(() => {
+    runNameCheck();
+  }, 400);
+}
+
+function onSupplierNameBlur() {
+  if (nameCheckTimer) {
+    clearTimeout(nameCheckTimer);
+    nameCheckTimer = null;
+  }
+  runNameCheck();
+}
+
 async function handleSubmit(submitAudit = false) {
+  const name = String(form.supplierName ?? '').trim();
+  if (!name) {
+    createMessage.warning('请填写供应商名称');
+    activeTab.value = 'basic';
+    return;
+  }
+  // 提交前再查一次，避免输入后未失焦就点保存
+  await runNameCheck(name);
+  if (nameDup.value) {
+    createMessage.warning(`供应商名称「${nameDup.value.supplierName || name}」已存在，不能保存草稿或提交审核`);
+    activeTab.value = 'basic';
+    return;
+  }
   changeOkLoading(true);
   try {
+    const scopeText = String(form.businessScope ?? form.bizScope ?? '').trim() || undefined;
     const payload = {
       ...form,
+      bizScope: scopeText,
+      businessScope: scopeText,
       majorFoodSafetyDesc: form.majorFoodSafetyIssue === '是' ? form.majorFoodSafetyDesc : undefined,
       supplierStatus: submitAudit ? '合作审核中' : (form.supplierStatus || '建联中'),
       supplierAttach: toJson([
@@ -442,7 +500,25 @@ async function handleSubmit(submitAudit = false) {
             <div class="kcg-card-head">基础信息<small>提交合作审核所需的核心资料集中在本页</small></div>
             <div class="kcg-section-title">供应商身份</div>
             <div class="kcg-grid">
-              <div class="kcg-field"><label>供应商名称</label><a-input v-model:value="form.supplierName" placeholder="请输入供应商名称" /></div>
+              <div class="kcg-field">
+                <label><span class="req">*</span>供应商名称</label>
+                <div class="kcg-field-ctrl">
+                  <a-input
+                    v-model:value="form.supplierName"
+                    placeholder="请输入供应商名称"
+                    :status="nameDup ? 'error' : undefined"
+                    allow-clear
+                    @change="onSupplierNameInput"
+                    @blur="onSupplierNameBlur"
+                  />
+                  <div v-if="nameChecking" class="kcg-name-hint">正在查重…</div>
+                  <div v-else-if="nameDup" class="kcg-dup-tip">
+                    供应商名称「<b>{{ nameDup.supplierName }}</b>」已存在
+                    <template v-if="nameDup.supplierCode">（编码 {{ nameDup.supplierCode }}）</template>
+                    ，请更换名称后再保存草稿或提交审核。
+                  </div>
+                </div>
+              </div>
               <div class="kcg-field"><label>供应商编码</label><a-input v-model:value="form.supplierCode" placeholder="系统自动生成" disabled /></div>
               <div class="kcg-field"><label>供应商简称</label><a-input v-model:value="form.supplierShort" placeholder="请输入供应商简称" /></div>
               <div class="kcg-field"><label>供应商区域</label>
@@ -734,6 +810,14 @@ async function handleSubmit(submitAudit = false) {
 .kcg-field.col { display: block; }
 .kcg-field.col > label { display: block; text-align: left; padding: 0 0 7px; }
 .kcg-field > label { text-align: right; padding-right: 12px; color: #31455f; font-weight: 600; font-size: 13px; white-space: nowrap; }
+.kcg-field .req { color: #ea5455; margin-right: 2px; }
+.kcg-field-ctrl { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.kcg-name-hint { font-size: 12px; color: #8d9bae; }
+.kcg-dup-tip {
+  padding: 8px 10px; border-radius: 8px; font-size: 12px; line-height: 1.6;
+  color: #8a5a00; background: #fff8e6; border: 1px solid #ffe1a3;
+}
+.kcg-dup-tip b { color: #2f2b3d; }
 .kcg-grid.attach :deep(.file-uploader-drop.uploader-drop),
 .kcg-grid.attach :deep(.file-upload-wrapper) { width: 100%; }
 .kcg-dynamic { grid-column: 1 / -1; border: 1px solid #d8e7fb; background: #f8fbff; border-radius: 8px; padding: 13px 14px; }

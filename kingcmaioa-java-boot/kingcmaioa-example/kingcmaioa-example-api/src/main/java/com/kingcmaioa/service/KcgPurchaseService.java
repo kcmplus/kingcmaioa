@@ -77,4 +77,8 @@ public interface KcgPurchaseService extends SuperService<KcgPurchaseEntity> {
     Map<String, Object> createClueOrder(Map<String, Object> body);
 
     void auditClueOrder(String id, boolean pass, int level, String opinion);
+
+    void deleteClueOrder(String id);
+
+    void batchDeleteClueOrders(List<String> ids);
 }

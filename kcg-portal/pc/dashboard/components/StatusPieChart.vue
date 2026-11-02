@@ -25,8 +25,8 @@ const title = computed(() => {
 function render() {
   const data = props.data?.length ? props.data : [{ name: '暂无数据', value: 0 }];
   renderEcharts({
-    color: ['#7367F0', '#28C76F', '#FF9F43', '#00CFE8', '#EA5455', '#A8AAAE'],
-    tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
+    color: ['#267F88', '#3476AE', '#3F9B79', '#C68A3A', '#B96855', '#9AA9B1'],
+    tooltip: { trigger: 'item', formatter: '{b}: {c} 项 ({d}%)' },
     legend: { type: 'scroll', bottom: 0 },
     series: [
       {
