@@ -32,6 +32,7 @@ const emit = defineEmits<{
   (e: 'update:payDate', v: string): void;
   (e: 'submit-pay'): void;
   (e: 'print'): void;
+  (e: 'export-pdf'): void;
   (e: 'open-so', invoice: Recordable): void;
   (e: 'open-delivery', invoice: Recordable): void;
 }>();
@@ -268,6 +269,7 @@ function fmtDate(v: any) {
         <template v-else>该发票已核销结清。</template>
       </span>
       <a-button @click="emit('print')">打印发票</a-button>
+      <a-button @click="emit('export-pdf')">导出 PDF</a-button>
       <kingcmaioa-date-picker
         v-if="showPay && !isCleared"
         :value="payDateTs"

@@ -1,7 +1,8 @@
 /**
  * KCG 供应链单据打印
  * 使用隐藏 iframe 打印，不跳转页面、不依赖打印设计器。
- * 抬头 Logo 取自 /kcg/golden-treasure-logo.png（高玥貿易终版）。
+ * 抬头 Logo 取自 /kcg/golden-treasure-logo.png（高玥貿易横幅终版）。
+ * 销售发票 Invoice 与 Credit Memo 共用 BusinessDoc 版式；Rep = 门店销售员（订单 ordererName）。
  */
 
 type Dict = Record<string, any>;
@@ -924,81 +925,99 @@ export function exportStatementPdf(data: { statement: Dict; lines?: Dict[]; comp
   printStatement(data, { pdf: true });
 }
 
-/* ===================== 销售发票（沿用通用版式 + 新 Logo） ===================== */
+/* ===================== 销售发票（KCG-01 Invoice，与 Credit Memo 同版式） ===================== */
 
-export function printInvoice(data: { company?: Dict; invoice: Dict; lines: Dict[]; store?: Dict }) {
+function buildInvoiceModel(data: {
+  company?: Dict;
+  invoice: Dict;
+  lines: Dict[];
+  store?: Dict;
+  so?: Dict;
+  salesRep?: string;
+}): BusinessDocModel {
   const inv = data?.invoice || {};
   const lines = data?.lines || [];
   const company = data?.company || {};
   const store = data?.store || {};
+  const so = data?.so || {};
+  const billAddr = company.billAddress || company.shipAddress || addr([store.address, store.city, store.state]);
+  const shipAddr = inv.shipAddress || addr([store.address, store.city, store.state]);
+  const customer = [
+    company.companyName || inv.companyName || store.storeName || inv.storeName,
+    billAddr,
+    store.storeName && store.storeName !== (company.companyName || inv.companyName)
+      ? `Ship To: ${store.storeName}${shipAddr ? ` / ${shipAddr}` : ''}`
+      : shipAddr && shipAddr !== billAddr
+        ? `Ship To: ${shipAddr}`
+        : '',
+    store.storePhone ? `Tel:${store.storePhone}` : company.contactPhone ? `Tel:${company.contactPhone}` : '',
+  ];
   let total = 0;
-  const rows = lines.length
-    ? lines
-        .map((l, i) => {
-          const amount = Number(l.amount || Number(l.qty || 0) * Number(l.unitPrice || 0));
-          total += amount;
-          return `
-            <tr>
-              <td class="num">${i + 1}</td>
-              <td>${esc(l.skuCode)}</td>
-              <td>${esc(l.productName)}</td>
-              <td class="num">${qty(l.qty)}</td>
-              <td>${esc(l.baseUnit)}</td>
-              <td class="num">USD ${money(l.unitPrice)}</td>
-              <td class="num">USD ${money(amount)}</td>
-            </tr>`;
-        })
-        .join('')
-    : '<tr><td colspan="7" class="empty"></td></tr>';
-  const billTo = company.billAddress || company.shipAddress || '';
-  const shipTo = inv.shipAddress || addr([store.address, store.city, store.state]);
-  const body = `
-    <div class="doc">
-      ${docHeader('销售发票', 'INVOICE')}
-      <div class="info">
-        ${infoRow('发票号', inv.invoiceNo)}
-        ${infoRow('开票日期', fmtDate(inv.invoiceDate))}
-        ${infoRow('到期日', fmtDate(inv.dueDate))}
-        ${infoRow('订单号', inv.soNo)}
-        ${infoRow('送货单号', inv.deliveryNo)}
-        ${infoRow('账期', inv.paymentTerm)}
-        ${infoRow('Bill To', company.companyName || inv.companyName, true)}
-        ${infoRow('账单地址', billTo, true)}
-        ${infoRow('EIN', company.ein)}
-        ${infoRow('Ship To', shipTo, true)}
-      </div>
-      <table>
-        <thead>
-          <tr>
-            <th style="width:32px" class="num">#</th>
-            <th style="width:110px">SKU</th>
-            <th>商品</th>
-            <th style="width:64px" class="num">数量</th>
-            <th style="width:52px">单位</th>
-            <th style="width:86px" class="num">单价</th>
-            <th style="width:96px" class="num">金额</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows}
-          <tr class="total-row">
-            <td colspan="3">合计 Total</td>
-            <td class="num">${qty(lines.reduce((s, l) => s + Number(l.qty || 0), 0))}</td>
-            <td colspan="2"></td>
-            <td class="num">USD ${money(total || inv.totalAmount)}</td>
-          </tr>
-        </tbody>
-      </table>
-      <div class="note">
-        税备注：${esc(lines.find((l) => l.taxRemark)?.taxRemark || '按交易规则')}<br />
-        付款方式：${esc(inv.tradeMethod)} / ${esc(inv.paymentTerm)}；请在到期日前完成付款。
-      </div>
-      <div class="sign">
-        <div class="sign-item"><div class="sign-line">开票人</div></div>
-        <div class="sign-item"><div class="sign-line">财务复核</div></div>
-        <div class="sign-item"><div class="sign-line">客户签收</div></div>
-      </div>
-    </div>
-  `;
-  openPrint('销售发票', body);
+  const docLines = lines.map((l) => {
+    const qtyVal = Number(l.qty || 0);
+    const rate = Number(l.unitPrice || 0);
+    const amountVal = Number(l.amount != null ? l.amount : qtyVal * rate);
+    total += amountVal;
+    const unit = l.baseUnit ? ` (${l.baseUnit})` : '';
+    return {
+      item: l.skuCode || l.productId || '—',
+      description: `${l.productName || '—'}${unit}`,
+      qty: qtyVal,
+      rate,
+      amount: amountVal,
+    };
+  });
+  if (!docLines.length && Number(inv.totalAmount || 0)) {
+    total = Number(inv.totalAmount || 0);
+  } else if (!total && Number(inv.totalAmount || 0)) {
+    total = Number(inv.totalAmount || 0);
+  }
+  const paidStatuses = new Set(['cleared', 'paid', 'settled', 'closed']);
+  const paid = paidStatuses.has(String(inv.paymentStatus || '').toLowerCase()) ? total : 0;
+  const balance = Number((total - paid).toFixed(2));
+  // Rep = 门店销售员（订单下单人 ordererName）
+  const rep =
+    data.salesRep ||
+    so.ordererName ||
+    inv.ordererName ||
+    inv.salesRep ||
+    store.salesName ||
+    '';
+  return {
+    title: 'Invoice',
+    noLabel: 'Invoice No.',
+    no: inv.invoiceNo || '—',
+    date: shortDate(inv.invoiceDate || inv.creatorTime),
+    customer,
+    rep,
+    accountNo: company.accountNo || store.accountNo || '',
+    project: inv.soNo || so.soNo || '',
+    lines: docLines,
+    footer: [
+      { label: 'Total', value: total },
+      { label: 'Payments/Credits', value: paid },
+      { label: 'Balance Due', value: balance },
+    ],
+  };
+}
+
+/** 销售发票打印（浏览器打印 / 另存为 PDF） */
+export function printInvoice(
+  data: { company?: Dict; invoice: Dict; lines: Dict[]; store?: Dict; so?: Dict; salesRep?: string },
+  opts: PrintOpts = {},
+) {
+  const model = buildInvoiceModel(data);
+  const title = opts.pdf ? `Invoice-${model.no} PDF` : `销售发票 ${model.no}`;
+  openBusinessPrint(title, model);
+}
+
+export function exportInvoicePdf(data: {
+  company?: Dict;
+  invoice: Dict;
+  lines: Dict[];
+  store?: Dict;
+  so?: Dict;
+  salesRep?: string;
+}) {
+  printInvoice(data, { pdf: true });
 }

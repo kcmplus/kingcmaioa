@@ -361,7 +361,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div>
                 <div class="prod-title">{{ info.productName || '-' }}</div>
                 <div class="prod-sub">
-                  {{ nestedLabel(brandOptions, info.brand) }} · {{ nestedLabel(categoryOptions, info.category1) }}
+                  {{ labelOf(brandOptions, info.brand) }} · {{ nestedLabel(categoryOptions, info.category1) }}
                   <template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template>
                 </div>
                 <div class="prod-badges">
@@ -374,7 +374,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
             <div class="meta-grid">
               <div><div class="mg-label">系统商品ID</div><div class="mg-val">{{ info.kcgId || info.skuCode || '-' }}</div></div>
               <div><div class="mg-label">商品条码</div><div class="mg-val">{{ info.barcode || '-' }}</div></div>
-              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ nestedLabel(brandOptions, info.brand) }}</div></div>
+              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ labelOf(brandOptions, info.brand) }}</div></div>
               <div><div class="mg-label">销售规格</div><div class="mg-val">{{ info.specModel || '-' }}<template v-if="info.salesUnit"> / {{ info.salesUnit }}</template></div></div>
               <div><div class="mg-label">商品分类</div><div class="mg-val">{{ nestedLabel(categoryOptions, info.category1) }}<template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template></div></div>
             </div>

@@ -16,13 +16,11 @@ export const MATERIAL_TYPE_OPTIONS = [
   { label: '包材', value: 'pack', color: '#a5a3ae' },
 ];
 
+/** 品牌：与供应商中心共用基础数据（kcgSupplierBrand），弹框选择维护 */
 export const BRAND_OPTIONS = [
-  { label: 'KCG美味厨房', value: 'kcg', color: '#7367f0' },
-  { label: '三只松鼠', value: 'sanzhisongshu', color: '#ff9f43' },
-  { label: '伊利', value: 'yili', color: '#00cfe8' },
-  { label: '农夫山泉', value: 'nongfu', color: '#28c76f' },
-  { label: '乐事', value: 'lays', color: '#ea5455' },
-  { label: '康师傅', value: 'kangshifu', color: '#ff9f43' },
+  { label: '自有品牌', value: '自有品牌', color: '#7367f0' },
+  { label: '代理品牌', value: '代理品牌', color: '#ff9f43' },
+  { label: '白牌', value: '白牌', color: '#00cfe8' },
 ];
 
 export const CATEGORY1_OPTIONS = [
@@ -265,7 +263,23 @@ export const PRICE_STATUS_META: Record<string, { label: string; color: string }>
 };
 
 export function labelOf(options: { label: string; value: string }[], value?: string) {
-  return options.find((o) => o.value === value)?.label || value || '-';
+  if (!value) return '-';
+  const parts = String(value).split(/[,，;；|]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length <= 1) {
+    return options.find((o) => o.value === value || o.label === value)?.label || value || '-';
+  }
+  return parts
+    .map((p) => options.find((o) => o.value === p || o.label === p)?.label || p)
+    .join('、');
+}
+
+export function splitFlags(val?: string | null): string[] {
+  if (!val) return [];
+  return String(val).split(/[,，;；|]/).map((s) => s.trim()).filter(Boolean);
+}
+
+export function joinFlags(list: string[]): string {
+  return (list || []).filter(Boolean).join(',');
 }
 
 export function optionTone(options: { value: string; color?: string; tone?: string }[], value?: string) {
@@ -406,7 +420,8 @@ export function withStyleFallback(list: any[]): DictOption[] {
 export const KCG_DICT_CODES = {
   productType: 'kcg_product_type',
   materialType: 'kcg_material_type',
-  brand: 'kcg_brand',
+  /** 与供应商中心共用品牌库 */
+  brand: 'kcgSupplierBrand',
   category: 'kcg_category',
   saleStatus: 'kcg_sale_status',
   productStatus: 'kcg_product_status',

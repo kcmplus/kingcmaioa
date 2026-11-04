@@ -1,6 +1,10 @@
 <script lang="ts" setup>
 import { computed, ref } from 'vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
+import { downloadByUrl } from '@kingcmaioa/utils';
+import { useMessage } from '@kingcmaioa/hooks';
+import { getDownloadUrl } from '#/api/core/common';
+import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
 import { getInfo } from '#/api/kcg/supplierCenter';
 import {
   CURRENCY_OPTIONS,
@@ -19,13 +23,16 @@ import {
   splitFlags,
 } from './helper/options';
 
-const emit = defineEmits(['register', 'edit', 'openChange']);
+const emit = defineEmits(['register', 'edit', 'audit', 'openChange']);
+const { createMessage } = useMessage();
 function onPopupOpenChange(open: boolean) {
   emit('openChange', open);
 }
 
 const info = ref<Recordable>({});
 const bankRows = ref<any[]>([]);
+const filePreviewRef = ref<any>(null);
+const downloadingKey = ref('');
 
 const attachSections = computed(() => {
   const supplier = parseJsonList(info.value.supplierAttach);
@@ -62,6 +69,8 @@ const regionTag = computed(() => tag(SUPPLIER_REGION_OPTIONS, region.value));
 const qualTag = computed(() => tag(QUAL_OPTIONS, info.value.qualification));
 const statusTag = computed(() => tag(SUPPLIER_STATUS_OPTIONS, info.value.supplierStatus || '建联中'));
 const initials = computed(() => String(info.value.supplierName || '供').trim().slice(0, 2));
+/** 合作审核中：详情页展示审核入口，与列表「更多 → 审核」一致 */
+const canAudit = computed(() => info.value.supplierStatus === '合作审核中');
 
 function applyInfo(raw: Recordable) {
   info.value = { ...(raw || {}) };
@@ -74,6 +83,73 @@ const [registerPopup, { changeLoading, closePopup }] = usePopupInner(init);
 function onEdit() {
   emit('edit', { id: pickId(info.value), record: { ...info.value } });
   closePopup();
+}
+
+function onAudit() {
+  emit('audit', { id: pickId(info.value), record: { ...info.value }, result: 'pass' });
+  closePopup();
+}
+
+function fileName(f: any) {
+  if (!f) return '-';
+  if (typeof f === 'string') return f;
+  return f.name || f.fileName || f.url || '-';
+}
+function fileUrl(f: any) {
+  if (!f) return '';
+  if (typeof f === 'string') return f;
+  return f.url || f.fileUrl || f.thumbUrl || '';
+}
+function fileIdOf(f: any) {
+  if (!f || typeof f === 'string') return '';
+  return f.fileId || f.id || '';
+}
+/** 系统统一预览组件（含预览弹窗内下载） */
+function openFile(f: any) {
+  const url = fileUrl(f);
+  const name = fileName(f);
+  if (!url && !fileIdOf(f)) {
+    createMessage.warning(`无法预览：${name}`);
+    return;
+  }
+  filePreviewRef.value?.init({
+    name,
+    url,
+    fileId: fileIdOf(f) || name,
+    fileVersionId: f?.fileVersionId,
+  });
+}
+/** 列表行直接下载 */
+async function downloadFile(f: any) {
+  const name = fileName(f);
+  const id = fileIdOf(f);
+  const key = id || fileUrl(f) || name;
+  if (!id && !fileUrl(f)) {
+    createMessage.warning(`无法下载：${name}`);
+    return;
+  }
+  downloadingKey.value = key;
+  try {
+    if (id) {
+      const res: any = await getDownloadUrl('annex', id);
+      const url = res?.data?.url || res?.url;
+      if (!url) {
+        createMessage.error('获取下载地址失败');
+        return;
+      }
+      downloadByUrl({ fileName: name, url });
+    } else {
+      downloadByUrl({ fileName: name, url: fileUrl(f) });
+    }
+  } catch (e: any) {
+    createMessage.error(e?.message || '下载失败');
+  } finally {
+    downloadingKey.value = '';
+  }
+}
+function isDownloading(f: any) {
+  const key = fileIdOf(f) || fileUrl(f) || fileName(f);
+  return downloadingKey.value === key;
 }
 
 async function init(data: { id?: string; record?: Recordable } = {}) {
@@ -110,7 +186,8 @@ const timeline = computed(() => {
     destroy-on-close
   >
     <template #insertToolbar>
-      <a-button v-auth="'btn_edit'" type="primary" @click="onEdit">编辑</a-button>
+      <a-button v-if="canAudit" v-auth="'btn_audit'" type="primary" @click="onAudit">审核</a-button>
+      <a-button v-auth="'btn_edit'" :type="canAudit ? 'default' : 'primary'" @click="onEdit">编辑</a-button>
     </template>
     <div class="kcg-detail">
       <!-- 头部名片 -->
@@ -191,8 +268,11 @@ const timeline = computed(() => {
                   <div class="kcg-file-group-title">{{ section.label }}<span>{{ section.files.length }} 个</span></div>
                   <div v-for="(f, i) in section.files" :key="`${section.key}-${i}`" class="kcg-file-row">
                     <span class="kcg-file-icon">▧</span>
-                    <span class="kcg-file-name">{{ f.name || f }}</span>
-                    <a class="kcg-link">预览</a>
+                    <span class="kcg-file-name" :title="fileName(f)" @click="openFile(f)">{{ fileName(f) }}</span>
+                    <a class="kcg-link" @click.prevent="openFile(f)">预览</a>
+                    <a class="kcg-link" :class="{ disabled: isDownloading(f) }" @click.prevent="downloadFile(f)">
+                      {{ isDownloading(f) ? '下载中…' : '下载' }}
+                    </a>
                   </div>
                 </div>
               </template>
@@ -230,6 +310,7 @@ const timeline = computed(() => {
         </div>
       </div>
     </div>
+    <Preview ref="filePreviewRef" :show-download="true" />
   </BasicPopup>
 </template>
 
@@ -280,8 +361,10 @@ const timeline = computed(() => {
 .kcg-file-row { min-height: 42px; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #f3effc; font-size: 13px; }
 .kcg-file-row:last-child { border-bottom: 0; }
 .kcg-file-icon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; background: #f1edfd; color: #7b6cf0; flex-shrink: 0; }
-.kcg-file-name { flex: 1; color: #4c4763; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kcg-link { color: #6d5ef0; cursor: pointer; white-space: nowrap; }
+.kcg-file-name { flex: 1; color: #4c4763; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.kcg-file-name:hover { color: #6d5ef0; }
+.kcg-link { color: #6d5ef0; cursor: pointer; white-space: nowrap; margin-left: 8px; }
+.kcg-link.disabled { opacity: 0.55; pointer-events: none; }
 .kcg-empty { padding: 34px 15px; text-align: center; color: #a5a3b8; font-size: 13px; }
 .kcg-empty-icon { font-size: 30px; color: #d9d4ec; margin-bottom: 8px; }
 

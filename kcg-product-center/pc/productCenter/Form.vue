@@ -5,10 +5,10 @@ import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { checkBarcode, create, getInfo, getSupplierOptions, update } from '#/api/kcg/productCenter';
 import VxSelect from './VxSelect.vue';
 import DictSelect from './DictSelect.vue';
+import BrandSelect from './BrandSelect.vue';
 import VxCascader from './VxCascader.vue';
 import VxDatePicker from './VxDatePicker.vue';
 import {
-  BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
   CURRENCY_OPTIONS,
   FORM_TABS,
@@ -44,7 +44,6 @@ const pickId = ref<string | undefined>(undefined);
 const curIdx = ref(0);
 const supplierImportInput = ref<HTMLInputElement | null>(null);
 
-const brandOptions = ref<DictOption[]>(withStyleFallback(BRAND_OPTIONS));
 const categoryOptions = ref<DictOption[]>(withStyleFallback(CATEGORY1_OPTIONS));
 const materialTypeOptions = ref<DictOption[]>(withStyleFallback(MATERIAL_TYPE_OPTIONS));
 const currencyOptions = ref<DictOption[]>(withStyleFallback(CURRENCY_OPTIONS));
@@ -124,7 +123,6 @@ function ensureBarcodeOption(code?: string) {
 
 async function loadDictBundles() {
   await Promise.all([
-    loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; }),
     loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; }),
     loadDictOptions(KCG_DICT_CODES.materialType, MATERIAL_TYPE_OPTIONS).then((d) => { materialTypeOptions.value = d; }),
     loadDictOptions(KCG_DICT_CODES.currency, CURRENCY_OPTIONS).then((d) => { currencyOptions.value = d; }),
@@ -233,11 +231,17 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
     await loadDictBundles();
     try {
       const r: any = await getSupplierOptions();
-      supOpts.value = (r?.data || r || []).map((s: any) => ({
-        label: [s.supplierCode, s.supplierName].filter(Boolean).join(' ') || s.id,
-        value: s.id,
-        raw: s,
-      }));
+      // 名称优先展示，编码放括号里，避免下拉被截断后只看到 SUP 编码
+      supOpts.value = (r?.data || r || []).map((s: any) => {
+        const id = String(s?.id || s?.f_id || '').trim();
+        const name = String(s?.supplierName || s?.suppliername || '').trim();
+        const code = String(s?.supplierCode || s?.suppliercode || '').trim();
+        return {
+          label: name ? (code ? `${name}（${code}）` : name) : (code || id),
+          value: id,
+          raw: s,
+        };
+      }).filter((o: any) => o.value);
     } catch { /* ignore */ }
 
     const id = data?.id || data?.record?.id;
@@ -762,7 +766,7 @@ async function handleSubmit(_asDraft = false) {
               </div>
               <div class="kcg-field">
                 <label><span class="req">*</span>品牌</label>
-                <DictSelect v-model="form.brand" :options="brandOptions" code="kcg_brand" dict-name="品牌" placeholder="请选择或新建品牌" allow-clear />
+                <BrandSelect v-model="form.brand" placeholder="请选择品牌（与供应商共用品牌库）" allow-clear />
               </div>
               <div class="kcg-field">
                 <label><span class="req">*</span>商品分类</label>
@@ -907,7 +911,15 @@ async function handleSubmit(_asDraft = false) {
             </div>
 
             <div v-if="showSupplierPicker" class="kcg-pick-row">
-              <VxSelect v-model="pickId" :options="supOpts" placeholder="请选择要关联的供应商" allow-clear style="flex: 1" />
+              <VxSelect
+                v-model="pickId"
+                :options="supOpts"
+                placeholder="请选择要关联的供应商"
+                allow-clear
+                style="flex: 1"
+                :dropdown-match-select-width="false"
+                :dropdown-style="{ minWidth: '360px' }"
+              />
               <a-button type="primary" class="kcg-primary-btn" @click="confirmPickSupplier">确定</a-button>
               <a-button @click="showSupplierPicker = false">取消</a-button>
             </div>

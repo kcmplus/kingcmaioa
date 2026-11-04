@@ -8,7 +8,7 @@ import { useMessage } from '@kingcmaioa/hooks';
 import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { createPayment, getInvoiceDetail, getInvoiceList, deleteInvoice, batchDeleteInvoice } from '#/api/kcg/finance';
 import KcgListPager from '../../_shared/KcgListPager.vue';
-import { printInvoice } from '../../_shared/kcgPrint';
+import { exportInvoicePdf, printInvoice } from '../../_shared/kcgPrint';
 import SalesInvoiceDetail from './SalesInvoiceDetail.vue';
 
 defineOptions({ name: 'KcgSalesInvoice' });
@@ -24,7 +24,7 @@ const list = ref<Recordable[]>([]);
 const selectedRowKeys = ref<string[]>([]);
 
 const total = ref(0);
-const detail = reactive<Recordable>({ invoice: {}, lines: [], company: {}, store: {} });
+const detail = reactive<Recordable>({ invoice: {}, lines: [], company: {}, store: {}, so: {}, salesRep: '' });
 const payAmount = ref<number>(0);
 const payDate = ref<string>(dayjs().format('YYYY-MM-DD'));
 const [registerDetail, { openModal }] = useModal();
@@ -96,6 +96,8 @@ async function loadDetail(id: string) {
   detail.lines = data.lines || [];
   detail.company = data.company || {};
   detail.store = data.store || {};
+  detail.so = data.so || {};
+  detail.salesRep = data.salesRep || data.so?.ordererName || '';
   payAmount.value = Number(detail.invoice.totalAmount || 0);
   payDate.value = dayjs().format('YYYY-MM-DD');
 }
@@ -105,14 +107,26 @@ async function showDetail(row: Recordable) {
   openModal(true);
 }
 
-function printInvoiceDoc() {
-  if (!detail.invoice?.invoiceNo) return;
-  printInvoice({
+function invoicePrintPayload() {
+  return {
     invoice: detail.invoice,
     lines: detail.lines || [],
     company: detail.company,
     store: detail.store,
-  });
+    so: detail.so,
+    salesRep: detail.salesRep,
+  };
+}
+
+function printInvoiceDoc() {
+  if (!detail.invoice?.invoiceNo) return;
+  printInvoice(invoicePrintPayload());
+}
+
+function exportInvoiceDoc() {
+  if (!detail.invoice?.invoiceNo) return;
+  exportInvoicePdf(invoicePrintPayload());
+  createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
 }
 
 function doPay() {
@@ -337,6 +351,7 @@ onActivated(() => {
         :pay-loading="paying"
         @submit-pay="doPay"
         @print="printInvoiceDoc"
+        @export-pdf="exportInvoiceDoc"
         @open-so="goSo"
         @open-delivery="goDelivery"
       />

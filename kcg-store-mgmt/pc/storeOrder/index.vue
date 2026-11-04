@@ -25,7 +25,7 @@ import { getCreditMemoDetail } from '#/api/kcg/finance';
 import { auditSo, createReturn, getMyStores, getSalesStaff, getSoDetail, getSoKpi, getSoList, deleteSo, batchDeleteSo } from '#/api/kcg/storeSales';
 
 import KcgListPager from '../../_shared/KcgListPager.vue';
-import { exportDeliveryPdf, printDelivery, printInvoice, printPickList, printReturn } from '../../_shared/kcgPrint';
+import { exportDeliveryPdf, exportInvoicePdf, printDelivery, printInvoice, printPickList, printReturn } from '../../_shared/kcgPrint';
 import CreditMemoDetail from '../../finance/creditMemo/CreditMemoDetail.vue';
 import { lb, storePhotoSrc, tradeMap } from '../helper/labels';
 
@@ -553,6 +553,8 @@ function printRelatedDoc(tab: Recordable) {
       lines: d.invoice.lines || [],
       company: d.invoice.company || d.company,
       store: d.invoice.store || d.store,
+      so: d.invoice.so || detail.so || related.so,
+      salesRep: d.invoice.salesRep || detail.so?.ordererName || related.so?.ordererName,
     });
   } else if (tab.kind === 'return' && tab.raw?.rtn) {
     printReturn({ rtn: tab.raw.rtn, lines: tab.raw.lines || [], company: d.company, store: d.store });
@@ -771,15 +773,27 @@ function exportDeliveryDoc() {
   createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
 }
 
-function printInvoiceDoc() {
+function invoicePrintPayload() {
   const invoice = docs.value.invoice;
-  if (!invoice?.invoice) return;
-  printInvoice({
-    invoice: invoice.invoice,
-    lines: invoice.lines || [],
-    company: invoice.company || docs.value.company,
-    store: invoice.store || docs.value.store,
-  });
+  return {
+    invoice: invoice?.invoice,
+    lines: invoice?.lines || [],
+    company: invoice?.company || docs.value.company,
+    store: invoice?.store || docs.value.store,
+    so: invoice?.so || detail.so || related.so,
+    salesRep: invoice?.salesRep || detail.so?.ordererName || related.so?.ordererName,
+  };
+}
+
+function printInvoiceDoc() {
+  if (!docs.value.invoice?.invoice) return;
+  printInvoice(invoicePrintPayload());
+}
+
+function exportInvoiceDoc() {
+  if (!docs.value.invoice?.invoice) return;
+  exportInvoicePdf(invoicePrintPayload());
+  createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
 }
 
 function printReturnDoc(raw: Recordable) {
@@ -1339,6 +1353,7 @@ onMounted(async () => {
                   <a v-if="record.kind === 'delivery'" @click.prevent="printDeliveryDoc">打印送货单</a>
                   <a v-if="record.kind === 'delivery'" @click.prevent="exportDeliveryDoc">导出 PDF</a>
                   <a v-if="record.kind === 'invoice'" @click.prevent="printInvoiceDoc">打印发票</a>
+                  <a v-if="record.kind === 'invoice'" @click.prevent="exportInvoiceDoc">导出 PDF</a>
                   <a v-if="record.kind === 'return'" @click.prevent="printReturnDoc(record.raw)">打印售后单</a>
                   <a v-if="record.kind === 'return' && record.cmId" @click.prevent="openCmDetail(record.cmId)">查看贷项单</a>
                   <a v-if="record.kind === 'pick' && docs.out?.out?.status === 'pending_pick'" @click.prevent="goPick"> 去拣货 </a>

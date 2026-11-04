@@ -1,4 +1,4 @@
-<script lang="ts" setup>
+﻿<script lang="ts" setup>
 import { computed, nextTick, onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { SearchOutlined } from '@ant-design/icons-vue';
@@ -314,14 +314,22 @@ async function loadFilterDicts() {
   ]);
 }
 
+/** 供应商下拉：名称优先，避免窄筛选项只露出 SUP 编码 */
+function mapSupplierOption(s: any) {
+  const id = String(s?.id || s?.f_id || s?.fId || '').trim();
+  const name = String(s?.supplierName || s?.suppliername || s?.name || '').trim();
+  const code = String(s?.supplierCode || s?.suppliercode || s?.code || '').trim();
+  const label = name ? (code ? `${name}（${code}）` : name) : (code || id);
+  return { label, value: id };
+}
+
 async function loadSupplierOptions() {
   try {
     const r: any = await getSupplierOptions();
     const rows = r?.data || r || [];
-    supplierOptions.value = (Array.isArray(rows) ? rows : []).map((s: any) => ({
-      label: [s.supplierCode, s.supplierName].filter(Boolean).join(' ') || s.id,
-      value: s.id,
-    }));
+    supplierOptions.value = (Array.isArray(rows) ? rows : [])
+      .map(mapSupplierOption)
+      .filter((o) => o.value);
   } catch {
     supplierOptions.value = [];
   }
@@ -614,7 +622,17 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
       </div>
       <div class="kcg-f"><label>品牌</label><VxSelect v-model="query.brand" placeholder="全部品牌" :options="brandOptions" allow-clear /></div>
       <div class="kcg-f"><label>分类</label><VxSelect v-model="query.category" placeholder="全部分类" :options="categoryOptions" allow-clear /></div>
-      <div class="kcg-f"><label>供应商</label><VxSelect v-model="query.supplierId" placeholder="默认/任意供应商" :options="supplierOptions" allow-clear /></div>
+      <div class="kcg-f">
+        <label>供应商</label>
+        <VxSelect
+          v-model="query.supplierId"
+          placeholder="默认/任意供应商"
+          :options="supplierOptions"
+          allow-clear
+          :dropdown-match-select-width="false"
+          :dropdown-style="{ minWidth: '360px' }"
+        />
+      </div>
       <div class="kcg-f"><label>统一配料</label><VxSelect v-model="query.ingredient" placeholder="全部状态" :options="ingredientOptions" allow-clear /></div>
       <div class="kcg-f"><label>供应商资料</label><VxSelect v-model="query.supplierDocStatus" placeholder="全部状态" :options="supplierDocOptions" allow-clear /></div>
       <div class="kcg-f"><label>商品状态</label><VxSelect v-model="query.status" placeholder="全部状态" :options="statusOptions" allow-clear /></div>
@@ -783,6 +801,8 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           placeholder="请选择要关联的供应商"
           allow-clear
           style="width: 100%"
+          :dropdown-match-select-width="false"
+          :dropdown-style="{ minWidth: '360px' }"
         />
       </div>
       <div class="kcg-link-field" style="margin-top: 14px">

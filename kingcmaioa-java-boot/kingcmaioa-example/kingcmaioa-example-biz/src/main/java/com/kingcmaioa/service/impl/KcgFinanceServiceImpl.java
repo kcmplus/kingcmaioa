@@ -271,6 +271,7 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
                 c.put("companyName", company.getCompanyName());
                 c.put("legalName", company.getLegalName());
                 c.put("dbaName", company.getDbaName());
+                c.put("accountNo", company.getAccountNo());
                 c.put("ein", company.getEin());
                 c.put("billAddress", company.getBillAddress());
                 c.put("shipAddress", company.getShipAddress());
@@ -291,6 +292,19 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
                 s.put("state", store.getState());
                 s.put("storePhone", store.getStorePhone());
                 m.put("store", s);
+            }
+        }
+        // 门店销售员：来自关联门店订单下单人，供发票 PDF 的 Rep 字段
+        if (StringUtil.isNotEmpty(inv.getSoId())) {
+            KcgStoreSoEntity so = soMapper.selectById(inv.getSoId());
+            if (so != null) {
+                Map<String, Object> soInfo = new LinkedHashMap<>();
+                soInfo.put("id", so.getId());
+                soInfo.put("soNo", so.getSoNo());
+                soInfo.put("ordererId", so.getOrdererId());
+                soInfo.put("ordererName", so.getOrdererName());
+                m.put("so", soInfo);
+                m.put("salesRep", so.getOrdererName());
             }
         }
         return m;
