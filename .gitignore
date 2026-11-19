@@ -42,3 +42,7 @@ demo/
 deploy-*/
 *.bat
 _*.py
+
+D:\\.m2\\repository/
+
+outputs/
