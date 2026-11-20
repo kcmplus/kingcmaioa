@@ -67,7 +67,7 @@
 
 > 以 MySQL数据库为例<br>字符集：`utf8mb4` <br/>排序规则：`utf8mb4_general_ci`
 
-在 MySQL 中创建 `kingcmaioa_init` 数据库。选择演示版或纯净版基础脚本，合并地图数据后导入生成的完整 SQL。[完整导入说明](../kingcmaioa-database/README.md#完整导入平台数据库)
+在 MySQL 中创建 `kingcmaioa_init` 数据库。选择演示版或纯净版基础脚本，合并地图数据后导入生成的完整 SQL。[完整导入说明](../kingcmaioa-database/安装说明.md)
 
 ### 4.2 导入依赖
 
