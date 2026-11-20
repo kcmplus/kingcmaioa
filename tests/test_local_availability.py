@@ -36,7 +36,7 @@ class AvailabilityTests(unittest.TestCase):
         with patch.object(checks, "compose", return_value='{"success":false,"code":500,"data":[]}'):
             with self.assertRaises(ValueError):
                 checks.workflow()
-        with patch.object(checks, "compose", return_value='{"success":true,"code":200,"data":[]}'):
+        with patch.object(checks, "compose", return_value='{"success":true,"code":"200","data":[]}'):
             self.assertIn("0", checks.workflow())
 
     def test_missing_container_is_reported(self):

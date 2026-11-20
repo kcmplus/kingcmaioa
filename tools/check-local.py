@@ -109,7 +109,7 @@ def workflow():
                   "http://127.0.0.1:31000/api/Flow/definition/list")
     result = json.loads(raw)
     require(isinstance(result, dict) and result.get("success") is True
-            and result.get("code") == 200 and isinstance(result.get("data"), list),
+            and result.get("code") in ("200", 200) and isinstance(result.get("data"), list),
             "工作流未返回有效的流程定义列表")
     return f"查询成功，共 {len(result['data'])} 个流程定义"
 
