@@ -14,6 +14,7 @@ const loading = ref(false);
 const poId = ref('');
 const poNo = ref('');
 const lines = ref<Recordable[]>([]);
+const canConfirm = computed(() => !!poId.value && !loading.value && lines.value.length > 0);
 
 const columns = [
   { title: '商品', dataIndex: 'productName', key: 'productName', width: 180 },
@@ -74,7 +75,7 @@ async function openReceiveModal(row: Recordable) {
 }
 
 async function onOk() {
-  if (!poId.value) return;
+  if (!canConfirm.value) return;
   for (const r of lines.value) {
     if (!lineOk(r)) {
       createMessage.warning(`「${r.productName || r.skuCode}」完好+破损+丢件须等于应收`);
@@ -118,6 +119,7 @@ defineExpose({ openReceiveModal });
     :mask-closable="false"
     :destroy-on-close="true"
     show-ok-btn
+    :ok-button-props="{ disabled: !canConfirm }"
     ok-text="确认收货入库"
     @ok="onOk"
   >

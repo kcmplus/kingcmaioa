@@ -54,11 +54,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -982,23 +986,27 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
             throw new IllegalArgumentException("采购明细为空，无法收货");
         }
 
-        applyReceiveQtyPatches(items, body);
+        Map<String, Map<?, ?>> patches = receiptLinesById(items, body);
 
         BigDecimal intactTotal = BigDecimal.ZERO;
         BigDecimal damageTotal = BigDecimal.ZERO;
         BigDecimal lostTotal = BigDecimal.ZERO;
         List<KcgInboundExceptionLineEntity> excLines = new ArrayList<>();
         for (KcgPurchaseItemEntity item : items) {
-            BigDecimal expect = item.getQty() != null ? item.getQty() : BigDecimal.ZERO;
-            BigDecimal intact = item.getIntactQty() != null ? item.getIntactQty() : expect;
-            BigDecimal damage = item.getDamageQty() != null ? item.getDamageQty() : BigDecimal.ZERO;
-            BigDecimal lost = item.getLostQty() != null ? item.getLostQty() : BigDecimal.ZERO;
+            Map<?, ?> patch = patches.getOrDefault(item.getId(), Collections.emptyMap());
+            BigDecimal expect = nvl(item.getQty());
+            BigDecimal intact = receiptQuantity(patch, "intactQty", item.getIntactQty());
+            BigDecimal damage = receiptQuantity(patch, "damageQty", item.getDamageQty());
+            BigDecimal lost = receiptQuantity(patch, "lostQty", item.getLostQty());
+            // 旧客户端可省略明细，未登记过数量的行默认全数完好。
+            intact = intact == null && damage == null && lost == null ? expect : nvl(intact);
+            damage = nvl(damage);
+            lost = nvl(lost);
             validateQtyTriple(expect, intact, damage, lost, item.getProductName());
             item.setIntactQty(intact);
             item.setDamageQty(damage);
             item.setLostQty(lost);
             item.setReceivedQty(intact);
-            itemMapper.updateById(item);
             intactTotal = intactTotal.add(intact);
             damageTotal = damageTotal.add(damage);
             lostTotal = lostTotal.add(lost);
@@ -1011,12 +1019,15 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
                 el.setIntactQty(intact);
                 el.setDamageQty(damage);
                 el.setLostQty(lost);
-                el.setResponsibility(extractLineResponsibility(body, item.getId()));
-                el.setReasonRemark(extractLineReason(body, item.getId()));
+                el.setResponsibility(Objects.toString(patch.get("responsibility"), "unknown"));
+                el.setReasonRemark(Objects.toString(patch.get("reasonRemark"), null));
                 excLines.add(el);
             }
         }
 
+        for (KcgPurchaseItemEntity item : items) {
+            itemMapper.updateById(item);
+        }
         Date now = new Date();
         BigDecimal diff = damageTotal.add(lostTotal);
         entity.setPoStatus("done");
@@ -1063,48 +1074,43 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         return result;
     }
 
-    private void applyReceiveQtyPatches(List<KcgPurchaseItemEntity> items, Map<String, Object> body) {
+    private static Map<String, Map<?, ?>> receiptLinesById(List<KcgPurchaseItemEntity> items, Map<String, Object> body) {
+        if (body == null || !body.containsKey("lines")) {
+            return Collections.emptyMap();
+        }
+        Object lines = body.get("lines");
+        if (!(lines instanceof List) || ((List<?>) lines).isEmpty()) {
+            throw new IllegalArgumentException("请提供本单的收货明细");
+        }
+        Set<String> orderLineIds = new HashSet<>();
+        for (KcgPurchaseItemEntity item : items) {
+            orderLineIds.add(item.getId());
+        }
         Map<String, Map<?, ?>> byId = new HashMap<>();
-        if (body != null && body.get("lines") instanceof List) {
-            for (Object o : (List<?>) body.get("lines")) {
-                if (o instanceof Map) {
-                    Map<?, ?> m = (Map<?, ?>) o;
-                    Object lid = m.get("id");
-                    if (lid != null) {
-                        byId.put(String.valueOf(lid), m);
-                    }
-                }
+        for (Object line : (List<?>) lines) {
+            if (!(line instanceof Map)) {
+                throw new IllegalArgumentException("收货明细行格式不正确");
+            }
+            Map<?, ?> patch = (Map<?, ?>) line;
+            String id = Objects.toString(patch.get("id"), "");
+            if (id.isEmpty() || !orderLineIds.contains(id)) {
+                throw new IllegalArgumentException("收货明细与当前采购单不匹配，请刷新后重试");
+            }
+            if (byId.put(id, patch) != null) {
+                throw new IllegalArgumentException("收货明细重复，请刷新后重试");
             }
         }
-        for (KcgPurchaseItemEntity item : items) {
-            Map<?, ?> patch = byId.get(item.getId());
-            BigDecimal expect = item.getQty() != null ? item.getQty() : BigDecimal.ZERO;
-            if (patch != null) {
-                if (patch.containsKey("intactQty")) {
-                    item.setIntactQty(toBd(patch.get("intactQty")));
-                }
-                if (patch.containsKey("damageQty")) {
-                    item.setDamageQty(toBd(patch.get("damageQty")));
-                }
-                if (patch.containsKey("lostQty")) {
-                    item.setLostQty(toBd(patch.get("lostQty")));
-                }
-            }
-            if (item.getIntactQty() == null && item.getDamageQty() == null && item.getLostQty() == null) {
-                item.setIntactQty(expect);
-                item.setDamageQty(BigDecimal.ZERO);
-                item.setLostQty(BigDecimal.ZERO);
-            } else {
-                if (item.getIntactQty() == null) {
-                    item.setIntactQty(BigDecimal.ZERO);
-                }
-                if (item.getDamageQty() == null) {
-                    item.setDamageQty(BigDecimal.ZERO);
-                }
-                if (item.getLostQty() == null) {
-                    item.setLostQty(BigDecimal.ZERO);
-                }
-            }
+        return byId;
+    }
+
+    private static BigDecimal receiptQuantity(Map<?, ?> patch, String key, BigDecimal previous) {
+        if (!patch.containsKey(key)) {
+            return previous;
+        }
+        try {
+            return new BigDecimal(String.valueOf(patch.get(key)).trim());
+        } catch (NumberFormatException ex) {
+            throw new IllegalArgumentException("收货数量必须为数字，明细 ID：" + patch.get("id"));
         }
     }
 
@@ -1125,37 +1131,6 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
 
     private static boolean isWhole(BigDecimal v) {
         return v != null && v.stripTrailingZeros().scale() <= 0;
-    }
-
-    private static String extractLineResponsibility(Map<String, Object> body, String itemId) {
-        Map<?, ?> patch = findLinePatch(body, itemId);
-        if (patch != null && patch.get("responsibility") != null) {
-            return String.valueOf(patch.get("responsibility"));
-        }
-        return "unknown";
-    }
-
-    private static String extractLineReason(Map<String, Object> body, String itemId) {
-        Map<?, ?> patch = findLinePatch(body, itemId);
-        if (patch != null && patch.get("reasonRemark") != null) {
-            return String.valueOf(patch.get("reasonRemark"));
-        }
-        return null;
-    }
-
-    private static Map<?, ?> findLinePatch(Map<String, Object> body, String itemId) {
-        if (body == null || itemId == null || !(body.get("lines") instanceof List)) {
-            return null;
-        }
-        for (Object o : (List<?>) body.get("lines")) {
-            if (o instanceof Map) {
-                Map<?, ?> m = (Map<?, ?>) o;
-                if (itemId.equals(String.valueOf(m.get("id")))) {
-                    return m;
-                }
-            }
-        }
-        return null;
     }
 
     @Override

@@ -21,7 +21,9 @@ import org.apache.ibatis.builder.MapperBuilderAssistant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 
 import java.math.BigDecimal;
@@ -30,6 +32,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -101,6 +104,20 @@ class KcgPurchaseServiceTest {
     }
 
     @Test
+    void legacyReceiptWithoutBodyKeepsPreviouslyRecordedDamage() {
+        KcgPurchaseItemEntity line = orderedItem("A", 5);
+        line.setIntactQty(BigDecimal.valueOf(4));
+        line.setDamageQty(BigDecimal.ONE);
+        KcgPurchaseEntity order = awaitingReceipt(line);
+
+        service.markReceive("po", null);
+
+        assertEquals(BigDecimal.valueOf(4), line.getReceivedQty());
+        assertEquals(BigDecimal.ONE, order.getDiffQty());
+        assertEquals("exception", order.getQcStatus());
+    }
+
+    @Test
     void receiveCountsOnlyIntactUnitsAndReportsOnlyTheAffectedLine() {
         KcgPurchaseItemEntity intact = orderedItem("A", 3);
         KcgPurchaseItemEntity affected = orderedItem("B", 10);
@@ -150,6 +167,30 @@ class KcgPurchaseServiceTest {
         assertTrue(error.getMessage().contains(message), error::getMessage);
         assertEquals("toReceive", order.getPoStatus());
         verifyNoInteractions(orders, items, domesticStock, overseasStock, exceptions);
+    }
+
+    static Stream<Arguments> invalidReceiptLines() {
+        Map<String, Object> line = quantities("A", "10", "0", "0");
+        return Stream.of(
+                Arguments.of("空列表", Collections.emptyList()),
+                Arguments.of("明细为 null", null),
+                Arguments.of("明细不是列表", line),
+                Arguments.of("明细行不是对象", Collections.singletonList("A")),
+                Arguments.of("缺少明细 ID", Collections.singletonList(Collections.singletonMap("intactQty", 10))),
+                Arguments.of("其他订单的明细", Collections.singletonList(quantities("C", "5", "0", "0"))),
+                Arguments.of("重复明细", Arrays.asList(line, line)),
+                Arguments.of("破损数不是数字", Collections.singletonList(quantities("A", "10", "两件", "0"))),
+                Arguments.of("第二行数量不平", Arrays.asList(line, quantities("B", "4", "0", "0"))));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("invalidReceiptLines")
+    void invalidLinesLeaveEntireReceiptPending(String scenario, Object lines) {
+        KcgPurchaseEntity order = awaitingReceipt(orderedItem("A", 10), orderedItem("B", 5));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.markReceive("po", Collections.singletonMap("lines", lines)));
+        assertEquals("toReceive", order.getPoStatus());
+        verifyNoInteractions(items, orders, domesticStock, overseasStock, exceptions);
     }
 
     private static Map<String, Object> quantities(String id, String intact, String damaged, String lost) {
