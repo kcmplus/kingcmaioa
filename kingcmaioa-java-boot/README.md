@@ -147,8 +147,7 @@
 
 #### 6.1.1 创建平台数据库
 
-在MySQL中创建 `kingcmaioa_init` 数据库，并将 `kingcmaioa-database/MySQL/kingcmaioa_db_init.sql` 方式导入。<br/>
-若需要使用纯净数据库（不含Demo示例），则以【新建查询】方式导入 `kingcmaioa_dbnull_init.sql` 。
+在 MySQL 中创建 `kingcmaioa_init` 数据库。选择演示版或纯净版基础脚本，合并地图数据后导入生成的完整 SQL。[完整导入说明](../kingcmaioa-database/README.md#完整导入平台数据库)
 若有更新脚本(Update目录下)，按日期顺序执行更新
 
 #### 6.1.2 创建系统调度数据库

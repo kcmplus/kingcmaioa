@@ -1,10 +1,13 @@
 
 > 兼容 Oracle 11g，适用于 `7.0.x` 版本
 
+完整导入演示版或纯净版前，请先将选用的基础脚本与同目录的地图数据合并。[完整导入说明](../README.md#完整导入平台数据库)
+
 ## 目录说明
 
 - kingcmaioa_db_init.sql 初始库，含DEMO数据
-- kingcmaioa_db_init_null.sql 初始库，不含DEMO数据
+- kingcmaioa_dbnull_init.sql 初始库，不含DEMO数据
+- kingcmaioa_visual_map.sql.gz 两个版本共用的大屏地图预置数据
 - kingcmaioa_flow_init.sql 工作流引擎初始库
 - kingcmaioa_ssomgt_init.sql YmUIAM统一认证管理系统初始库脚本
 - KINGCMAIOA_SUNDIAL_INIT.sql .NET版本任务调度初始库

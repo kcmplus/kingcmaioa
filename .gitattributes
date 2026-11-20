@@ -1,11 +1,1 @@
-kingcmaioa-database/DM8/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/DM8/kingcmaioa_dbnull_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/KingbaseES/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/KingbaseES/kingcmaioa_dbnull_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/MySQL/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/Oracle/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/Oracle/kingcmaioa_dbnull_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/PostgreSQL/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/PostgreSQL/kingcmaioa_dbnull_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/SQLServer/kingcmaioa_db_init.sql filter=lfs diff=lfs merge=lfs -text
-kingcmaioa-database/SQLServer/kingcmaioa_db_init_null.sql filter=lfs diff=lfs merge=lfs -text
+kingcmaioa-database/*/kingcmaioa_db*init*.sql -text

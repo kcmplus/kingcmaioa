@@ -20,6 +20,7 @@
 # Large local binaries (not source)
 **/LibreOfficePortable*/
 **/dist*.zip
+/platform-full.sql
 
 # mcp-server: only pom.xml
 kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
