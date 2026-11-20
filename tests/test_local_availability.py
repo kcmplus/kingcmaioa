@@ -1,7 +1,9 @@
 import importlib.util
+import subprocess
 import unittest
 from email.message import Message
-from io import BytesIO
+from contextlib import redirect_stderr, redirect_stdout
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -43,3 +45,30 @@ class AvailabilityTests(unittest.TestCase):
         with patch.object(checks, "compose", return_value="gateway|running|healthy"):
             with self.assertRaisesRegex(ValueError, "workflow"):
                 checks.services()
+
+    def test_workflow_timeout_is_reported(self):
+        timeout = subprocess.CompletedProcess([], 28, "", "")
+        with patch.object(checks.subprocess, "run", return_value=timeout):
+            with self.assertRaisesRegex(ValueError, "接口请求超时"):
+                checks.workflow()
+
+    def test_command_fails_when_only_the_workflow_query_times_out(self):
+        def command(*args):
+            if args[0] == "ps":
+                return "\n".join(f"{name}|running|healthy" for name in
+                                 ("backend", "gateway", "mysql", "redis", "workflow"))
+            if "mysql" in args:
+                return "1"
+            if "redis" in args:
+                return "PONG"
+            raise ValueError("接口请求超时")
+
+        error = StringIO()
+        with patch.object(checks, "COMPOSE", spec=Path) as compose_file, \
+             patch.object(checks, "compose", side_effect=command), \
+             patch.object(checks, "frontend", return_value="OK"), \
+             patch.object(checks, "login", return_value="OK"), \
+             redirect_stdout(StringIO()), redirect_stderr(error):
+            compose_file.is_file.return_value = True
+            self.assertEqual(1, checks.main())
+        self.assertIn("[失败] 工作流：接口请求超时", error.getvalue())

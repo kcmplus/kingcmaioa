@@ -61,7 +61,14 @@ python3 tools/check-local.py
 
 检查会逐项报告 5 个容器、首页引用的 JS/CSS、网关登录配置、MySQL 查询、Redis PING 以及工作流定义查询的结果。全部通过时退出码为 0，任一项失败为 1。命令只读，可在已有 Docker 环境的机器上重复执行。登录入口一项只验证配置读取，用户登录和采购单操作需要另做业务测试。
 
-检查脚本本身的回归用例可用 `python3 -m unittest discover -s tests` 运行。
+### 运行回归测试
+
+| 运行命令（仓库根目录） | 覆盖内容 |
+| --- | --- |
+| `python3 -m unittest discover -s tests -v` | 可用性脚本对异常响应、缺失容器和工作流超时的判断及失败退出码 |
+| `mvn -s .mvn/settings-central.xml -f backend/kingcmaioa-workflow-core/pom.xml -pl :kingcmaioa-workflow-flowable -am test` | 工作流定义查询、重复部署后的版本、失败部署后的数据，以及连接池清空后的再次查询 |
+
+工作流用例使用 JDK 21、真实 Flowable 引擎和 Hikari 连接池。每条用例独享临时 H2 内存库，可在没有本地 Docker 环境的机器运行。`sh tools/build-kcg-backend.sh workflow` 和对应的后端 CI 构建也会执行这些用例。与实际 MySQL 和 Docker 部署的连通性通过上面的本地可用性检查验证。
 
 ## 项目导航
 
