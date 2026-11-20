@@ -14,7 +14,7 @@ build() {
 
 case ${1-main} in
     main)
-        service=kingcmaioa-java-boot
+        service=backend/kingcmaioa-java-boot
         admin=kingcmaioa-admin
         start_class=KingcmaioaAdminApplication
         library=kingcmaioa-example-biz
@@ -27,12 +27,12 @@ case ${1-main} in
         ;;
     workflow|report)
         if [ "$1" = workflow ]; then
-            service=kingcmaioa-workflow
+            service=backend/kingcmaioa-workflow
             admin=kingcmaioa-workflow-admin
             start_class=KingcmaioaFlowableApplication
             library=kingcmaioa-workflow-flowable
         else
-            service=kingcmaioa-java-datareport-univer
+            service=backend/kingcmaioa-java-datareport-univer
             admin=kingcmaioa-datareport-univer-admin
             start_class=ReportUniverApplication
             library=kingcmaioa-datareport-univer-controller

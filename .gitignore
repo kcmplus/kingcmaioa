@@ -23,8 +23,8 @@
 /platform-full.sql
 
 # mcp-server: only pom.xml
-kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
-!kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/pom.xml
+backend/kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/**
+!backend/kingcmaioa-java-boot/kingcmaioa-ai/kingcmaioa-ai-v3/kingcmaioa-ai-v3-mcp-server/pom.xml
 
 # KCG 业务源码（example 后端 + 前端 views/api/kcg + kcg-* 业务包 + 移动端）一并交付给客户，不再忽略
 

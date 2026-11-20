@@ -19,14 +19,14 @@ Remove-Item (Join-Path $dest "tools\license\LicenseTool.java") -Force -ErrorActi
 Remove-Item (Join-Path $dest "tools\license\LicenseTool.class") -Force -ErrorAction SilentlyContinue
 
 # Ensure customer builds example (KCG backend) from source
-$vendorMarker = Join-Path $dest "kingcmaioa-java-boot\kingcmaioa-example\.vendor-source"
+$vendorMarker = Join-Path $dest "backend\kingcmaioa-java-boot\kingcmaioa-example\.vendor-source"
 if (-not (Test-Path $vendorMarker)) {
   New-Item -ItemType File -Path $vendorMarker -Force | Out-Null
 }
 
-$exampleJava = @(Get-ChildItem (Join-Path $dest "kingcmaioa-java-boot\kingcmaioa-example") -Recurse -Filter *.java -ErrorAction SilentlyContinue).Count
-$kcgViews = Test-Path (Join-Path $dest "kingcmaioa-web-monorepo-framework\apps\kingcmaioa-web-apps-main\src\views\kcg")
-$kcgPacks = @(Get-ChildItem $dest -Directory -Filter "kcg-*").Count
+$exampleJava = @(Get-ChildItem (Join-Path $dest "backend\kingcmaioa-java-boot\kingcmaioa-example") -Recurse -Filter *.java -ErrorAction SilentlyContinue).Count
+$kcgViews = Test-Path (Join-Path $dest "frontend\kingcmaioa-web-monorepo-framework\apps\kingcmaioa-web-apps-main\src\views\kcg")
+$kcgPacks = @(Get-ChildItem (Join-Path $dest "business") -Directory -Filter "kcg-*").Count
 
 Copy-Item (Join-Path $root "tools\license\settings-customer.xml") (Join-Path $dest "settings-customer.xml") -Force
 Write-Host "Customer source package ready: $dest"

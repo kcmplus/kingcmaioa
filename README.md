@@ -2,15 +2,27 @@
 
 KCG 供应链业务运行在 Java 主后端和 Web 主应用中。工作流和 Univer 报表各自生成可单独启动的服务包。
 
+## 根目录
+
+| 目录 | 内容 |
+| --- | --- |
+| [backend/](backend/) | 11 个 Java 工程，包括主服务、工作流、报表和共享库 |
+| [frontend/](frontend/) | 6 个前端工程，包括 PC、移动端、大屏、租户管理和设计器 |
+| [business/](business/) | 20 个 KCG 业务包，包括各业务域的交付源码、SQL 和打印模板 |
+| [data/](data/) | 平台数据库、安装工具和系统配置种子 SQL |
+| [assets/](assets/) | 平台静态资源 |
+| [reports/](reports/) | 测试台账、修复记录和评审报告 |
+| [tools/](tools/) | 后端构建和交付工具 |
+
 ## 构建后端
 
 在仓库根目录运行对应服务的命令。本机需要 JDK 21 和 Maven 3.9，首次构建需要能访问 Maven Central。脚本会先编译所需的仓内组件，再打包并检查启动类和业务模块，最后输出 JAR 路径。
 
 | 服务 | 源码和运行配置 | 从根目录构建 |
 | --- | --- | --- |
-| KCG 主后端 | [Java 主服务](kingcmaioa-java-boot/README.md) · [KCG 业务源码](kingcmaioa-java-boot/kingcmaioa-example/) | `sh tools/build-kcg-backend.sh main` |
-| 工作流 | [工作流服务](kingcmaioa-workflow/README.md) · [Flowable 核心](kingcmaioa-workflow-core/) | `sh tools/build-kcg-backend.sh workflow` |
-| Univer 报表 | [报表服务](kingcmaioa-java-datareport-univer/README.md) · [报表核心](kingcmaioa-java-datareport-univer-core/) | `sh tools/build-kcg-backend.sh report` |
+| KCG 主后端 | [Java 主服务](backend/kingcmaioa-java-boot/README.md) · [KCG 业务源码](backend/kingcmaioa-java-boot/kingcmaioa-example/) | `sh tools/build-kcg-backend.sh main` |
+| 工作流 | [工作流服务](backend/kingcmaioa-workflow/README.md) · [Flowable 核心](backend/kingcmaioa-workflow-core/) | `sh tools/build-kcg-backend.sh workflow` |
+| Univer 报表 | [报表服务](backend/kingcmaioa-java-datareport-univer/README.md) · [报表核心](backend/kingcmaioa-java-datareport-univer-core/) | `sh tools/build-kcg-backend.sh report` |
 
 省略参数默认构建主后端。主后端通过仓内的 `kingcmaioa-example/.vendor-source` 启用业务源码；工作流和报表会先将各自依赖的仓内组件安装到当前 Maven 本地仓库。这三个默认构建都无需配置原 Maven 私服。
 
@@ -27,15 +39,15 @@ docker run --rm \
 
 ## 安装和启动
 
-1. 按[平台数据库安装说明](kingcmaioa-database/安装说明.md)选择数据库和数据版本，生成并导入完整 SQL。工作流还需要按[工作流服务说明](kingcmaioa-workflow/README.md)初始化流程库。
+1. 按[平台数据库安装说明](data/kingcmaioa-database/安装说明.md)选择数据库和数据版本，生成并导入完整 SQL。工作流还需要按[工作流服务说明](backend/kingcmaioa-workflow/README.md)初始化流程库。
 2. 按上表的服务文档配置数据库连接、端口和所需的 Redis、静态资源等，再构建要启动的服务。
 3. 在仓库根目录执行对应的启动命令。每条命令启动一个服务。
 
 | 服务 | 启动命令 |
 | --- | --- |
-| KCG 主后端 | `java -jar kingcmaioa-java-boot/kingcmaioa-admin/target/kingcmaioa-admin-*.jar` |
-| 工作流 | `java -jar kingcmaioa-workflow/kingcmaioa-workflow-admin/target/kingcmaioa-workflow-admin-*.jar` |
-| Univer 报表 | `java -jar kingcmaioa-java-datareport-univer/kingcmaioa-datareport-univer-admin/target/kingcmaioa-datareport-univer-admin-*.jar` |
+| KCG 主后端 | `java -jar backend/kingcmaioa-java-boot/kingcmaioa-admin/target/kingcmaioa-admin-*.jar` |
+| 工作流 | `java -jar backend/kingcmaioa-workflow/kingcmaioa-workflow-admin/target/kingcmaioa-workflow-admin-*.jar` |
+| Univer 报表 | `java -jar backend/kingcmaioa-java-datareport-univer/kingcmaioa-datareport-univer-admin/target/kingcmaioa-datareport-univer-admin-*.jar` |
 
 **已有本地 Docker 环境**的机器可以在仓库根目录运行 `sh deploy-local/start.command`，然后打开 <http://127.0.0.1:18080/>。用 `sh deploy-local/stop.command` 停止。这个本机目录独立于 Git，新克隆的仓库需按上面的安装步骤启动服务。现有环境包含网关、主后端、工作流、MySQL 和 Redis，报表需单独启动。
 
@@ -45,10 +57,10 @@ docker run --rm \
 
 | 要找的内容 | 源码或说明 | 构建或使用入口 |
 | --- | --- | --- |
-| PC 主应用 | [Web 工作区](kingcmaioa-web-monorepo-framework/) · [主应用源码](kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/) | `pnpm install` 后用 `pnpm dev:main` 启动，`pnpm build:main` 打包 |
-| 大屏、租户管理前端 | [大屏](kingcmaioa-web-datascreen-vue3/README.md) · [租户管理](kingcmaioa-web-tenant-vue3/README.md) | 在对应目录用 `pnpm dev` 启动，`pnpm build` 打包 |
-| 移动端、流程和报表设计器 | [移动端](kingcmaioa-app-vue3/README.md) · [BPMN](kingcmaioa-bpmn/) · [Univer](kingcmaioa-univer/) | 移动端用 HBuilder X 打开；两个设计器用 `npm run serve` 开发，`npm run build` 打包 |
-| KCG 业务交付资料 | [门户](kcg-portal/) · [采购](kcg-purchase-center/) · [供应商](kcg-supplier-center/) · [打印模板](kcg-templates/) | 根目录的 `kcg-*` 按业务域保存资料；门户 README 标明源码镜像与运行时源码的位置 |
-| 公共组件 | [平台基础库](kingcmaioa-common/) · [文件存储](kingcmaioa-file-core-starter/) · [AI 核心](kingcmaioa-java-ai-core/) | 由后端构建脚本按服务依赖编译 |
-| 其他配套服务 | [租户后端](kingcmaioa-java-tenant/README.md) · [文件预览](kingcmaioa-file-preview/README.md) · [任务调度](kingcmaioa-scheduletask/README.md) | 各自的 README 提供安装、配置和启动入口 |
-| 数据库和静态资源 | [数据库安装说明](kingcmaioa-database/安装说明.md) · [静态资源目录说明](kingcmaioa-resources/README.md) | 数据库安装步骤集中在安装说明，静态资源按服务配置使用 |
+| PC 主应用 | [Web 工作区](frontend/kingcmaioa-web-monorepo-framework/) · [主应用源码](frontend/kingcmaioa-web-monorepo-framework/apps/kingcmaioa-web-apps-main/) | `pnpm install` 后用 `pnpm dev:main` 启动，`pnpm build:main` 打包 |
+| 大屏、租户管理前端 | [大屏](frontend/kingcmaioa-web-datascreen-vue3/README.md) · [租户管理](frontend/kingcmaioa-web-tenant-vue3/README.md) | 在对应目录用 `pnpm dev` 启动，`pnpm build` 打包 |
+| 移动端、流程和报表设计器 | [移动端](frontend/kingcmaioa-app-vue3/README.md) · [BPMN](frontend/kingcmaioa-bpmn/) · [Univer](frontend/kingcmaioa-univer/) | 移动端用 HBuilder X 打开；两个设计器用 `npm run serve` 开发，`npm run build` 打包 |
+| KCG 业务交付资料 | [门户](business/kcg-portal/) · [采购](business/kcg-purchase-center/) · [供应商](business/kcg-supplier-center/) · [打印模板](business/kcg-templates/) | `business/` 下的 `kcg-*` 按业务域保存资料；门户 README 标明源码镜像与运行时源码的位置 |
+| 公共组件 | [平台基础库](backend/kingcmaioa-common/) · [文件存储](backend/kingcmaioa-file-core-starter/) · [AI 核心](backend/kingcmaioa-java-ai-core/) | 由后端构建脚本按服务依赖编译 |
+| 其他配套服务 | [租户后端](backend/kingcmaioa-java-tenant/README.md) · [文件预览](backend/kingcmaioa-file-preview/README.md) · [任务调度](backend/kingcmaioa-scheduletask/README.md) | 各自的 README 提供安装、配置和启动入口 |
+| 数据库和静态资源 | [数据库安装说明](data/kingcmaioa-database/安装说明.md) · [静态资源目录说明](assets/kingcmaioa-resources/README.md) | 数据库安装步骤集中在安装说明，静态资源按服务配置使用 |

@@ -9,10 +9,10 @@
     <packaging>pom</packaging>
 
     <modules>
-        <module>kingcmaioa-common</module>
-        <module>kingcmaioa-file-core-starter</module>
-        <module>kingcmaioa-java-ai-core</module>
-        <module>kingcmaioa-scheduletask</module>
-        <module>kingcmaioa-java-boot</module>
+        <module>backend/kingcmaioa-common</module>
+        <module>backend/kingcmaioa-file-core-starter</module>
+        <module>backend/kingcmaioa-java-ai-core</module>
+        <module>backend/kingcmaioa-scheduletask</module>
+        <module>backend/kingcmaioa-java-boot</module>
     </modules>
 </project>
