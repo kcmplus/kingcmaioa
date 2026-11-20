@@ -51,6 +51,18 @@ docker run --rm \
 
 **已有本地 Docker 环境**的机器可以在仓库根目录运行 `sh deploy-local/start.command`，然后打开 <http://127.0.0.1:18080/>。用 `sh deploy-local/stop.command` 停止。这个本机目录独立于 Git，新克隆的仓库需按上面的安装步骤启动服务。现有环境包含网关、主后端、工作流、MySQL 和 Redis，报表需单独启动。
 
+### 检查本地测试环境
+
+启动后，在仓库根目录执行：
+
+```sh
+python3 tools/check-local.py
+```
+
+检查会逐项报告 5 个容器、首页引用的 JS/CSS、网关登录配置、MySQL 查询、Redis PING 以及工作流定义查询的结果。全部通过时退出码为 0，任一项失败为 1。命令只读，可在已有 Docker 环境的机器上重复执行。登录入口一项只验证配置读取，用户登录和采购单操作需要另做业务测试。
+
+检查脚本本身的回归用例可用 `python3 -m unittest discover -s tests` 运行。
+
 ## 项目导航
 
 前端命令在各自目录内执行，并按对应 README 准备依赖。
