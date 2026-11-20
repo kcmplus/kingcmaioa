@@ -83,6 +83,10 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
     private final KcgDomesticStockService kcgDomesticStockService;
     private final KcgInboundExceptionService kcgInboundExceptionService;
 
+    String currentUserId() {
+        return UserProvider.getLoginUserId();
+    }
+
     @Override
     public List<KcgPurchaseEntity> getList(KcgPurchasePagination pagination) {
         QueryWrapper<KcgPurchaseEntity> qw = new QueryWrapper<>();
@@ -338,7 +342,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         recalcTotals(entity, form.getTableItem());
         Date now = new Date();
         entity.setCreatorTime(now);
-        entity.setCreatorUserId(UserProvider.getLoginUserId());
+        entity.setCreatorUserId(currentUserId());
         this.save(entity);
         saveChildren(entity.getId(), form, false);
         addLog(entity.getId(), "draft", "创建采购草稿", null);
@@ -366,7 +370,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         fillDefaults(entity, false);
         recalcTotals(entity, form.getTableItem());
         entity.setLastModifyTime(new Date());
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         // 更新时保留审批日志，不覆盖 tableLog；采购补货不占用销售可售库存
         saveChildren(id, form, true);
@@ -608,7 +612,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         recalcTotals(entity, items);
         Date now = new Date();
         entity.setCreatorTime(now);
-        entity.setCreatorUserId(UserProvider.getLoginUserId());
+        entity.setCreatorUserId(currentUserId());
         this.save(entity);
         saveChildren(entity.getId(), poForm, false);
         addLog(entity.getId(), "draft", "选品创建采购草稿", entity.getBuyerName());
@@ -711,7 +715,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         }
         Date now = new Date();
         entity.setCreatorTime(now);
-        entity.setCreatorUserId(UserProvider.getLoginUserId());
+        entity.setCreatorUserId(currentUserId());
         this.save(entity);
         saveChildren(entity.getId(), poForm, false);
         addLog(entity.getId(), "draft", "由订单补货生成，原单 " + origin.getPoNo() + " 不变", entity.getBuyerName());
@@ -756,7 +760,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setNeedApprove(1);
         entity.setApproveResult("pending");
         entity.setLastModifyTime(new Date());
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "submit", "提交审批", entity.getBuyerName());
     }
@@ -786,7 +790,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setApproverName(buyer);
         entity.setApproveDate(new Date());
         entity.setLastModifyTime(new Date());
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "approve_sup", "审批通过，进入待发货", buyer);
         addLog(id, "place", "采购下单", buyer);
@@ -805,7 +809,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setPoStatus("closed");
         entity.setPoProgress("closed");
         entity.setLastModifyTime(new Date());
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "close", "作废采购单", entity.getBuyerName());
     }
@@ -837,7 +841,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         }
         entity.setCurrentNode("国内在途");
         entity.setLastModifyTime(now);
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "ship", "供应商发货，发货单号 " + shipNo + "，进入国内在途", operatorName(entity));
     }
@@ -860,7 +864,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setCurrentNode("已到国内仓");
         entity.setActualArriveDate(now);
         entity.setLastModifyTime(now);
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "arrive_cn", "货物到达国内仓库，进入待收货", operatorName(entity));
     }
@@ -924,7 +928,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setFirstLegFee(fee.setScale(2, RoundingMode.HALF_UP));
         entity.setCurrentNode("头程运输中");
         entity.setLastModifyTime(now);
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "first_leg",
                 "头程发运，头程单号 " + firstLegNo + "，运单号 " + waybillNo
@@ -951,7 +955,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setCurrentNode("已到国外仓");
         entity.setActualArriveDate(now);
         entity.setLastModifyTime(now);
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         addLog(id, "arrive_us", "货物到达国外仓库，进入待收货", operatorName(entity));
     }
@@ -1023,7 +1027,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setQcStatus(diff.compareTo(BigDecimal.ZERO) > 0 ? "exception" : "passed");
         entity.setCurrentNode("已完成");
         entity.setLastModifyTime(now);
-        entity.setLastModifyUserId(UserProvider.getLoginUserId());
+        entity.setLastModifyUserId(currentUserId());
         this.updateById(entity);
         String receiveMsg = diff.compareTo(BigDecimal.ZERO) > 0
                 ? "仓库收货完成（完好" + intactTotal + "，破损" + damageTotal + "，丢件" + lostTotal + "）"
@@ -1889,7 +1893,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
             recalcTotals(entity, items);
             Date now = new Date();
             entity.setCreatorTime(now);
-            entity.setCreatorUserId(UserProvider.getLoginUserId());
+            entity.setCreatorUserId(currentUserId());
             this.save(entity);
             saveChildren(entity.getId(), poForm, false);
             addLog(entity.getId(), "create",

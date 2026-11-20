@@ -67,8 +67,11 @@ python3 tools/check-local.py
 | --- | --- |
 | `python3 -m unittest discover -s tests -v` | 可用性脚本对异常响应、缺失容器和工作流超时的判断及失败退出码 |
 | `mvn -s .mvn/settings-central.xml -f backend/kingcmaioa-workflow-core/pom.xml -pl :kingcmaioa-workflow-flowable -am test` | 工作流定义查询、重复部署后的版本、失败部署后的数据，以及连接池清空后的再次查询 |
+| `mvn -s .mvn/settings-central.xml -pl :kingcmaioa-example-biz -am test` | 采购金额逐行舍入、费用和折扣汇总，以及收货数量校验和破损、丢件异常登记 |
 
 工作流用例使用 JDK 21、真实 Flowable 引擎和 Hikari 连接池。每条用例独享临时 H2 内存库，可在没有本地 Docker 环境的机器运行。`sh tools/build-kcg-backend.sh workflow` 和对应的后端 CI 构建也会执行这些用例。与实际 MySQL 和 Docker 部署的连通性通过上面的本地可用性检查验证。
+
+采购用例使用 JDK 21，通过采购服务的建单和收货入口执行。测试用模拟数据库和库存服务核对写入内容，可独立运行，也随主后端构建执行。
 
 ## 项目导航
 
