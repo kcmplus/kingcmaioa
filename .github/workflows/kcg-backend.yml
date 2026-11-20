@@ -1,4 +1,4 @@
-name: KCG 主后端构建
+name: KCG 后端构建
 
 on:
   pull_request:
@@ -12,6 +12,10 @@ on:
       - 'kingcmaioa-java-ai-core/**'
       - 'kingcmaioa-scheduletask/**'
       - 'kingcmaioa-java-boot/**'
+      - 'kingcmaioa-workflow/**'
+      - 'kingcmaioa-workflow-core/**'
+      - 'kingcmaioa-java-datareport-univer/**'
+      - 'kingcmaioa-java-datareport-univer-core/**'
   workflow_dispatch:
 
 permissions:
@@ -19,15 +23,18 @@ permissions:
 
 jobs:
   build:
+    name: 构建并检查 ${{ matrix.service }}
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [main, workflow, report]
     runs-on: ubuntu-latest
     container: maven:3.9-eclipse-temurin-21
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
-      - name: 从源码构建 KCG 主后端
-        run: sh tools/build-kcg-backend.sh
-      - name: 检查采购服务已编译并包含业务模块
-        run: |
-          test -f kingcmaioa-java-boot/kingcmaioa-example/kingcmaioa-example-biz/target/classes/com/kingcmaioa/service/impl/KcgPurchaseServiceImpl.class
-          jar tf kingcmaioa-java-boot/kingcmaioa-admin/target/kingcmaioa-admin-*.jar | grep -E '^BOOT-INF/lib/kingcmaioa-example-biz-.*\.jar$'
+      - name: 构建服务并检查运行包
+        env:
+          SERVICE: ${{ matrix.service }}
+        run: sh tools/build-kcg-backend.sh "$SERVICE"

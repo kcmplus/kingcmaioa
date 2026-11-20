@@ -32,6 +32,8 @@
 
 ## 三 Maven私服配置
 
+从本仓库构建可在根目录运行 `sh tools/build-kcg-backend.sh workflow`，脚本会先编译所需的内部组件。Docker 用法见[根目录构建说明](../README.md#构建后端)。下列配置适用于使用客户 Maven 私服的环境。
+
 > 建议使用 Apache Maven 3.6.3 及以上版本<br>以解决依赖无法从公共Maven仓库下载的问题<br>通过官方私服下载依赖完成后，由于IDEA的缓存可能会出现部分报红，重启IDEA即可
 
 打开Maven安装目录中的 `conf/settings.xml` 文件，<br>
