@@ -6,6 +6,7 @@
         <groupId>com.kingcmaioa</groupId>
         <artifactId>kingcmaioa-dependencies</artifactId>
         <version>7.0.0-RELEASE</version>
+        <relativePath>../kingcmaioa-common/kingcmaioa-dependencies/pom.xml</relativePath>
     </parent>
 
     <artifactId>kingcmaioa-file-core-starter</artifactId>

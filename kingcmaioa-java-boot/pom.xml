@@ -6,6 +6,7 @@
         <groupId>com.kingcmaioa</groupId>
         <artifactId>kingcmaioa-common</artifactId>
         <version>7.0.0-RELEASE</version>
+        <relativePath>../kingcmaioa-common/pom.xml</relativePath>
     </parent>
     <modelVersion>4.0.0</modelVersion>
     

@@ -8,6 +8,7 @@
         <artifactId>kingcmaioa-dependencies</artifactId>
         <groupId>com.kingcmaioa</groupId>
         <version>7.0.0-RELEASE</version>
+        <relativePath>../kingcmaioa-common/kingcmaioa-dependencies/pom.xml</relativePath>
     </parent>
 
     <artifactId>kingcmaioa-scheduletask-starter</artifactId>
