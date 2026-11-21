@@ -32,7 +32,7 @@ head_sha=$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
     curl --config - -fsS --max-time 20 https://api.github.com/repos/kcmplus/kingcmaioa/git/ref/heads/main |
     python3 -c 'import json,sys; print(json.load(sys.stdin)["object"]["sha"])')
 [[ $revision == "$head_sha" ]] || { echo '该版本不是当前 main 提交。' >&2; exit 1; }
-[[ -s database.ready ]] || { echo '独立数据库尚未完成初始化。' >&2; exit 1; }
+[[ -s host-database.ready ]] || { echo '宝塔主库和流程库尚未通过连接检查。' >&2; exit 1; }
 export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d)
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT

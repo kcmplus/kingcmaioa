@@ -6,19 +6,6 @@ x-app: &app
     driver: json-file
     options: {max-size: 10m, max-file: "3"}
 services:
-  mysql:
-    <<: *app
-    image: mysql:5.7
-    environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
-    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_general_ci, --lower-case-table-names=1, --max-allowed-packet=256M, --innodb-buffer-pool-size=128M]
-    volumes:
-      - db:/var/lib/mysql
-    healthcheck:
-      test: [CMD-SHELL, 'MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -uroot -Nse "SELECT 1"']
-      interval: 10s
-      timeout: 5s
-      retries: 15
   redis:
     <<: *app
     image: redis:7-alpine
@@ -36,16 +23,22 @@ services:
     image: ghcr.io/kcmplus/kingcmaioa/workflow:${RELEASE:?}
     environment:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      SPRING_DATASOURCE_URL: jdbc:mysql://${APP_DB_HOST:?}:${APP_DB_PORT:-3309}/kingcmaioa_v7_flow?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&permitMysqlScheme=true
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:?}
+      FLOWABLE_DATABASE_SCHEMA_UPDATE: "false"
+      FLOWABLE_ASYNC_EXECUTOR_ACTIVATE: "false"
       JAVA_TOOL_OPTIONS: -Xms64m -Xmx512m -XX:ActiveProcessorCount=2
       SPRING_PROFILES_ACTIVE: prod
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/deploy.properties
-    depends_on:
-      mysql: {condition: service_healthy}
   backend:
     <<: *app
     image: ghcr.io/kcmplus/kingcmaioa/backend:${RELEASE:?}
     environment:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      SPRING_DATASOURCE_HOST: ${APP_DB_HOST:?}
+      SPRING_DATASOURCE_PORT: ${APP_DB_PORT:-3309}
+      SPRING_DATASOURCE_DBNAME: kingcmaioa_v7
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:?}
       APP_REDIS_PASSWORD: ${APP_REDIS_PASSWORD:?}
       APP_SIGNING_SECRET: ${APP_SIGNING_SECRET:?}
       SPRING_REDIS_REDISSON_CONFIG: |
@@ -64,7 +57,6 @@ services:
       - files:/data
     working_dir: /data
     depends_on:
-      mysql: {condition: service_healthy}
       redis: {condition: service_healthy}
   preview:
     <<: *app
@@ -88,7 +80,6 @@ networks:
   private: {internal: true}
   ingress: {}
 volumes:
-  db: {}
   files: {}
   redis: {}
   preview: {}
