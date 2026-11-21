@@ -34,6 +34,20 @@ class AvailabilityTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 checks.login("http://127.0.0.1:18080/")
 
+    def test_login_checks_current_user_with_browser_language(self):
+        replies = [response("application/json", b'{"code":200,"data":{"isTenant":false}}'),
+                   response("application/json", b'{"code":600}')]
+        with patch.object(checks.HTTP, "open", side_effect=replies) as opened:
+            checks.login("http://127.0.0.1:18080/")
+        request = opened.call_args.args[0]
+        self.assertEqual("/api/oauth/CurrentUser?systemCode=&isBackend=0", request.selector)
+        self.assertIn("zh-CN", request.get_header("Accept-language"))
+
+    def test_login_fails_when_current_user_stalls(self):
+        replies = [response("application/json", b'{"code":200,"data":{"isTenant":false}}'), TimeoutError()]
+        with patch.object(checks.HTTP, "open", side_effect=replies), self.assertRaisesRegex(ValueError, "当前用户信息超时"):
+            checks.login("http://127.0.0.1:18080/")
+
     def test_workflow_checks_the_result_even_when_transport_succeeds(self):
         with patch.object(checks, "compose", return_value='{"success":false,"code":500,"data":[]}'):
             with self.assertRaises(ValueError):

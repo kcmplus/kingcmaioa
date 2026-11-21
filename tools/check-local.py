@@ -6,7 +6,7 @@ import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
-from urllib.request import HTTPRedirectHandler, ProxyHandler, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 COMPOSE = Path(__file__).resolve().parents[1] / "deploy-local" / "compose.yaml"
 
@@ -87,7 +87,17 @@ def login(base):
     require(isinstance(result, dict) and result.get("code") == 200
             and isinstance(result.get("data"), dict) and "isTenant" in result["data"],
             "登录配置接口未返回有效配置")
-    return "网关到主服务的登录配置请求成功"
+    # 浏览器首次加载还会解析语言头并读取当前会话。用匿名请求走这条路径。
+    request = Request(urljoin(base, "/api/oauth/CurrentUser?systemCode=&isBackend=0"),
+                      headers={"Accept-Language": "zh-CN,zh;q=0.9"})
+    try:
+        with HTTP.open(request, timeout=10) as response:
+            session = json.load(response)
+    except TimeoutError as exc:
+        raise ValueError("读取当前用户信息超时") from exc
+    require(isinstance(session, dict) and session.get("code") == 600,
+            "当前用户接口未返回预期的未登录状态")
+    return "登录配置和当前用户接口均已响应"
 
 
 def mysql():

@@ -51,6 +51,8 @@ docker run --rm \
 
 **已有本地 Docker 环境**的机器可以在仓库根目录运行 `sh deploy-local/start.command`，然后打开 <http://127.0.0.1:18080/>。用 `sh deploy-local/stop.command` 停止。这个本机目录独立于 Git，新克隆的仓库需按上面的安装步骤启动服务。现有环境包含网关、主后端、工作流、MySQL 和 Redis，报表需单独启动。
 
+本机主后端镜像在构建时通过 `COPY app.jar /app/app.jar` 放入运行包。更新 `deploy-local/app.jar` 后，重新执行 `sh deploy-local/start.command` 构建并启用镜像。旧环境若将该 JAR 从 macOS 目录直接挂载进容器，读取运行包阻塞时可能出现首页持续加载。
+
 ### 检查本地测试环境
 
 启动后，在仓库根目录执行：
@@ -59,7 +61,7 @@ docker run --rm \
 python3 tools/check-local.py
 ```
 
-检查会逐项报告 5 个容器、首页引用的 JS/CSS、网关登录配置、MySQL 查询、Redis PING 以及工作流定义查询的结果。全部通过时退出码为 0，任一项失败为 1。命令只读，可在已有 Docker 环境的机器上重复执行。登录入口一项只验证配置读取，用户登录和采购单操作需要另做业务测试。
+检查会逐项报告 5 个容器、首页引用的 JS/CSS、网关登录配置、MySQL 查询、Redis PING 以及工作流定义查询的结果。全部通过时退出码为 0，任一项失败为 1。命令只读，可在已有 Docker 环境的机器上重复执行。登录入口还会模拟浏览器的语言头，请求当前用户信息并核对未登录响应。实际账号登录和采购操作另做业务验证。
 
 ### 运行回归测试
 
