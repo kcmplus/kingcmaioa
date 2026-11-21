@@ -30,7 +30,11 @@ printf '%s\n' "$token" | docker login ghcr.io -u "$actor" --password-stdin >/dev
 unset token
 export RELEASE=$revision
 services=(workflow backend preview gateway)
-docker compose pull "${services[@]}"
+for attempt in 1 2 3; do
+    if docker compose pull --quiet "${services[@]}"; then break; fi
+    (( attempt < 3 )) || exit 1
+    sleep 10
+done
 for service in "${services[@]}"; do
     image="ghcr.io/kcmplus/kingcmaioa/$service:$RELEASE"
     [[ $(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image") == "$RELEASE" ]]

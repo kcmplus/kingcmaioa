@@ -106,7 +106,7 @@ jobs:
     needs: image
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 180
     concurrency:
       group: kcm-supply-production
       cancel-in-progress: false

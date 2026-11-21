@@ -48,6 +48,15 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
       APP_REDIS_PASSWORD: ${APP_REDIS_PASSWORD:?}
       APP_SIGNING_SECRET: ${APP_SIGNING_SECRET:?}
+      SPRING_REDIS_REDISSON_CONFIG: |
+        singleServerConfig:
+          address: "redis://redis:6379"
+          password: "${APP_REDIS_PASSWORD:?}"
+          connectionMinimumIdleSize: 2
+          connectionPoolSize: 16
+        threads: 2
+        nettyThreads: 2
+        codec: !<org.redisson.codec.JsonJacksonCodec> {}
       JAVA_TOOL_OPTIONS: -Xms128m -Xmx1152m -XX:ActiveProcessorCount=2
       SPRING_PROFILES_ACTIVE: prod
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/deploy.properties
