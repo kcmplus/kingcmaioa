@@ -17,7 +17,8 @@ RUN apt-get update \
 WORKDIR /opt/kkFileView
 COPY config/ config/
 COPY app.jar bin/kkFileView.jar
-ENV KK_OFFICE_HOME=/usr/lib/libreoffice
+ENV KK_OFFICE_HOME=/usr/lib/libreoffice \
+    KKFILEVIEW_BIN_FOLDER=/opt/kkFileView/bin
 EXPOSE 30090
 ENTRYPOINT ["java", "-Dfile.encoding=UTF-8", "-Dspring.config.location=file:/opt/kkFileView/config/application.properties", "-jar", "bin/kkFileView.jar"]
 

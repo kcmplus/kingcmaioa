@@ -10,7 +10,12 @@ image=$2
 cd "$(dirname "$0")/.."
 root=$PWD
 context=$(mktemp -d)
-trap 'rm -rf "$context"' EXIT
+container=
+cleanup() {
+    if [ -n "$container" ]; then docker rm -f "$container" >/dev/null; fi
+    rm -rf "$context"
+}
+trap cleanup EXIT
 case "$service" in
     gateway)
         cd frontend/kingcmaioa-web-monorepo-framework
@@ -56,7 +61,14 @@ case "$service" in
         '
         ;;
     preview)
-        docker run --rm --entrypoint sh "$image" -ec 'test -s bin/kkFileView.jar && test -s config/application.properties && soffice --version && java -version'
+        container=$(docker run -d -p 127.0.0.1::30090 "$image")
+        address=$(docker port "$container" 30090/tcp)
+        if ! curl -fsS --max-time 3 --retry 30 --retry-delay 2 --retry-connrefused \
+                "http://$address/FileServer/actuator/info" -o /dev/null; then
+            docker logs --tail 60 "$container" >&2
+            exit 1
+        fi
+        docker exec "$container" soffice --version
         ;;
     *)
         docker run --rm --entrypoint sh "$image" -ec 'test -s /app/app.jar && java -version'
