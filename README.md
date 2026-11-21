@@ -88,6 +88,8 @@ python3 tools/check-local.py
 | `workflow` | 31000 | 工作流服务 |
 | `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
 
+国内服务器发布时，GitHub 构建机通过专用 SSH 连接发送服务器缺少的镜像层。服务器直接从 GHCR 取得该版本的清单、核对传输摘要，已经缓存的层在本机复用。发布记录列出每个服务的实际传输量。仅当传输失败时，服务器才直接从 GHCR 补齐内容。
+
 部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。预览容器也需要 Redis，使用环境变量 `KK_SPRING_REDISSON_ADDRESS` 和 `KK_SPRING_REDISSON_PASSWORD` 指定实际连接。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。部署使用受限 SSH 命令，临时使用该次作业的只读凭证拉取镜像。首次建库完成后，日常发布保留数据库及上传文件。服务器检查登录配置、流程定义、预览和版本标记，升级失败会尝试恢复上一个成功版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
 
 ## 项目导航

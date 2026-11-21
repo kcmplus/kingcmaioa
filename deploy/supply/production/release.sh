@@ -3,8 +3,12 @@
 set -euo pipefail
 umask 077
 cd /opt/kcm-supply
-read -r run_number revision extra <<< "${SSH_ORIGINAL_COMMAND:-}"
+read -r run_number revision operation service extra <<< "${SSH_ORIGINAL_COMMAND:-}"
 [[ $run_number =~ ^[1-9][0-9]{0,12}$ && $revision =~ ^[0-9a-f]{40}$ && -z $extra ]] || exit 64
+case "$operation/$service" in
+    /|cache/gateway|cache/backend|cache/workflow|cache/preview) ;;
+    *) exit 64 ;;
+esac
 IFS= read -r actor
 IFS= read -r token
 [[ $token =~ ^[a-zA-Z0-9._-]+$ ]] || exit 64
@@ -28,6 +32,10 @@ DOCKER_CONFIG=$(mktemp -d)
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 printf '%s\n' "$token" | docker login ghcr.io -u "$actor" --password-stdin >/dev/null
 unset token
+if [[ $operation == cache ]]; then
+    timeout 30m python3 /opt/kcm-supply/cache-image.py "$service" "$revision"
+    exit
+fi
 export RELEASE=$revision
 services=(workflow backend preview gateway)
 for attempt in 1 2 3; do

@@ -10,6 +10,7 @@ on:
       - 'tools/build-kcg-backend.sh'
       - 'tools/build-supply-image.sh'
       - 'tools/check-local.py'
+      - 'tests/test_production_image_cache.py'
       - 'deploy/supply/**'
       - 'backend/**'
       - 'frontend/kingcmaioa-web-monorepo-framework/**'
@@ -50,6 +51,10 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+
+      - name: 检查可用性和增量传输用例
+        if: matrix.service == 'gateway'
+        run: python3 -m unittest discover -s tests -q
 
       - name: 准备 JDK 21
         if: matrix.service != 'gateway'
@@ -128,12 +133,20 @@ jobs:
           set -eu
           umask 077
           key=$(mktemp)
-          trap 'rm -f "$key"' EXIT
+          export DOCKER_CONFIG
+          DOCKER_CONFIG=$(mktemp -d)
+          trap 'rm -f "$key"; rm -rf "$DOCKER_CONFIG"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
+          transport=(ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=5 -o StrictHostKeyChecking=yes
+            -o UserKnownHostsFile=deploy/supply/production/known_hosts root@1.117.204.44)
+          if ! command -v skopeo >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y skopeo; fi
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if ! python3 deploy/supply/production/send-images.py "${transport[@]}"; then
+            echo '::warning::镜像层传输失败，服务器将从 GHCR 补齐缺少的镜像。'
+          fi
           printf '%s\n%s\n' "$GITHUB_ACTOR" "$GHCR_TOKEN" |
-            ssh -T -i "$key" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 \
-              -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/supply/production/known_hosts \
-              root@1.117.204.44 "$GITHUB_RUN_NUMBER $GITHUB_SHA"
+            "${transport[@]}" "$GITHUB_RUN_NUMBER $GITHUB_SHA"
       - name: 从公网验证本次提交和供应链入口
         run: |
           test "$(curl -fsS --max-time 15 https://kcm.dinglh.cn/kcm-release.txt)" = "$GITHUB_SHA"
