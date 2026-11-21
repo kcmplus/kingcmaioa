@@ -51,6 +51,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+          fetch-depth: 16
 
       - name: 检查可用性和增量传输用例
         if: matrix.service == 'gateway'
@@ -101,8 +102,23 @@ jobs:
         if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.publish)
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SERVICE: ${{ matrix.service }}
         run: |
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ $GITHUB_EVENT_NAME == push && $SERVICE != gateway ]]; then
+            previous=$(curl -fsS --max-time 12 https://kcm.dinglh.cn/kcm-release.txt || true)
+            if ruby deploy/supply/reuse-runtime.rb "$previous" "$GITHUB_SHA"; then
+              old="${IMAGE%:*}:$previous"
+              base=$(awk '$1=="FROM" && $4=="java-runtime" {print $2}' deploy/supply/Dockerfile)
+              if docker pull "$old" && docker pull "$base" &&
+                [[ $(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$old") == "$previous" ]] &&
+                [[ $(docker image inspect -f '{{index .Config.Labels "org.opencontainers.image.source"}}' "$old") == "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" ]] &&
+                docker image inspect "$old" "$base" | python3 -c 'import json,sys; old,base=[i["RootFS"]["Layers"] for i in json.load(sys.stdin)]; sys.exit(not base or old[:len(base)]!=base)'; then
+                printf 'FROM %s\n' "$old" | docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$IMAGE" -
+                echo "源码、构建方式与基础镜像一致，复用线上 $SERVICE 的运行文件。" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
           docker push "$IMAGE"
           echo "\`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
 

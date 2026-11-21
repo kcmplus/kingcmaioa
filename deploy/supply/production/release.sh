@@ -3,8 +3,14 @@
 set -euo pipefail
 umask 077
 cd /opt/kcm-supply
-read -r run_number revision operation service extra <<< "${SSH_ORIGINAL_COMMAND:-}"
+read -r run_number revision operation service batch digest piece extra <<< "${SSH_ORIGINAL_COMMAND:-}"
 [[ $run_number =~ ^[1-9][0-9]{0,12}$ && $revision =~ ^[0-9a-f]{40}$ && -z $extra ]] || exit 64
+if [[ $operation == part ]]; then
+    [[ $service =~ ^(gateway|backend|workflow|preview)$ && $batch =~ ^transfer-[a-z0-9_]{8}$ ]] || exit 64
+    [[ $digest =~ ^sha256:[a-f0-9]{64}$ && $piece =~ ^[0-9]{1,5}$ ]] || exit 64
+    exec timeout 5m python3 /opt/kcm-supply/cache-image.py part "$run_number" "$revision" "$service" "$batch" "$digest" "$piece"
+fi
+[[ -z $batch && -z $digest && -z $piece ]] || exit 64
 case "$operation/$service" in
     /|cache/gateway|cache/backend|cache/workflow|cache/preview) ;;
     *) exit 64 ;;
@@ -33,7 +39,7 @@ trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 printf '%s\n' "$token" | docker login ghcr.io -u "$actor" --password-stdin >/dev/null
 unset token
 if [[ $operation == cache ]]; then
-    timeout 30m python3 /opt/kcm-supply/cache-image.py "$service" "$revision"
+    timeout 90m python3 /opt/kcm-supply/cache-image.py "$service" "$revision" "$run_number"
     exit
 fi
 export RELEASE=$revision

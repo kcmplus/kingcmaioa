@@ -76,3 +76,23 @@ class ImageCacheTests(unittest.TestCase):
             requested = self.receive(self.layer, [config_digest], lambda *args, **kwargs: None)
         self.assertEqual(requested, [descriptor(self.layer)["digest"]])
         self.assertEqual(process.call_args.args[0][-2:], ["get", config_digest])
+
+    def test_out_of_order_parts_reconstruct_only_the_authorized_blob(self):
+        content = b"a" * cache.PIECE_SIZE + b"tail"
+        digest = descriptor(content)["digest"]
+        with tempfile.TemporaryDirectory() as root, patch.object(cache, "CACHE_ROOT", Path(root)):
+            stage = Path(root) / "transfer-abcd1234"
+            stage.mkdir()
+            (stage / "allowed.json").write_text(json.dumps({
+                "release": ["17", self.revision, "gateway"], "blobs": {digest: len(content)}}))
+            target = stage / digest[7:]
+            target.touch()
+            args = ["17", self.revision, "gateway", stage.name, digest]
+            for index, data in [(1, b"tail"), (0, content[:-4])]:
+                with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(data))):
+                    cache.receive_part(*args, str(index))
+            self.assertEqual(target.read_bytes(), content)
+            with self.assertRaises(ValueError):
+                cache.receive_part("18", *args[1:], "0")
+            with self.assertRaises(ValueError):
+                cache.receive_part(*args, "2")
