@@ -6,6 +6,8 @@ cd /opt/kcm-supply
 read -r run_number revision extra <<< "${SSH_ORIGINAL_COMMAND:-}"
 [[ $run_number =~ ^[1-9][0-9]{0,12}$ && $revision =~ ^[0-9a-f]{40}$ && -z $extra ]] || exit 64
 IFS= read -r actor
+IFS= read -r token
+[[ $token =~ ^[a-zA-Z0-9._-]+$ ]] || exit 64
 [[ $actor =~ ^[a-zA-Z0-9_-]+(\[bot\])?$ ]] || exit 64
 exec 9>release.lock
 flock -w 600 9
@@ -15,12 +17,17 @@ if [[ -f active ]]; then
     read -r last_run previous < active
     [[ $last_run =~ ^[1-9][0-9]{0,12}$ && $previous =~ ^[a-f0-9]{40}$ ]] || exit 1
 fi
-(( run_number >= last_run )) || { echo '该版本已被更新的部署取代。' >&2; exit 1; }
+# Confirm the release against GitHub after acquiring the host lock.
+head_sha=$(printf 'header = "Authorization: Bearer %s"\n' "$token" |
+    curl --config - -fsS --max-time 20 https://api.github.com/repos/kcmplus/kingcmaioa/git/ref/heads/main |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["object"]["sha"])')
+[[ $revision == "$head_sha" ]] || { echo '该版本不是当前 main 提交。' >&2; exit 1; }
 [[ -s database.ready ]] || { echo '独立数据库尚未完成初始化。' >&2; exit 1; }
 export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d)
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-docker login ghcr.io -u "$actor" --password-stdin >/dev/null
+printf '%s\n' "$token" | docker login ghcr.io -u "$actor" --password-stdin >/dev/null
+unset token
 export RELEASE=$revision
 services=(workflow backend preview gateway)
 docker compose pull "${services[@]}"
@@ -55,8 +62,20 @@ connect_site() {
     "$nginx" -t && "$nginx" -s reload
 }
 activate() {
-    docker compose up -d --pull never "${services[@]}" && healthy && connect_site &&
-        [[ $(curl --resolve kcm.dinglh.cn:443:127.0.0.1 -fsS --max-time 10 https://kcm.dinglh.cn/kcm-release.txt) == "$RELEASE" ]]
+    docker compose up -d --pull never "${services[@]}" && healthy && connect_site || return 1
+    for _ in {1..6}; do
+        if [[ $(curl --resolve kcm.dinglh.cn:443:127.0.0.1 -fsS --max-time 10 https://kcm.dinglh.cn/kcm-release.txt) == "$RELEASE" ]]; then
+            python3 - <<'PYTHON'
+import runpy
+checks = runpy.run_path("/opt/kcm-supply/site-check.py")
+for check in ("frontend", "login"):
+    print(checks[check]("https://kcm.dinglh.cn/kingcmaioa_app_kcgSupply/home"))
+PYTHON
+            return $?
+        fi
+        sleep 2
+    done
+    return 1
 }
 if activate; then
     printf '%s %s\n' "$run_number" "$RELEASE" > active.next
