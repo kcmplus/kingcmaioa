@@ -63,7 +63,7 @@ case "$service" in
     preview)
         container=$(docker run -d -p 127.0.0.1::30090 "$image")
         address=$(docker port "$container" 30090/tcp)
-        if ! curl -fsS --max-time 3 --retry 30 --retry-delay 2 --retry-connrefused \
+        if ! curl -fsS --max-time 3 --retry 40 --retry-delay 2 --retry-all-errors --retry-max-time 90 \
                 "http://$address/FileServer/actuator/info" -o /dev/null; then
             docker logs --tail 60 "$container" >&2
             exit 1

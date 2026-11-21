@@ -20,6 +20,10 @@ on:
         required: true
         default: false
 
+concurrency:
+  group: supply-images-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
 permissions:
   contents: read
 
