@@ -34,6 +34,22 @@ case "$service" in
         cp deploy/supply/production/backend.properties "$context/deploy.properties"
         sh tools/build-kcg-backend.sh main
         cp backend/kingcmaioa-java-boot/kingcmaioa-admin/target/kingcmaioa-admin-*.jar "$context/app.jar"
+        # Verify the packaged application too, including vendored libraries.
+        python3 - "$context/app.jar" <<'PYTHON'
+import io
+import sys
+import zipfile
+
+with zipfile.ZipFile(sys.argv[1]) as jar:
+    for path in jar.namelist():
+        if path.startswith("BOOT-INF/lib/kingcmaioa-") and path.endswith(".jar"):
+            with zipfile.ZipFile(io.BytesIO(jar.read(path))) as library:
+                for entry in library.namelist():
+                    if entry.endswith(".class"):
+                        content = library.read(entry)
+                        if any(name in content for name in (b"SuperPassTokenGranter", b"matchPrintSensitive")):
+                            sys.exit(f"Authentication regression in {path}: {entry}")
+PYTHON
         ;;
     workflow)
         cp deploy/supply/production/workflow.properties "$context/deploy.properties"

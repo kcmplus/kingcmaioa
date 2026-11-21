@@ -40,8 +40,19 @@ healthy() {
     done
     return 1
 }
+proxy_dir=/www/server/panel/vhost/nginx/extension/kcm.chunpat.cc
+proxy_file=$proxy_dir/kcm-supply.conf
+nginx=/www/server/nginx/sbin/nginx
+installed_proxy=false
+connect_site() {
+    if [[ -f $proxy_file ]]; then cmp -s proxy.conf "$proxy_file"; return; fi
+    grep -Eq '^[[:space:]]*server_name[[:space:]]+kcm[.]dinglh[.]cn;' /www/server/panel/vhost/nginx/kcm.chunpat.cc.conf || return 1
+    install -m 644 proxy.conf "$proxy_file" || return 1
+    installed_proxy=true
+    "$nginx" -t && "$nginx" -s reload
+}
 activate() {
-    docker compose up -d --pull never "${services[@]}" && healthy &&
+    docker compose up -d --pull never "${services[@]}" && healthy && connect_site &&
         [[ $(curl --resolve kcm.dinglh.cn:443:127.0.0.1 -fsS --max-time 10 https://kcm.dinglh.cn/kcm-release.txt) == "$RELEASE" ]]
 }
 if activate; then
@@ -56,6 +67,10 @@ if [[ -n $previous ]]; then
     activate || { echo '恢复上一版本失败。' >&2; exit 1; }
     echo "已恢复 $previous" >&2
 else
+    if "$installed_proxy"; then
+        rm -f "$proxy_file"
+        "$nginx" -t && "$nginx" -s reload
+    fi
     docker compose stop "${services[@]}"
 fi
 exit 1
