@@ -11,8 +11,10 @@ cd "$(dirname "$0")/.."
 root=$PWD
 context=$(mktemp -d)
 container=
+redis_container=
 cleanup() {
     if [ -n "$container" ]; then docker rm -f "$container" >/dev/null; fi
+    if [ -n "$redis_container" ]; then docker rm -f "$redis_container" >/dev/null; fi
     rm -rf "$context"
 }
 trap cleanup EXIT
@@ -61,8 +63,10 @@ case "$service" in
         '
         ;;
     preview)
-        container=$(docker run -d -p 127.0.0.1::30090 "$image")
-        address=$(docker port "$container" 30090/tcp)
+        # 共用网络空间，Redis 仅供本次预览容器访问。
+        redis_container=$(docker run -d -p 127.0.0.1::30090 redis:7-alpine redis-server --bind 127.0.0.1)
+        container=$(docker run -d --network "container:$redis_container" -e KK_SPRING_REDISSON_PASSWORD= "$image")
+        address=$(docker port "$redis_container" 30090/tcp)
         if ! curl -fsS --max-time 3 --retry 40 --retry-delay 2 --retry-all-errors --retry-max-time 90 \
                 "http://$address/FileServer/actuator/info" -o /dev/null; then
             docker logs --tail 60 "$container" >&2

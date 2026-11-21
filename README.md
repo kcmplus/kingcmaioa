@@ -88,7 +88,7 @@ python3 tools/check-local.py
 | `workflow` | 31000 | 工作流服务 |
 | `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
 
-部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。流水线产出镜像，服务器安装和数据迁移单独执行。
+部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。预览容器也需要 Redis，使用环境变量 `KK_SPRING_REDISSON_ADDRESS` 和 `KK_SPRING_REDISSON_PASSWORD` 指定实际连接。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。流水线产出镜像，服务器安装和数据迁移单独执行。
 
 ## 项目导航
 
