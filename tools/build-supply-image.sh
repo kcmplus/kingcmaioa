@@ -27,13 +27,16 @@ case "$service" in
         test -s "$dist/index.html"
         test -s "$dist/_app.config.js"
         cp -R "$dist" "$context/web"
+        git -C "$root" rev-parse HEAD > "$context/web/kcm-release.txt"
         cp "$root/deploy/supply/default.conf" "$context/"
         ;;
     backend)
+        cp deploy/supply/production/backend.properties "$context/deploy.properties"
         sh tools/build-kcg-backend.sh main
         cp backend/kingcmaioa-java-boot/kingcmaioa-admin/target/kingcmaioa-admin-*.jar "$context/app.jar"
         ;;
     workflow)
+        cp deploy/supply/production/workflow.properties "$context/deploy.properties"
         sh tools/build-kcg-backend.sh workflow
         cp backend/kingcmaioa-workflow/kingcmaioa-workflow-admin/target/kingcmaioa-workflow-admin-*.jar "$context/app.jar"
         ;;

@@ -79,7 +79,7 @@ python3 tools/check-local.py
 
 在 GitHub 的 **Actions → 供应链 Docker 镜像** 查看构建。推送到 `main` 或 `codex/**` 的相关源码变更会从头构建并检查四个 Linux amd64 镜像。也可以用 **Run workflow** 指定分支验证。
 
-发布时选择 `main` 并勾选发布选项。作业使用仓库的 `GITHUB_TOKEN` 推送到 GHCR，需要组织允许工作流写入 Packages。等四个作业全部成功后，使用本次提交的完整 SHA 拉取同一版本，例如 `docker pull ghcr.io/kcmplus/kingcmaioa/gateway:<提交SHA>`。私有镜像需要在部署机器上用有读取权限的账号登录 GHCR。
+推送涉及构建或部署的变更到 `main` 后，Actions 自动构建并验证镜像，按完整提交 SHA 发布到 GHCR，随后自动部署到 [供应链入口](https://kcm.dinglh.cn/kingcmaioa_app_kcgSupply/home)。也可以在 `main` 手动勾选「发布」重试。开发分支只运行构建验证。
 
 | 镜像 | 容器内端口 | 用途 |
 | --- | --- | --- |
@@ -88,7 +88,7 @@ python3 tools/check-local.py
 | `workflow` | 31000 | 工作流服务 |
 | `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
 
-部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。预览容器也需要 Redis，使用环境变量 `KK_SPRING_REDISSON_ADDRESS` 和 `KK_SPRING_REDISSON_PASSWORD` 指定实际连接。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。流水线产出镜像，服务器安装和数据迁移单独执行。
+部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。预览容器也需要 Redis，使用环境变量 `KK_SPRING_REDISSON_ADDRESS` 和 `KK_SPRING_REDISSON_PASSWORD` 指定实际连接。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。部署使用受限 SSH 命令，临时使用该次作业的只读凭证拉取镜像。首次建库完成后，日常发布保留数据库及上传文件。服务器检查登录配置、流程定义、预览和版本标记，升级失败会尝试恢复上一个成功版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
 
 ## 项目导航
 

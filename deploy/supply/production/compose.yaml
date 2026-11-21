@@ -1,0 +1,83 @@
+name: kcm-supply
+x-app: &app
+  restart: unless-stopped
+  networks: [private]
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+services:
+  mysql:
+    <<: *app
+    image: mysql:5.7
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+    command: [--character-set-server=utf8mb4, --collation-server=utf8mb4_general_ci, --lower-case-table-names=1, --max-allowed-packet=256M, --innodb-buffer-pool-size=128M]
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: [CMD-SHELL, 'MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysql -uroot -Nse "SELECT 1"']
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  redis:
+    <<: *app
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${APP_REDIS_PASSWORD:?}
+    command: [sh, -ec, 'exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 192mb --maxmemory-policy noeviction']
+    volumes: [redis:/data]
+    healthcheck:
+      test: [CMD-SHELL, 'REDISCLI_AUTH=$$REDIS_PASSWORD redis-cli ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  workflow:
+    <<: *app
+    image: ghcr.io/kcmplus/kingcmaioa/workflow:${RELEASE:?}
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      JAVA_TOOL_OPTIONS: -Xms64m -Xmx512m -XX:ActiveProcessorCount=2
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/deploy.properties
+    depends_on:
+      mysql: {condition: service_healthy}
+  backend:
+    <<: *app
+    image: ghcr.io/kcmplus/kingcmaioa/backend:${RELEASE:?}
+    environment:
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      APP_REDIS_PASSWORD: ${APP_REDIS_PASSWORD:?}
+      JAVA_TOOL_OPTIONS: -Xms128m -Xmx1152m -XX:ActiveProcessorCount=2
+      SPRING_PROFILES_ACTIVE: prod
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/deploy.properties
+    volumes:
+      - files:/data
+    working_dir: /data
+    depends_on:
+      mysql: {condition: service_healthy}
+      redis: {condition: service_healthy}
+  preview:
+    <<: *app
+    image: ghcr.io/kcmplus/kingcmaioa/preview:${RELEASE:?}
+    environment:
+      JAVA_TOOL_OPTIONS: -Xms32m -Xmx384m -XX:ActiveProcessorCount=2
+      KK_BASE_URL: https://kcm.dinglh.cn/FileServer/
+      KK_TRUST_HOST: kcm.dinglh.cn
+      KK_SPRING_REDISSON_ADDRESS: redis://redis:6379
+      KK_SPRING_REDISSON_PASSWORD: ${APP_REDIS_PASSWORD:?}
+    volumes: [preview:/opt/kkFileView/file]
+    depends_on:
+      redis: {condition: service_healthy}
+  gateway:
+    <<: *app
+    image: ghcr.io/kcmplus/kingcmaioa/gateway:${RELEASE:?}
+    ports: ["127.0.0.1:18081:80"]
+    networks: [private, ingress]
+networks:
+  private: {internal: true}
+  ingress: {}
+volumes:
+  db: {}
+  files: {}
+  redis: {}
+  preview: {}

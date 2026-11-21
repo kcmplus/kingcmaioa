@@ -25,7 +25,6 @@
  */
 package com.kingcmaioa.service.impl;
 
-import com.kingcmaioa.constant.DbSensitiveConstant;
 import com.kingcmaioa.base.ActionResult;
 import com.kingcmaioa.base.UserInfo;
 import com.kingcmaioa.config.ConfigValueUtil;
@@ -75,9 +74,6 @@ public class AuthServiceImpl implements AuthService {
      */
     @Override
     public ActionResult<LoginVO> login(Map<String, String> parameters) throws LoginException {
-        if (!DbSensitiveConstant.matchPrintSensitive()) {
-            throw new LoginException(MsgCode.LOG112.get());
-        }
         long millis = System.currentTimeMillis();
         TokenGranter tokenGranter = tokenGranterBuilder.getGranter(parameters.getOrDefault("grant_type", ""));
         ActionResult<LoginVO> result;

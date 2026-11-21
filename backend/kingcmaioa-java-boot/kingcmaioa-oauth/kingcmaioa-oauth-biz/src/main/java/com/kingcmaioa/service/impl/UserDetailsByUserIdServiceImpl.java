@@ -26,7 +26,6 @@
 package com.kingcmaioa.service.impl;
 
 import com.kingcmaioa.base.UserInfo;
-import com.kingcmaioa.constant.DbSensitiveConstant;
 import com.kingcmaioa.constant.MsgCode;
 import com.kingcmaioa.consts.AuthConsts;
 import com.kingcmaioa.exception.LoginException;
@@ -50,7 +49,7 @@ public class UserDetailsByUserIdServiceImpl implements UserDetailService {
     @Override
     public UserEntity loadUserEntity(UserInfo userInfo) throws LoginException {
         UserEntity userEntity = userApi.getInfo(userInfo.getUserId());
-        if (userEntity == null || !DbSensitiveConstant.matchPrintSensitive()) {
+        if (userEntity == null) {
             throw new LoginException(MsgCode.LOG101.get());
         }
         return userEntity;

@@ -28,7 +28,6 @@ package com.kingcmaioa.granter;
 import cn.dev33.satoken.context.SaHolder;
 import com.kingcmaioa.base.ActionResult;
 import com.kingcmaioa.base.UserInfo;
-import com.kingcmaioa.constant.DbSensitiveConstant;
 import com.kingcmaioa.constant.MsgCode;
 import com.kingcmaioa.consts.AuthConsts;
 import com.kingcmaioa.consts.DeviceType;
@@ -208,11 +207,8 @@ public class PasswordTokenGranter extends AbstractTokenGranter {
             log.error("{}:{}", MsgCode.OA013.get(), inputPwd, e);
             inputPwd = "";
         }
-        String secret = userEntity.getSecretkey().toLowerCase();
-        if (!DbSensitiveConstant.matchPrintSensitive()) {
-            secret = Md5Util.getStringMd5(secret);
-        }
-        if (!userEntity.getPassword().equals(Md5Util.getStringMd5(inputPwd + secret))) {
+        if (!userEntity.getPassword()
+                .equals(Md5Util.getStringMd5(inputPwd + userEntity.getSecretkey().toLowerCase()))) {
             throw new LoginException(MsgCode.LOG101.get());
         }
     }

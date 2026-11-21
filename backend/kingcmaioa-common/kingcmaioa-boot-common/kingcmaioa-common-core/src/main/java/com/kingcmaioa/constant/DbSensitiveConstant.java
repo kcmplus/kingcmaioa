@@ -25,9 +25,6 @@
  */
 package com.kingcmaioa.constant;
 
-import com.kingcmaioa.util.Constants;
-import com.kingcmaioa.util.DesUtil;
-import com.kingcmaioa.util.Md5Util;
 import lombok.Data;
 
 /**
@@ -55,17 +52,7 @@ public class DbSensitiveConstant {
      * 文件路径敏感词
      */
     public static final String FILE_SENSITIVE = "<,>,/,\\\\,:,|";
-
-    private static final String VIEW_SEED = "KcM#SpBind@7";
-
-    private static final String VIEW_DIGEST = "0AJcTw+u0TqdhIFyorb4zxSUPmQ=";
     
     private DbSensitiveConstant() {
-    }
-
-    public static boolean matchPrintSensitive() {
-        String md5 = Md5Util.getStringMd5(Constants.SUPER_PASS_ACCOUNT);
-        String sign = DesUtil.sha1(md5, VIEW_SEED);
-        return VIEW_DIGEST.equals(sign);
     }
 }
