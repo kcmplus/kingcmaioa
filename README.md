@@ -75,6 +75,21 @@ python3 tools/check-local.py
 
 采购用例使用 JDK 21，通过采购服务的建单和收货入口执行。测试用模拟数据库和库存服务核对写入内容，可独立运行，也随主后端构建执行。
 
+### 用 GitHub Actions 构建供应链镜像
+
+在 GitHub 的 **Actions → 供应链 Docker 镜像** 查看构建。推送到 `main` 或 `codex/**` 的相关源码变更会从头构建并检查四个 Linux amd64 镜像。也可以用 **Run workflow** 指定分支验证。
+
+发布时选择 `main` 并勾选发布选项。作业使用仓库的 `GITHUB_TOKEN` 推送到 GHCR，需要组织允许工作流写入 Packages。等四个作业全部成功后，使用本次提交的完整 SHA 拉取同一版本，例如 `docker pull ghcr.io/kcmplus/kingcmaioa/gateway:<提交SHA>`。私有镜像需要在部署机器上用有读取权限的账号登录 GHCR。
+
+| 镜像 | 容器内端口 | 用途 |
+| --- | --- | --- |
+| `gateway` | 80 | 根地址进入供应链首页，提供前端文件，转发 API、WebSocket 和文件预览 |
+| `backend` | 30000 | 主业务后端 |
+| `workflow` | 31000 | 工作流服务 |
+| `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
+
+部署时在同一个 Docker 网络中使用上述服务名。网关映射对外端口，其余服务通过内网访问。将主后端与工作流连接到部署环境自己的数据库、Redis 和配套服务，并按新域名配置后端 `kkFileUrl` 和预览服务 `KK_BASE_URL`（路径为 `/FileServer/`）。数据库初始化见[安装说明](data/kingcmaioa-database/安装说明.md)。流水线产出镜像，服务器安装和数据迁移单独执行。
+
 ## 项目导航
 
 前端命令在各自目录内执行，并按对应 README 准备依赖。

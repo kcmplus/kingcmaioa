@@ -1,0 +1,84 @@
+name: 供应链 Docker 镜像
+
+on:
+  push:
+    branches: [main, 'codex/**']
+    paths:
+      - '.github/workflows/supply-images.yml'
+      - '.mvn/**'
+      - 'pom.xml'
+      - 'tools/build-kcg-backend.sh'
+      - 'tools/build-supply-image.sh'
+      - 'deploy/supply/**'
+      - 'backend/**'
+      - 'frontend/kingcmaioa-web-monorepo-framework/**'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: '验证后发布到 GHCR（请选择 main 分支）'
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: ${{ matrix.service }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [gateway, backend, workflow, preview]
+    steps:
+      - name: 检查发布分支
+        if: inputs.publish && github.ref != 'refs/heads/main'
+        run: |
+          echo '请从 main 分支发布镜像。' >&2
+          exit 1
+
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+
+      - name: 准备 JDK 21
+        if: matrix.service != 'gateway'
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: 准备 Node.js
+        if: matrix.service == 'gateway'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: 安装项目指定的 pnpm
+        if: matrix.service == 'gateway'
+        working-directory: frontend/kingcmaioa-web-monorepo-framework
+        run: npm install --global "$(node -p 'require("./package.json").packageManager')"
+
+      - name: 构建并验证运行镜像
+        env:
+          SERVICE: ${{ matrix.service }}
+          npm_config_registry: https://registry.npmjs.org
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/$SERVICE:$GITHUB_SHA"
+          sh tools/build-supply-image.sh "$SERVICE" "$image"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+
+      - name: 发布已验证的镜像
+        if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
+          echo "\`$IMAGE\`" >> "$GITHUB_STEP_SUMMARY"
