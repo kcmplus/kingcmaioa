@@ -58,6 +58,19 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: 为前端打包预留交换空间
+        if: matrix.service == 'gateway'
+        run: |
+          # Vite 的 Node 堆上限为 8 GiB，打包期间还需要运行 esbuild 和系统服务。
+          swap_mib=$(free -m | awk '/^Swap:/ {print $2}')
+          if (( swap_mib < 8192 )); then
+            sudo fallocate -l "$((8192 - swap_mib))M" /mnt/kcm-build.swap
+            sudo chmod 600 /mnt/kcm-build.swap
+            sudo mkswap /mnt/kcm-build.swap
+            sudo swapon /mnt/kcm-build.swap
+          fi
+          free -h
+
       - name: 准备 Node.js
         if: matrix.service == 'gateway'
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
