@@ -59,6 +59,7 @@ services:
       redis: {condition: service_healthy}
   preview:
     <<: *app
+    networks: [private, ingress]
     image: ghcr.io/kcmplus/kingcmaioa/preview:${RELEASE:?}
     environment:
       JAVA_TOOL_OPTIONS: -Xms32m -Xmx384m -XX:ActiveProcessorCount=2

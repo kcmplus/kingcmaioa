@@ -11,7 +11,10 @@ exec 9>release.lock
 flock -w 600 9
 previous=''
 last_run=0
-if [[ -f active ]]; then read -r last_run previous < active; fi
+if [[ -f active ]]; then
+    read -r last_run previous < active
+    [[ $last_run =~ ^[1-9][0-9]{0,12}$ && $previous =~ ^[a-f0-9]{40}$ ]] || exit 1
+fi
 (( run_number >= last_run )) || { echo '该版本已被更新的部署取代。' >&2; exit 1; }
 [[ -s database.ready ]] || { echo '独立数据库尚未完成初始化。' >&2; exit 1; }
 export DOCKER_CONFIG
