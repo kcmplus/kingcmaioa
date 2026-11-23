@@ -54,3 +54,19 @@ export function batchChangeStatus(data: {
 }) {
   return defHttp.post({ url: `${Prefix}/batchChangeStatus`, data });
 }
+
+/** 供应商关联商品（分页+筛选） */
+export function getProducts(
+  id: string,
+  params?: {
+    currentPage?: number;
+    pageSize?: number;
+    keyword?: string;
+    productAuditStatus?: string;
+    supplierAuditStatus?: string;
+    productStatus?: string;
+    inPreCoop?: number | string;
+  },
+) {
+  return defHttp.get({ url: `${Prefix}/${id}/products`, params });
+}

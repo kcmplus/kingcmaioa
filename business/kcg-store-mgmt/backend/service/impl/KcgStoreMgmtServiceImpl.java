@@ -8,16 +8,24 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.kingcmaioa.base.service.SuperServiceImpl;
+import com.kingcmaioa.entity.KcgCreditMemoEntity;
 import com.kingcmaioa.entity.KcgCustomerEntity;
 import com.kingcmaioa.entity.KcgCustomerStoreEntity;
+import com.kingcmaioa.entity.KcgSalesInvoiceEntity;
 import com.kingcmaioa.entity.KcgSmCompanyEntity;
 import com.kingcmaioa.entity.KcgSmCreditEntity;
 import com.kingcmaioa.entity.KcgSmCreditRefEntity;
 import com.kingcmaioa.entity.KcgSmOnboardEntity;
 import com.kingcmaioa.entity.KcgSmStoreEntity;
 import com.kingcmaioa.entity.KcgSmStorePhotoEntity;
+import com.kingcmaioa.entity.KcgStoreDeliveryEntity;
+import com.kingcmaioa.entity.KcgStoreOutEntity;
+import com.kingcmaioa.entity.KcgStoreReturnEntity;
+import com.kingcmaioa.entity.KcgStoreSoEntity;
+import com.kingcmaioa.mapper.KcgCreditMemoMapper;
 import com.kingcmaioa.mapper.KcgCustomerMapper;
 import com.kingcmaioa.mapper.KcgCustomerStoreMapper;
+import com.kingcmaioa.mapper.KcgSalesInvoiceMapper;
 import com.kingcmaioa.mapper.KcgSmCompanyMapper;
 import com.kingcmaioa.mapper.KcgSmCreditMapper;
 import com.kingcmaioa.mapper.KcgSmCreditRefMapper;
@@ -25,6 +33,10 @@ import com.kingcmaioa.mapper.KcgSmOnboardMapper;
 import com.kingcmaioa.mapper.KcgSmStoreMapper;
 import com.kingcmaioa.mapper.KcgSmStoreOrderMapper;
 import com.kingcmaioa.mapper.KcgSmStorePhotoMapper;
+import com.kingcmaioa.mapper.KcgStoreDeliveryMapper;
+import com.kingcmaioa.mapper.KcgStoreOutMapper;
+import com.kingcmaioa.mapper.KcgStoreReturnMapper;
+import com.kingcmaioa.mapper.KcgStoreSoMapper;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmAuditForm;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmCompanyForm;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmCompanyPagination;
@@ -36,7 +48,10 @@ import com.kingcmaioa.model.kcgstoremgmt.KcgSmOnboardPagination;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmStoreForm;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmStorePagination;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmStorePhotoModel;
+import com.kingcmaioa.permission.entity.UserEntity;
+import com.kingcmaioa.permission.service.UserService;
 import com.kingcmaioa.service.KcgCustomerService;
+import com.kingcmaioa.service.KcgDataScopeService;
 import com.kingcmaioa.service.KcgStoreMgmtService;
 import com.kingcmaioa.util.RandomUtil;
 import com.kingcmaioa.util.StringUtil;
@@ -70,6 +85,14 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
     private final KcgCustomerMapper customerMapper;
     private final KcgCustomerStoreMapper customerStoreMapper;
     private final KcgSmStoreOrderMapper storeOrderMapper;
+    private final KcgStoreSoMapper storeSoMapper;
+    private final KcgStoreOutMapper storeOutMapper;
+    private final KcgStoreDeliveryMapper storeDeliveryMapper;
+    private final KcgStoreReturnMapper storeReturnMapper;
+    private final KcgSalesInvoiceMapper salesInvoiceMapper;
+    private final KcgCreditMemoMapper creditMemoMapper;
+    private final KcgDataScopeService dataScopeService;
+    private final UserService userService;
     @Lazy
     private final KcgCustomerService kcgCustomerService;
 
@@ -527,10 +550,113 @@ public class KcgStoreMgmtServiceImpl extends SuperServiceImpl<KcgSmCompanyMapper
         entity.setLastModifyTime(new Date());
         entity.setLastModifyUserId(UserProvider.getLoginUserId());
         entity.setPhotos(null);
+        // 编辑基础资料不得改写负责人；负责人变更走 transferStoreOwner
+        entity.setCreatorUserId(db.getCreatorUserId());
+        entity.setCreatorTime(db.getCreatorTime());
         storeMapper.updateById(entity);
         savePhotos(id, form.getPhotos());
         updatePhotoCount(id);
         syncCustomerStoreLink(entity);
+    }
+
+    @Override
+    @DSTransactional
+    public void transferStoreOwner(String id, String ownerId) {
+        if (StringUtil.isEmpty(id)) {
+            throw new RuntimeException("缺少门店ID");
+        }
+        String newOwnerId = ownerId == null ? null : ownerId.trim();
+        if (StringUtil.isEmpty(newOwnerId)) {
+            throw new RuntimeException("请选择新的负责人");
+        }
+        KcgSmStoreEntity store = storeMapper.selectById(id);
+        if (store == null) {
+            throw new RuntimeException("门店不存在");
+        }
+        String currentOwner = store.getCreatorUserId();
+        if (newOwnerId.equals(currentOwner)) {
+            throw new RuntimeException("新负责人与当前负责人相同，无需转让");
+        }
+        String uid = UserProvider.getLoginUserId();
+        List<String> visible = dataScopeService.visibleOwnerIds();
+        // 仅本人 / 可见范围内负责人 / 全部数据权限 可转让
+        if (visible != null) {
+            boolean canTransfer = (StringUtil.isNotEmpty(uid) && uid.equals(currentOwner))
+                    || (StringUtil.isNotEmpty(currentOwner) && visible.contains(currentOwner))
+                    || StringUtil.isEmpty(currentOwner);
+            if (!canTransfer) {
+                throw new RuntimeException("无权转让该门店负责人");
+            }
+        }
+        UserEntity newOwner;
+        try {
+            newOwner = userService.getInfo(newOwnerId);
+        } catch (Exception ex) {
+            newOwner = null;
+        }
+        if (newOwner == null || StringUtil.isEmpty(newOwner.getId())) {
+            throw new RuntimeException("新负责人不存在或已停用");
+        }
+        String newOwnerName = StringUtil.isNotEmpty(newOwner.getRealName())
+                ? newOwner.getRealName()
+                : (StringUtil.isNotEmpty(newOwner.getAccount()) ? newOwner.getAccount() : newOwnerId);
+        Date now = new Date();
+        UpdateWrapper<KcgSmStoreEntity> uw = new UpdateWrapper<>();
+        uw.eq("f_id", id)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", uid);
+        storeMapper.update(null, uw);
+        // 该门店下关联单据一并转让（订单销售员/Rep、出库/送货/退货、发票、Credit Memo）
+        cascadeTransferRelatedDocs(id, newOwnerId, newOwnerName, uid, now);
+    }
+
+    /** 按 storeId 批量更新关联业务单据负责人（不含审核人等历史痕迹） */
+    private void cascadeTransferRelatedDocs(String storeId, String newOwnerId, String newOwnerName,
+                                            String operatorId, Date now) {
+        UpdateWrapper<KcgStoreSoEntity> soUw = new UpdateWrapper<>();
+        soUw.eq("storeId", storeId)
+                .set("ordererId", newOwnerId)
+                .set("ordererName", newOwnerName)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        storeSoMapper.update(null, soUw);
+
+        UpdateWrapper<KcgStoreOutEntity> outUw = new UpdateWrapper<>();
+        outUw.eq("storeId", storeId)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        storeOutMapper.update(null, outUw);
+
+        UpdateWrapper<KcgStoreDeliveryEntity> deliveryUw = new UpdateWrapper<>();
+        deliveryUw.eq("storeId", storeId)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        storeDeliveryMapper.update(null, deliveryUw);
+
+        UpdateWrapper<KcgStoreReturnEntity> returnUw = new UpdateWrapper<>();
+        returnUw.eq("storeId", storeId)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        storeReturnMapper.update(null, returnUw);
+
+        UpdateWrapper<KcgSalesInvoiceEntity> invUw = new UpdateWrapper<>();
+        invUw.eq("storeId", storeId)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        salesInvoiceMapper.update(null, invUw);
+
+        UpdateWrapper<KcgCreditMemoEntity> cmUw = new UpdateWrapper<>();
+        cmUw.eq("storeId", storeId)
+                .set("f_creator_user_id", newOwnerId)
+                .set("f_last_modify_time", now)
+                .set("f_last_modify_user_id", operatorId);
+        creditMemoMapper.update(null, cmUw);
     }
 
     /**

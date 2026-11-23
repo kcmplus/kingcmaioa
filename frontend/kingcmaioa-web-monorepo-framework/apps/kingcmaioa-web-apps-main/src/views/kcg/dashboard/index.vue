@@ -136,8 +136,12 @@ onMounted(() => refresh());
 
 <style scoped lang="scss">
 .data-portal {
+  /* 嵌在首页自定义门户时父级定高；单独菜单打开时由 .app-main 滚动。两边都要能滑到底 */
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
   padding: 14px 16px 28px;
+  overflow: visible;
   background:
     radial-gradient(900px 320px at 0% 0%, rgba(115, 103, 240, 0.1), transparent 55%),
     #f5f5f9;

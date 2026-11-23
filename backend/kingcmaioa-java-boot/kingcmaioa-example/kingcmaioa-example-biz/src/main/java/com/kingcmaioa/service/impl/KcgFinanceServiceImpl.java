@@ -9,10 +9,13 @@ import com.kingcmaioa.entity.KcgCreditMemoEntity;
 import com.kingcmaioa.entity.KcgCreditMemoLineEntity;
 import com.kingcmaioa.entity.KcgCustStatementEntity;
 import com.kingcmaioa.entity.KcgCustStatementLineEntity;
+import com.kingcmaioa.entity.KcgCustomerEntity;
+import com.kingcmaioa.entity.KcgProductEntity;
 import com.kingcmaioa.entity.KcgSalesInvoiceEntity;
 import com.kingcmaioa.entity.KcgSalesInvoiceLineEntity;
 import com.kingcmaioa.entity.KcgSmCompanyEntity;
 import com.kingcmaioa.entity.KcgSmStoreEntity;
+import com.kingcmaioa.entity.KcgStoreDeliveryEntity;
 import com.kingcmaioa.entity.KcgStoreOutEntity;
 import com.kingcmaioa.entity.KcgStoreOutLineEntity;
 import com.kingcmaioa.entity.KcgStoreReturnEntity;
@@ -23,15 +26,20 @@ import com.kingcmaioa.mapper.KcgCreditMemoLineMapper;
 import com.kingcmaioa.mapper.KcgCreditMemoMapper;
 import com.kingcmaioa.mapper.KcgCustStatementLineMapper;
 import com.kingcmaioa.mapper.KcgCustStatementMapper;
+import com.kingcmaioa.mapper.KcgCustomerMapper;
 import com.kingcmaioa.mapper.KcgDocNoSeqMapper;
+import com.kingcmaioa.mapper.KcgProductMapper;
 import com.kingcmaioa.mapper.KcgSalesInvoiceLineMapper;
 import com.kingcmaioa.mapper.KcgSalesInvoiceMapper;
 import com.kingcmaioa.mapper.KcgSmCompanyMapper;
 import com.kingcmaioa.mapper.KcgSmStoreMapper;
+import com.kingcmaioa.mapper.KcgStoreDeliveryMapper;
 import com.kingcmaioa.mapper.KcgStoreOutLineMapper;
 import com.kingcmaioa.mapper.KcgStoreReturnLineMapper;
 import com.kingcmaioa.mapper.KcgStoreSoMapper;
 import com.kingcmaioa.model.kcgfinance.KcgFinancePagination;
+import com.kingcmaioa.permission.entity.UserEntity;
+import com.kingcmaioa.permission.service.UserService;
 import com.kingcmaioa.service.KcgFinanceService;
 import com.kingcmaioa.util.RandomUtil;
 import com.kingcmaioa.util.StringUtil;
@@ -72,9 +80,13 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
     private final KcgStoreOutLineMapper outLineMapper;
     private final KcgStoreReturnLineMapper returnLineMapper;
     private final KcgStoreSoMapper soMapper;
+    private final KcgStoreDeliveryMapper deliveryMapper;
     private final KcgSmCompanyMapper companyMapper;
     private final KcgSmStoreMapper storeMapper;
+    private final KcgCustomerMapper customerMapper;
+    private final KcgProductMapper productMapper;
     private final KcgDocNoSeqMapper docNoSeqMapper;
+    private final UserService userService;
 
     @Override
     @DSTransactional
@@ -90,11 +102,14 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         }
         Date now = new Date();
         String userId = UserProvider.getLoginUserId();
+        KcgStoreSoEntity so = StringUtil.isNotEmpty(out.getSoId()) ? soMapper.selectById(out.getSoId()) : null;
+        // 发票业务日期优先跟随门店订单下单日期
+        Date bizDate = so != null && so.getCreatorTime() != null ? so.getCreatorTime() : now;
         KcgSalesInvoiceEntity inv = new KcgSalesInvoiceEntity();
         inv.setId(RandomUtil.uuId());
         inv.setInvoiceNo(nextNo("INV-", invoiceMapper.findMaxInvoiceNoByPrefix(
                 "INV-" + new SimpleDateFormat("yyyyMM").format(now))));
-        inv.setInvoiceDate(now);
+        inv.setInvoiceDate(bizDate);
         inv.setSoId(out.getSoId());
         inv.setSoNo(out.getSoNo());
         inv.setDeliveryId(deliveryId);
@@ -108,17 +123,16 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         inv.setCurrency("USD");
         inv.setTemplateCode("KCG-01");
         inv.setPaymentStatus("open");
-        inv.setCreatorTime(now);
+        inv.setCreatorTime(bizDate);
         inv.setCreatorUserId(userId);
         inv.setLastModifyTime(now);
         inv.setLastModifyUserId(userId);
 
-        KcgStoreSoEntity so = StringUtil.isNotEmpty(out.getSoId()) ? soMapper.selectById(out.getSoId()) : null;
         if (so != null) {
             inv.setTradeMethod(so.getTradeMethod());
             inv.setPaymentTerm(so.getPaymentTerm());
-            inv.setDueDate(calcDueDate(now, so.getPaymentTerm()));
-            if ("credit".equals(so.getTradeMethod()) && inv.getDueDate() != null && inv.getDueDate().after(now)) {
+            inv.setDueDate(calcDueDate(bizDate, so.getPaymentTerm()));
+            if ("credit".equals(so.getTradeMethod()) && inv.getDueDate() != null && inv.getDueDate().after(bizDate)) {
                 inv.setPaymentStatus("not_due");
             }
         }
@@ -263,21 +277,47 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
         qw.eq("invoiceId", id);
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("invoice", inv);
-        m.put("lines", invoiceLineMapper.selectList(qw));
+        List<KcgSalesInvoiceLineEntity> invLines = invoiceLineMapper.selectList(qw);
+        m.put("lines", enrichInvoiceLinesForPrint(invLines));
         if (StringUtil.isNotEmpty(inv.getCompanyId())) {
             KcgSmCompanyEntity company = companyMapper.selectById(inv.getCompanyId());
             if (company != null) {
+                // Bill To：客户管理注册地址 + 公司电话；名称优先客户档案（公司表常为空）
+                KcgCustomerEntity customer = findCustomerByCompany(company);
+                String regAddress = resolveCustomerRegAddress(company, customer);
+                String companyPhone = "";
+                if (customer != null && StringUtil.isNotEmpty(customer.getCompanyPhone())) {
+                    companyPhone = customer.getCompanyPhone().trim();
+                } else if (StringUtil.isNotEmpty(company.getContactPhone())) {
+                    companyPhone = company.getContactPhone().trim();
+                }
+                String legalName = firstNonEmpty(
+                        company.getLegalName(),
+                        customer != null ? customer.getLegalName() : null,
+                        inv.getCompanyName());
+                String companyName = firstNonEmpty(
+                        company.getCompanyName(),
+                        customer != null ? customer.getDbaName() : null,
+                        legalName,
+                        inv.getCompanyName());
+                String dbaName = firstNonEmpty(
+                        company.getDbaName(),
+                        customer != null ? customer.getDbaName() : null,
+                        companyName);
                 Map<String, Object> c = new LinkedHashMap<>();
-                c.put("companyName", company.getCompanyName());
-                c.put("legalName", company.getLegalName());
-                c.put("dbaName", company.getDbaName());
+                c.put("companyName", companyName);
+                c.put("legalName", legalName);
+                c.put("dbaName", dbaName);
                 c.put("accountNo", company.getAccountNo());
                 c.put("ein", company.getEin());
-                c.put("billAddress", company.getBillAddress());
+                c.put("regAddress", regAddress);
+                c.put("billAddress", regAddress);
                 c.put("shipAddress", company.getShipAddress());
                 c.put("contactName", company.getContactName());
-                c.put("contactPhone", company.getContactPhone());
+                c.put("companyPhone", companyPhone);
+                c.put("contactPhone", companyPhone);
                 c.put("contactEmail", company.getContactEmail());
+                c.put("paymentTerm", company.getPaymentTerm());
                 m.put("company", c);
             }
         }
@@ -294,20 +334,202 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
                 m.put("store", s);
             }
         }
-        // 门店销售员：来自关联门店订单下单人，供发票 PDF 的 Rep 字段
+        // 门店销售员：关联订单下单人；历史数据可能存了用户 ID，这里解析成真实姓名
         if (StringUtil.isNotEmpty(inv.getSoId())) {
             KcgStoreSoEntity so = soMapper.selectById(inv.getSoId());
             if (so != null) {
+                String ordererId = StringUtil.isNotEmpty(so.getOrdererId()) ? so.getOrdererId() : so.getCreatorUserId();
+                String salesRep = resolveSalesRepName(so.getOrdererName(), ordererId);
                 Map<String, Object> soInfo = new LinkedHashMap<>();
                 soInfo.put("id", so.getId());
                 soInfo.put("soNo", so.getSoNo());
-                soInfo.put("ordererId", so.getOrdererId());
-                soInfo.put("ordererName", so.getOrdererName());
+                soInfo.put("ordererId", ordererId);
+                soInfo.put("ordererName", salesRep);
                 m.put("so", soInfo);
-                m.put("salesRep", so.getOrdererName());
+                m.put("salesRep", salesRep);
+            }
+        }
+        // 发货日期：优先送货单 shipDate
+        if (StringUtil.isNotEmpty(inv.getDeliveryId())) {
+            KcgStoreDeliveryEntity delivery = deliveryMapper.selectById(inv.getDeliveryId());
+            if (delivery != null) {
+                Map<String, Object> d = new LinkedHashMap<>();
+                d.put("id", delivery.getId());
+                d.put("deliveryNo", delivery.getDeliveryNo());
+                d.put("shipDate", delivery.getShipDate());
+                d.put("shipAddress", delivery.getShipAddress());
+                m.put("delivery", d);
+                m.put("shipDate", delivery.getShipDate());
             }
         }
         return m;
+    }
+
+    /** 发票打印明细：补齐英文品名 / 规格 / 装箱，供 Description 列拼接 */
+    private List<Map<String, Object>> enrichInvoiceLinesForPrint(List<KcgSalesInvoiceLineEntity> lines) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        if (lines == null || lines.isEmpty()) {
+            return out;
+        }
+        for (KcgSalesInvoiceLineEntity line : lines) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", line.getId());
+            row.put("invoiceId", line.getInvoiceId());
+            row.put("invoiceNo", line.getInvoiceNo());
+            row.put("productId", line.getProductId());
+            row.put("skuCode", line.getSkuCode());
+            row.put("productName", line.getProductName());
+            row.put("qty", line.getQty());
+            row.put("baseUnit", line.getBaseUnit());
+            row.put("unitPrice", line.getUnitPrice());
+            row.put("amount", line.getAmount());
+            row.put("taxRemark", line.getTaxRemark());
+            if (StringUtil.isNotEmpty(line.getProductId())) {
+                try {
+                    KcgProductEntity product = productMapper.selectById(line.getProductId());
+                    if (product != null) {
+                        if (StringUtil.isEmpty(line.getProductName()) && StringUtil.isNotEmpty(product.getProductName())) {
+                            row.put("productName", product.getProductName());
+                        }
+                        row.put("productNameEn", product.getProductNameEn());
+                        row.put("specModel", product.getSpecModel());
+                        row.put("packConvert", product.getPackConvert());
+                        row.put("salesUnit", product.getSalesUnit());
+                    }
+                } catch (Exception e) {
+                    log.warn("enrich invoice line product failed: {}", e.getMessage());
+                }
+            }
+            out.add(row);
+        }
+        return out;
+    }
+
+    private static String firstNonEmpty(String... vals) {
+        if (vals == null) {
+            return null;
+        }
+        for (String v : vals) {
+            if (StringUtil.isNotEmpty(v) && StringUtil.isNotEmpty(v.trim())) {
+                return v.trim();
+            }
+        }
+        return null;
+    }
+
+    private KcgCustomerEntity findCustomerByCompany(KcgSmCompanyEntity company) {
+        if (company == null) {
+            return null;
+        }
+        try {
+            if (StringUtil.isNotEmpty(company.getCustomerId())) {
+                KcgCustomerEntity byId = customerMapper.selectById(company.getCustomerId());
+                if (byId != null) {
+                    return byId;
+                }
+            }
+            if (StringUtil.isNotEmpty(company.getId())) {
+                QueryWrapper<KcgCustomerEntity> qw = new QueryWrapper<>();
+                qw.eq("smCompanyId", company.getId()).last("LIMIT 1");
+                return customerMapper.selectOne(qw);
+            }
+        } catch (Exception e) {
+            log.warn("findCustomerByCompany failed: {}", e.getMessage());
+        }
+        return null;
+    }
+
+    /**
+     * 发票 Bill To 用客户管理「注册地址」：
+     * 优先拼客户档案 regStreet/City/State/Zip，其次公司表 regAddress。
+     */
+    private String resolveCustomerRegAddress(KcgSmCompanyEntity company, KcgCustomerEntity customer) {
+        if (company == null) {
+            return "";
+        }
+        if (customer != null) {
+            String fromCustomer = joinAddrParts(
+                    customer.getRegStreet(), customer.getRegCity(),
+                    customer.getRegStateAddr(), customer.getRegZip());
+            if (StringUtil.isNotEmpty(fromCustomer)) {
+                return fromCustomer;
+            }
+        }
+        if (StringUtil.isNotEmpty(company.getRegAddress())) {
+            return company.getRegAddress().trim();
+        }
+        return "";
+    }
+
+    private static String joinAddrParts(String street, String city, String state, String zip) {
+        // 街道里若已含市/州/邮编（整段地址填在 Street），不再重复拼接
+        String base = StringUtil.isNotEmpty(street) ? street.trim().replaceAll("[,\\s]+$", "") : "";
+        String lower = base.toLowerCase();
+        StringBuilder sb = new StringBuilder(base);
+        if (StringUtil.isNotEmpty(city) && !containsIgnoreCase(lower, city.trim())) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(city.trim());
+            lower = sb.toString().toLowerCase();
+        }
+        if (StringUtil.isNotEmpty(state) && !containsIgnoreCase(lower, state.trim())) {
+            if (sb.length() > 0) {
+                sb.append(", ");
+            }
+            sb.append(state.trim());
+            lower = sb.toString().toLowerCase();
+        }
+        if (StringUtil.isNotEmpty(zip) && !containsIgnoreCase(lower, zip.trim())) {
+            if (sb.length() > 0) {
+                sb.append(" ");
+            }
+            sb.append(zip.trim());
+        }
+        return sb.toString();
+    }
+
+    private static boolean containsIgnoreCase(String haystackLower, String needle) {
+        return StringUtil.isNotEmpty(haystackLower)
+                && StringUtil.isNotEmpty(needle)
+                && haystackLower.contains(needle.toLowerCase());
+    }
+
+    /** 销售员姓名：已是姓名则直接用；为空或等于用户 ID 时查用户真实姓名 */
+    private String resolveSalesRepName(String ordererName, String ordererId) {
+        if (StringUtil.isNotEmpty(ordererName)
+                && (StringUtil.isEmpty(ordererId) || !ordererName.equals(ordererId))
+                && !looksLikeUserId(ordererName)) {
+            return ordererName.trim();
+        }
+        String uid = StringUtil.isNotEmpty(ordererId) ? ordererId : ordererName;
+        if (StringUtil.isEmpty(uid)) {
+            return "";
+        }
+        try {
+            UserEntity user = userService.getInfo(uid);
+            if (user != null && StringUtil.isNotEmpty(user.getRealName())) {
+                return user.getRealName();
+            }
+        } catch (Exception ignore) {
+            // ignore
+        }
+        return looksLikeUserId(uid) ? "" : uid;
+    }
+
+    private boolean looksLikeUserId(String v) {
+        if (StringUtil.isEmpty(v)) {
+            return false;
+        }
+        String s = v.trim();
+        // UUID / 纯数字长 ID / 系统用户 ID 形态
+        if (s.matches("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) {
+            return true;
+        }
+        if (s.matches("^\\d{10,}$")) {
+            return true;
+        }
+        return s.length() >= 20 && s.matches("^[0-9a-zA-Z_-]+$") && !s.matches(".*[\\u4e00-\\u9fff].*");
     }
 
     @Override
@@ -787,6 +1009,57 @@ public class KcgFinanceServiceImpl implements KcgFinanceService {
             return statementDetail(inv.getStatementId());
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    @Override
+    @DSTransactional
+    public void syncOrderDateBySoId(String soId, Date orderDate) {
+        if (StringUtil.isEmpty(soId) || orderDate == null) {
+            return;
+        }
+        Date now = new Date();
+        String userId = UserProvider.getLoginUserId();
+        QueryWrapper<KcgSalesInvoiceEntity> qw = new QueryWrapper<>();
+        qw.eq("soId", soId);
+        List<KcgSalesInvoiceEntity> invoices = invoiceMapper.selectList(qw);
+        if (invoices == null || invoices.isEmpty()) {
+            return;
+        }
+        for (KcgSalesInvoiceEntity inv : invoices) {
+            if (inv == null || StringUtil.isEmpty(inv.getId())) {
+                continue;
+            }
+            inv.setInvoiceDate(orderDate);
+            inv.setCreatorTime(orderDate);
+            Date due = calcDueDate(orderDate, inv.getPaymentTerm());
+            inv.setDueDate(due);
+            if ("credit".equals(inv.getTradeMethod()) && due != null && due.after(orderDate)
+                    && !"paid".equals(inv.getPaymentStatus()) && !"cleared".equals(inv.getPaymentStatus())) {
+                inv.setPaymentStatus("not_due");
+            } else if (due != null && !due.after(orderDate)
+                    && "not_due".equals(inv.getPaymentStatus())) {
+                inv.setPaymentStatus("open");
+            }
+            inv.setLastModifyTime(now);
+            inv.setLastModifyUserId(userId);
+            invoiceMapper.updateById(inv);
+
+            // 结算明细行日期跟随发票日期
+            QueryWrapper<KcgCustStatementLineEntity> lqw = new QueryWrapper<>();
+            lqw.eq("docId", inv.getId()).eq("docType", "invoice");
+            List<KcgCustStatementLineEntity> lines = statementLineMapper.selectList(lqw);
+            if (lines == null) {
+                continue;
+            }
+            for (KcgCustStatementLineEntity line : lines) {
+                if (line == null) {
+                    continue;
+                }
+                line.setLineDate(orderDate);
+                line.setCreatorTime(orderDate);
+                statementLineMapper.updateById(line);
+            }
         }
     }
 

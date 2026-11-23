@@ -103,17 +103,28 @@ onUnmounted(() => clearAutoRefresh());
 .home-container {
   position: relative;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
   border-radius: 8px;
+  display: flex;
+  flex-direction: column;
 
+  /* 自定义门户（如供应链数据门户）：必须自身可纵向滚动，否则内容被父级 overflow:hidden 裁切 */
   .custom-page {
+    flex: 1;
     width: 100%;
+    min-height: 0;
     height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   :deep(.layout-area) {
+    flex: 1;
     width: 100%;
-    overflow: hidden;
+    min-height: 0;
+    height: 100%;
     border-radius: 4px;
   }
 
@@ -138,8 +149,9 @@ onUnmounted(() => clearAutoRefresh());
     margin: -10px;
   }
 
+  /* 门户设计器布局：内容随高度撑开，由 scrollbar__wrap 滚动；勿把 view 锁成 overflow:hidden */
   :deep(.scrollbar__view) {
-    overflow: hidden;
+    overflow: visible;
   }
 
   :deep(.ant-card) {

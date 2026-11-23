@@ -1,12 +1,14 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import dayjs from 'dayjs';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
 import { createSo, getMyStores, getProductPool } from '#/api/kcg/storeSales';
 import { warehouseOptions } from '#/api/kcg/overseasWarehouse';
 import { firstImageUrl } from '#/views/kcg/productCenter/helper/options';
 import KcgListPager from '../../_shared/KcgListPager.vue';
+import VxDatePicker from '../../productCenter/VxDatePicker.vue';
 
 defineOptions({ name: 'KcgStorePo' });
 
@@ -26,6 +28,8 @@ const form = reactive({
   companyId: undefined as string | undefined,
   storeId: undefined as string | undefined,
   warehouseCode: '' as string,
+  /** 业务下单日期，默认今天，可自定义 */
+  orderDate: dayjs().format('YYYY-MM-DD') as string,
   keyword: '',
   onlyMine: true,
 });
@@ -259,6 +263,7 @@ async function submit() {
       const res = await createSo({
         storeId: form.storeId,
         warehouseCode,
+        orderDate: form.orderDate || dayjs().format('YYYY-MM-DD'),
         items: items.map((c) => ({
           productId: c.productId,
           qty: c.qty,
@@ -335,6 +340,13 @@ onMounted(async () => {
             :options="storeOptions"
             show-search
             option-filter-prop="label"
+          />
+          <span class="spo-muted">下单日期</span>
+          <VxDatePicker
+            v-model="form.orderDate"
+            format="YYYY-MM-DD"
+            placeholder="选择下单日期"
+            style="width: 160px"
           />
         </a-space>
         <div v-if="currentStore" class="spo-ship">

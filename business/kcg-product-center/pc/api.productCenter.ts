@@ -100,3 +100,19 @@ export function checkBarcode(barcode: string, excludeId?: string) {
     params: { barcode, excludeId },
   });
 }
+
+/** 提交审核 type=supplier|internal */
+export function submitAudit(id: string, type: 'supplier' | 'internal' = 'internal') {
+  return defHttp.post({ url: `${Prefix}/${id}/submitAudit`, data: { type } });
+}
+
+/** 审核通过/驳回 type=supplier|internal */
+export function audit(
+  id: string,
+  data: { pass: boolean; comment?: string; type?: 'supplier' | 'internal' },
+) {
+  return defHttp.post({
+    url: `${Prefix}/${id}/audit`,
+    data: { ...data, type: data.type || 'internal' },
+  });
+}

@@ -3,8 +3,15 @@ import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
 import { onActivated, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
-import { batchDeleteStore, deleteStore, getStoreList, getStoreStats } from '#/api/kcg/storeMgmt';
-import { accountMap, creditMap, lb, storePhotoSrc, tradeMap } from '../helper/labels';
+import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
+import {
+  batchDeleteStore,
+  deleteStore,
+  getStoreList,
+  getStoreStats,
+  transferStoreOwner,
+} from '#/api/kcg/storeMgmt';
+import { lb, storePhotoSrc, tradeMap } from '../helper/labels';
 import KcgListPager from '../../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgStoreProfileList' });
@@ -16,34 +23,34 @@ const route = useRoute();
 const loading = ref(false);
 const list = ref<any[]>([]);
 const selectedRowKeys = ref<string[]>([]);
+const transferSaving = ref(false);
+const transferTarget = ref<any>(null);
+const transferOwnerId = ref<string | undefined>(undefined);
+const [registerTransferModal, { openModal: openTransferModal, closeModal: closeTransferModal }] = useModal();
 
 const total = ref(0);
-const stats = reactive({ total: 0, profile: 0, auditing: 0, tradeable: 0 });
+const stats = reactive({ total: 0, tradeable: 0 });
 
 const query = reactive({
   keyword: (route.query.keyword as string) || '',
   companyId: (route.query.companyId as string) || undefined,
   customerId: (route.query.customerId as string) || undefined,
-  accountStatus: undefined as string | undefined,
-  creditStatus: undefined as string | undefined,
   currentPage: 1,
   pageSize: 10,
 });
 
-const accountOpts = Object.entries(accountMap).map(([value, label]) => ({ value, label }));
-const creditOpts = Object.entries(creditMap).map(([value, label]) => ({ value, label }));
-
+/** 开户/授信在客户公司办理，门店列表只展示门店本身 */
 const columns = [
   { title: '门店编号', key: 'storeNo', width: 120 },
   { title: '招牌图', key: 'storefront', width: 88 },
   { title: '门店名称', dataIndex: 'storeName', key: 'storeName', width: 180 },
   { title: '归属客户', key: 'customer', width: 160 },
+  { title: '负责人', key: 'owner', width: 120 },
   { title: '位置', key: 'loc', width: 120 },
   { title: '订单数', key: 'orderCount', width: 80 },
-  { title: '开户状态', key: 'accountStatus', width: 90 },
-  { title: '授信状态', key: 'creditStatus', width: 90 },
+  { title: '经营状态', key: 'bizStatus', width: 100 },
   { title: '交易方式', key: 'tradeMethod', width: 110 },
-  { title: '操作', key: 'action', width: 200, fixed: 'right' as const },
+  { title: '操作', key: 'action', width: 220, fixed: 'right' as const },
 ];
 
 function unwrapList(res: any) {
@@ -54,17 +61,8 @@ function unwrapList(res: any) {
 }
 
 function nextOf(row: any) {
-  if (row.accountStatus === 'profile') {
-    if (row.customerId) {
-      return { text: '完善客户档案', path: `/kcg/customerCenter?openId=${row.customerId}` };
-    }
-    return { text: '填写开户资料', path: `/kcg/storeMgmt/onboard/form?storeId=${row.id}` };
-  }
-  if (row.accountStatus === 'auditing') {
-    return { text: '查看审核', path: `/kcg/storeMgmt/onboard/index?keyword=${encodeURIComponent(row.storeNo || row.storeName || '')}` };
-  }
-  if (row.accountStatus === 'opened' && (row.creditStatus === 'none' || !row.creditStatus)) {
-    return { text: '申请授信', path: `/kcg/storeMgmt/credit/form?storeId=${row.id}` };
+  if (!row.customerId) {
+    return { text: '关联客户', path: `/kcg/storeMgmt/store/form?id=${row.id}` };
   }
   return { text: '详情', path: `/kcg/storeMgmt/store/detail?id=${row.id}` };
 }
@@ -74,6 +72,11 @@ function tradeLabel(row: any) {
     return `$${Number(row.creditLimit).toLocaleString()} 额度`;
   }
   return lb(tradeMap, row.tradeMethod);
+}
+
+function bizLabel(row: any) {
+  const m: Record<string, string> = { open: '营业中', preparing: '筹备中', closed: '已关闭' };
+  return m[String(row.bizStatus || '')] || row.bizStatus || '—';
 }
 
 function openCustomer(row: any) {
@@ -86,8 +89,6 @@ async function loadStats() {
     const res: any = await getStoreStats();
     const s = res?.data || res || {};
     stats.total = Number(s.total || 0);
-    stats.profile = Number(s.profile || 0);
-    stats.auditing = Number(s.auditing || 0);
     stats.tradeable = Number(s.tradeable || 0);
   } catch {
     /* ignore */
@@ -163,6 +164,39 @@ function onBatchDelete() {
   });
 }
 
+function openTransfer(row: Recordable) {
+  const id = pickDelId(row);
+  if (!id) return;
+  transferTarget.value = row;
+  transferOwnerId.value = undefined;
+  openTransferModal(true);
+}
+
+async function submitTransfer() {
+  const id = pickDelId(transferTarget.value || {});
+  const ownerId = String(transferOwnerId.value || '').trim();
+  if (!id) return;
+  if (!ownerId) {
+    createMessage.error('请选择新的负责人');
+    return;
+  }
+  if (ownerId === String(transferTarget.value?.creatorUserId || '')) {
+    createMessage.warning('新负责人与当前负责人相同');
+    return;
+  }
+  transferSaving.value = true;
+  try {
+    await transferStoreOwner(id, ownerId);
+    createMessage.success('负责人及该门店关联订单/发票等已一并转让');
+    closeTransferModal();
+    loadData();
+  } catch (e: any) {
+    createMessage.error(e?.message || e?.msg || '转让失败');
+  } finally {
+    transferSaving.value = false;
+  }
+}
+
 onMounted(() => {
   loadStats();
   syncQueryFromRoute(true);
@@ -187,15 +221,13 @@ watch(
     <div class="vx-card vx-toolbar">
       <div class="vx-filters">
         <a-input v-model:value="query.keyword" allow-clear placeholder="名称 / 编号 / 城市" style="width: 240px" @press-enter="loadData" />
-        <a-select v-model:value="query.accountStatus" allow-clear placeholder="开户状态" :options="accountOpts" style="width: 150px" />
-        <a-select v-model:value="query.creditStatus" allow-clear placeholder="授信状态" :options="creditOpts" style="width: 150px" />
         <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button type="primary" class="vx-primary" @click="() => { query.currentPage = 1; loadData(); }">查询</a-button>
         <a-tag v-if="query.customerId" closable color="purple" @close="() => { query.customerId = undefined; loadData(); }">按客户筛选中</a-tag>
         <a-tag v-if="query.companyId" closable color="blue" @close="() => { query.companyId = undefined; loadData(); }">按客户公司筛选中</a-tag>
       </div>
       <div class="vx-actions">
-        <a-button @click="router.push('/kcg/customerCenter')">客户管理</a-button>
+        <a-button @click="router.push('/kcg/customerCenter')">客户开户 / 授信</a-button>
         <a-button
           type="primary"
           class="vx-primary"
@@ -206,8 +238,6 @@ watch(
 
     <div class="vx-kpi">
       <div class="k"><div class="l">全部门店</div><div class="n">{{ stats.total }}</div></div>
-      <div class="k"><div class="l">仅建档 / 待开户</div><div class="n">{{ stats.profile }}</div></div>
-      <div class="k"><div class="l">开户审核中</div><div class="n">{{ stats.auditing }}</div></div>
       <div class="k"><div class="l">可交易</div><div class="n">{{ stats.tradeable }}</div></div>
     </div>
 
@@ -222,8 +252,13 @@ watch(
                 class="vx-link"
                 @click="router.push(`/kcg/storeMgmt/store/detail?id=${record.id}`)"
               >详情</a>
+              <a class="vx-link" @click.prevent="openTransfer(record)">转让负责人</a>
               <a v-if="btn('btn_remove')" style="color:#dc2626" @click.prevent="onDelete(record)">删除</a>
             </a-space>
+          </template>
+          <template v-else-if="column.key === 'owner'">
+            <kingcmaioa-user-select v-if="record.creatorUserId" :value="record.creatorUserId" disabled />
+            <span v-else class="vx-muted">未设置</span>
           </template>
           <template v-else-if="column.key === 'storeNo'">
             <a class="vx-link" @click="router.push(`/kcg/storeMgmt/store/detail?id=${record.id}`)">{{ record.storeNo || '-' }}</a>
@@ -245,12 +280,7 @@ watch(
           <template v-else-if="column.key === 'orderCount'">
             <b>{{ record.orderCount ?? 0 }}</b>
           </template>
-          <template v-else-if="column.key === 'accountStatus'">
-            <span class="vx-tag" :class="record.accountStatus">{{ lb(accountMap, record.accountStatus) }}</span>
-          </template>
-          <template v-else-if="column.key === 'creditStatus'">
-            <span class="vx-tag soft">{{ lb(creditMap, record.creditStatus) }}</span>
-          </template>
+          <template v-else-if="column.key === 'bizStatus'">{{ bizLabel(record) }}</template>
           <template v-else-if="column.key === 'tradeMethod'">{{ tradeLabel(record) }}</template>
         </template>
 </a-table>
@@ -261,6 +291,40 @@ watch(
         @change="onPageChange"
       />
     </div>
+
+    <BasicModal
+      @register="registerTransferModal"
+      title="转让门店负责人"
+      :width="480"
+      :centered="true"
+      :mask-closable="false"
+      :destroy-on-close="true"
+      :confirm-loading="transferSaving"
+      show-ok-btn
+      ok-text="确认转让"
+      @ok="submitTransfer"
+    >
+      <div class="vx-transfer-tip">
+        转让后，该门店将归属新负责人；原负责人在「门店订单」中将不再看到此店，新负责人可对其下单。
+      </div>
+      <a-form layout="vertical">
+        <a-form-item label="当前门店">
+          <b>{{ transferTarget?.storeName || '—' }}</b>
+          <span class="vx-muted" style="margin-left: 8px">{{ transferTarget?.storeNo || '' }}</span>
+        </a-form-item>
+        <a-form-item label="当前负责人">
+          <kingcmaioa-user-select
+            v-if="transferTarget?.creatorUserId"
+            :value="transferTarget.creatorUserId"
+            disabled
+          />
+          <span v-else class="vx-muted">未设置</span>
+        </a-form-item>
+        <a-form-item label="新负责人" required>
+          <kingcmaioa-user-select v-model:value="transferOwnerId" placeholder="请选择新的负责人" />
+        </a-form-item>
+      </a-form>
+    </BasicModal>
   </div>
 </template>
 
@@ -314,6 +378,16 @@ watch(
 }
 .vx-page .kcg-pager {
   flex-shrink: 0;
+}
+.vx-transfer-tip {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f5ff;
+  border: 1px solid var(--vx-border);
+  color: #6b6688;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 </style>

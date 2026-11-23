@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { createCredit, getCreditInfo, getCreditList, getStoreInfo, getStoreList, updateCredit } from '#/api/kcg/storeMgmt';
 import { accountMap, lb, tradeMap } from '../helper/labels';
 
@@ -9,6 +10,7 @@ defineOptions({ name: 'KcgCreditForm' });
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { createMessage } = useMessage();
 const saving = ref(false);
 const store = ref<any>({});
@@ -97,16 +99,16 @@ function removeRef(i: number) {
 
 async function save(submit: boolean) {
   if (!form.storeId) {
-    createMessage.error('请选择适用门店');
+    createMessage.error(t('kcg.storeMgmt.credit.selectApplicableStore'));
     return;
   }
   await loadStore(form.storeId);
   if (submit && store.value.accountStatus !== 'opened') {
-    createMessage.error('仅已开户门店可提交授信申请');
+    createMessage.error(t('kcg.storeMgmt.credit.openedStoreOnly'));
     return;
   }
   if (!form.applyLimit) {
-    createMessage.error('请填写申请额度');
+    createMessage.error(t('kcg.storeMgmt.credit.enterApplyLimit'));
     return;
   }
   saving.value = true;
@@ -125,10 +127,10 @@ async function save(submit: boolean) {
     };
     if (form.id) await updateCredit(payload);
     else await createCredit(payload);
-    createMessage.success(submit ? '已提交授信审核' : '草稿已保存');
+    createMessage.success(submit ? t('kcg.storeMgmt.credit.submittedReview') : t('kcg.storeMgmt.credit.draftSaved'));
     router.push('/kcg/storeMgmt/credit/index');
   } catch (e: any) {
-    createMessage.error(e?.message || '保存失败');
+    createMessage.error(e?.message || t('kcg.storeMgmt.credit.saveFailed'));
   } finally {
     saving.value = false;
   }
@@ -145,65 +147,67 @@ onMounted(async () => {
   <div class="vx-page">
     <div class="vx-head">
       <div class="vx-actions">
-        <a-button :loading="saving" @click="save(false)">保存草稿</a-button>
-        <a-button type="primary" class="vx-primary" :loading="saving" @click="save(true)">提交授信审核</a-button>
+        <a-button :loading="saving" @click="save(false)">{{ t('kcg.storeMgmt.credit.saveDraft') }}</a-button>
+        <a-button type="primary" class="vx-primary" :loading="saving" @click="save(true)">{{ t('kcg.storeMgmt.credit.submitReview') }}</a-button>
       </div>
     </div>
 
-    <div v-if="form.auditOpinion" class="vx-tip">审核意见：{{ form.auditOpinion }}（当前为草稿，可修改后重新提交）</div>
+    <div v-if="form.auditOpinion" class="vx-tip">
+      {{ t('kcg.storeMgmt.credit.auditOpinionPrefix') }} {{ form.auditOpinion }} ({{ t('kcg.storeMgmt.credit.draftEditable') }})
+    </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">申请对象</div>
-      <a-form-item v-if="!route.query.id" label="适用门店" required>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.credit.applicationTarget') }}</div>
+      <a-form-item v-if="!route.query.id" :label="t('kcg.storeMgmt.credit.applicableStore')" required>
         <a-select v-model:value="form.storeId" show-search option-filter-prop="label" :options="storeOpts" style="width: 420px" @change="(v: string) => loadStore(v)" />
       </a-form-item>
       <div v-if="store.id" class="readonly">
-        <div><label>客户公司</label><b>{{ store.companyName || '-' }}</b></div>
-        <div><label>适用门店</label><b>{{ store.storeName }}</b></div>
-        <div><label>开户状态</label><span>{{ lb(accountMap, store.accountStatus) }}</span></div>
-        <div><label>当前交易方式</label><span>{{ lb(tradeMap, store.tradeMethod) }}</span></div>
+        <div><label>{{ t('kcg.storeMgmt.credit.customerCompany') }}</label><b>{{ store.companyName || '-' }}</b></div>
+        <div><label>{{ t('kcg.storeMgmt.credit.applicableStore') }}</label><b>{{ store.storeName }}</b></div>
+        <div><label>{{ t('kcg.storeMgmt.credit.onboardingStatus') }}</label><span>{{ lb(accountMap, store.accountStatus) }}</span></div>
+        <div><label>{{ t('kcg.storeMgmt.credit.currentTradeMethod') }}</label><span>{{ lb(tradeMap, store.tradeMethod) }}</span></div>
       </div>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">申请额度与账期</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.credit.limitAndTerms') }}</div>
       <a-row :gutter="16">
-        <a-col :span="6"><a-form-item label="申请额度 / USD"><a-input-number v-model:value="form.applyLimit" :min="0" style="width: 100%" /></a-form-item></a-col>
-        <a-col :span="6"><a-form-item label="申请账期"><a-input v-model:value="form.applyTerm" placeholder="Net 30" /></a-form-item></a-col>
-        <a-col :span="6"><a-form-item label="预计月采购额"><a-input-number v-model:value="form.estMonthly" :min="0" style="width: 100%" /></a-form-item></a-col>
-        <a-col :span="24"><a-form-item label="申请原因"><a-textarea v-model:value="form.reason" :rows="3" /></a-form-item></a-col>
+        <a-col :span="6"><a-form-item :label="t('kcg.storeMgmt.credit.applyLimit')"><a-input-number v-model:value="form.applyLimit" :min="0" style="width: 100%" /></a-form-item></a-col>
+        <a-col :span="6"><a-form-item :label="t('kcg.storeMgmt.credit.applyTerm')"><a-input v-model:value="form.applyTerm" placeholder="Net 30" /></a-form-item></a-col>
+        <a-col :span="6"><a-form-item :label="t('kcg.storeMgmt.credit.estimatedMonthlyPurchase')"><a-input-number v-model:value="form.estMonthly" :min="0" style="width: 100%" /></a-form-item></a-col>
+        <a-col :span="24"><a-form-item :label="t('kcg.storeMgmt.credit.reason')"><a-textarea v-model:value="form.reason" :rows="3" /></a-form-item></a-col>
       </a-row>
     </div>
 
     <div class="vx-card">
       <div class="vx-section-title">
-        资信参考
-        <a class="vx-link" style="margin-left: 12px" @click="addRef">+ 添加</a>
+        {{ t('kcg.storeMgmt.credit.referenceInfo') }}
+        <a class="vx-link" style="margin-left: 12px" @click="addRef">+ {{ t('kcg.storeMgmt.credit.add') }}</a>
       </div>
       <div v-for="(r, i) in tradeRefs" :key="i" class="ref-row">
-        <a-input v-model:value="r.companyName" placeholder="公司" />
-        <a-input v-model:value="r.contactName" placeholder="联系人" />
-        <a-input v-model:value="r.phone" placeholder="电话" />
-        <a-input v-model:value="r.email" placeholder="邮箱" />
-        <a-input v-model:value="r.coopYears" placeholder="合作年限" />
-        <a class="vx-link" @click="removeRef(i)">删除</a>
+        <a-input v-model:value="r.companyName" :placeholder="t('kcg.storeMgmt.credit.company')" />
+        <a-input v-model:value="r.contactName" :placeholder="t('kcg.storeMgmt.credit.contact')" />
+        <a-input v-model:value="r.phone" :placeholder="t('kcg.storeMgmt.credit.phone')" />
+        <a-input v-model:value="r.email" :placeholder="t('kcg.storeMgmt.credit.email')" />
+        <a-input v-model:value="r.coopYears" :placeholder="t('kcg.storeMgmt.credit.cooperationYears')" />
+        <a class="vx-link" @click="removeRef(i)">{{ t('kcg.storeMgmt.credit.delete') }}</a>
       </div>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">补充资料与授权</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.credit.supportingDocuments') }}</div>
       <a-row :gutter="16">
-        <a-col :span="8"><a-form-item label="信用申请表附件"><a-input v-model:value="form.attCreditForm" placeholder="CreditApplication.pdf" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="银行资料"><a-input v-model:value="form.bankInfo" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="签署授权"><a-checkbox v-model:checked="form.signedAuth">确认信用销售条款</a-checkbox></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.credit.creditApplicationAttachment')"><a-input v-model:value="form.attCreditForm" placeholder="CreditApplication.pdf" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.credit.bankInfo')"><a-input v-model:value="form.bankInfo" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.credit.authorization')"><a-checkbox v-model:checked="form.signedAuth">{{ t('kcg.storeMgmt.credit.confirmCreditSalesTerms') }}</a-checkbox></a-form-item></a-col>
       </a-row>
-      <div class="vx-tip">未提交或未通过授信不影响门店以预付款方式交易。</div>
+      <div class="vx-tip">{{ t('kcg.storeMgmt.credit.prepaymentNotice') }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.vx-page{--vx-primary:#8b7cf6;--vx-primary-soft:#ede9fe;--vx-border:#e8e0ff;min-height:100%;padding:16px 20px 28px;background:linear-gradient(180deg,#f7f5ff,#faf8ff);color:#4b4664}
+.vx-page{--vx-primary:#8b7cf6;--vx-primary-soft:#ede9fe;--vx-border:#e8e0ff;box-sizing:border-box;min-height:100%;height:auto;overflow:visible;padding:16px 20px 28px;background:linear-gradient(180deg,#f7f5ff,#faf8ff);color:#4b4664;-webkit-overflow-scrolling:touch}
 .vx-head{display:flex;justify-content:flex-end;gap:12px;margin-bottom:14px}
 .vx-actions{display:flex;gap:8px}.vx-card{background:#fff;border:1px solid var(--vx-border);border-radius:12px;padding:16px 18px;margin-bottom:12px}
 .vx-section-title{font-weight:600;margin-bottom:12px}.vx-primary{background:var(--vx-primary)!important;border-color:var(--vx-primary)!important}

@@ -14,22 +14,27 @@ import {
   exportTemplate,
   getClueOrders,
   getList,
+  getRecycleCapabilities,
   getStoreOrders,
   getSupplierOptions,
   getSupplierQuotes,
   importData,
+  moveToRecycleBin,
+  restoreFromRecycleBin,
   syncCluePool,
 } from '#/api/kcg/productCenter';
 import Form from './Form.vue';
 import Detail from './Detail.vue';
 import VxSelect from './VxSelect.vue';
 import KcgListPager from '../_shared/KcgListPager.vue';
+import KcgLazyImg from '../_shared/KcgLazyImg.vue';
 import {
   BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
   CLUE_SYNC_OPTIONS,
   INGREDIENT_STATUS_OPTIONS,
   KCG_DICT_CODES,
+  PRODUCT_AUDIT_STATUS_OPTIONS,
   PRODUCT_STATUS_OPTIONS,
   STOCK_LOCATION_OPTIONS,
   SUPPLIER_DOC_STATUS_OPTIONS,
@@ -46,16 +51,25 @@ defineOptions({ name: 'KcgProductCenter' });
 const route = useRoute();
 const router = useRouter();
 const { createMessage, createConfirm } = useMessage();
-const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
+const { btn } = useKcgBtnAuth([
+  'btn_remove',
+  'btn_batchRemove',
+  'btn_submitAudit',
+  'btn_audit',
+  'btn_submitSupplierAudit',
+  'btn_auditSupplier',
+]);
 
 const loading = ref(false);
 const list = ref<any[]>([]);
 const total = ref(0);
 const selectedRowKeys = ref<string[]>([]);
 const activeTab = ref('all');
+const canPermanentDelete = ref(false);
+const canBatchPermanentDelete = ref(false);
 
 /**
- * 顶部标签：状态维度（全部/已启用/已停用）与需求池同步维度（已同步/未同步）互斥切换。
+  * 顶部标签：状态维度（全部/已启用/已停用）与补货商品库同步维度（已同步/未同步）互斥切换。
  * 每个标签自带维度参数，切到哪个维度就只下发该维度的条件。
  */
 const TABS = [
@@ -65,9 +79,10 @@ const TABS = [
   { key: 'disabled', label: '已停用', dim: 'status' },
   { key: 'clueSynced', label: '已同步', dim: 'clue' },
   { key: 'clueUnsynced', label: '未同步', dim: 'clue' },
+  { key: 'recycle', label: '回收站', dim: 'recycle' },
 ] as const;
 const counts = reactive<Record<string, number>>({
-  all: 0, enabled: 0, disabled: 0, clueSynced: 0, clueUnsynced: 0,
+  all: 0, enabled: 0, disabled: 0, clueSynced: 0, clueUnsynced: 0, recycle: 0,
 });
 
 const brandOptions = ref<DictOption[]>(withStyleFallback(BRAND_OPTIONS));
@@ -154,6 +169,8 @@ const query = reactive({
   ingredient: undefined as string | undefined,
   supplierDocStatus: undefined as string | undefined,
   status: undefined as string | undefined,
+  productAuditStatus: undefined as string | undefined,
+  supplierAuditStatus: undefined as string | undefined,
   clue: undefined as string | undefined,
   stockLocation: undefined as string | undefined,
   currentPage: 1,
@@ -217,7 +234,9 @@ const columns = [
     title: '状态',
     children: [
       { title: '商品状态', key: 'productStatus', width: 100 },
-      { title: '需求池', key: 'clueSyncStatus', width: 100 },
+      { title: '供应商审核', key: 'supplierAuditStatus', width: 110 },
+      { title: '内部审核', key: 'productAuditStatus', width: 100 },
+      { title: '补货商品库', key: 'clueSyncStatus', width: 120 },
     ],
   },
   { title: '操作', key: 'action', width: 140, fixed: 'right' as const },
@@ -266,6 +285,10 @@ function thumbStyle(name?: string) {
   ];
   const code = String(name || '?').charCodeAt(0) || 0;
   return palettes[code % palettes.length];
+}
+/** 列表只取缩略图地址，避免每行重复解析并抢占带宽 */
+function rowThumb(record: Recordable) {
+  return firstImageUrl(record.productImages || record.mainImage);
 }
 function fmtWeight(r: any) {
   const n = r.netWeight ?? '-';
@@ -335,6 +358,18 @@ async function loadSupplierOptions() {
   }
 }
 
+async function loadRecycleCapabilities() {
+  try {
+    const res: any = await getRecycleCapabilities();
+    const capabilities = res?.data || res || {};
+    canPermanentDelete.value = Boolean(capabilities.canPermanentDelete);
+    canBatchPermanentDelete.value = Boolean(capabilities.canBatchPermanentDelete);
+  } catch {
+    canPermanentDelete.value = false;
+    canBatchPermanentDelete.value = false;
+  }
+}
+
 function baseParams() {
   return {
     keyword: query.keyword || undefined,
@@ -345,6 +380,8 @@ function baseParams() {
     ingredient: query.ingredient || undefined,
     unifiedIngredientStatus: query.ingredient || undefined,
     supplierDocStatus: query.supplierDocStatus || undefined,
+    productAuditStatus: query.productAuditStatus || undefined,
+    supplierAuditStatus: query.supplierAuditStatus || undefined,
     clue: query.clue || undefined,
     stockLocation: query.stockLocation || undefined,
     currentPage: query.currentPage,
@@ -357,10 +394,13 @@ function baseParams() {
  * 状态标签沿用商品状态字段；同步标签走后端 clue 参数（未同步由后端一并匹配 NULL）。
  */
 function tabParams(key: string) {
+  if (key === 'recycle') {
+    return { status: undefined, productStatus: undefined, clue: undefined, recycleStatus: 1 };
+  }
   if (key === 'clueSynced') return { status: undefined, productStatus: undefined, clue: '1' };
   if (key === 'clueUnsynced') return { status: undefined, productStatus: undefined, clue: '0' };
   const status = key === 'all' ? undefined : key;
-  return { status, productStatus: status, clue: undefined };
+  return { status, productStatus: status, clue: undefined, recycleStatus: 0 };
 }
 
 async function loadCounts() {
@@ -417,6 +457,8 @@ function onReset() {
   query.ingredient = undefined;
   query.supplierDocStatus = undefined;
   query.status = undefined;
+  query.productAuditStatus = undefined;
+  query.supplierAuditStatus = undefined;
   query.clue = undefined;
   query.stockLocation = undefined;
   onSearch();
@@ -431,12 +473,13 @@ function onDetail(row: any) { openDetailPopup(true, { id: pickId(row), record: {
 function onDelete(row: any) {
   createConfirm({
     iconType: 'warning',
-    title: '删除商品',
-    content: `确认删除「${row.productName || row.skuCode || pickId(row)}」吗？删除后不可恢复。`,
+    title: '放回回收站',
+    content: `确认将「${row.productName || row.skuCode || pickId(row)}」放回回收站吗？之后可以恢复。`,
     onOk: async () => {
       const id = pickId(row);
-      if (id) await del(id);
-      createMessage.success('已删除');
+      if (id) await moveToRecycleBin([id]);
+      selectedRowKeys.value = [];
+      createMessage.success('已放入回收站');
       loadData();
     },
   });
@@ -445,12 +488,57 @@ function onBatchDelete() {
   if (!selectedRowKeys.value.length) return createMessage.warning('请先勾选商品');
   createConfirm({
     iconType: 'warning',
-    title: '批量删除',
-    content: `确认删除选中的 ${selectedRowKeys.value.length} 件商品吗？`,
+    title: '批量放回回收站',
+    content: `确认将选中的 ${selectedRowKeys.value.length} 件商品放回回收站吗？之后可以恢复。`,
     onOk: async () => {
-      await batchDelete(selectedRowKeys.value);
+      await moveToRecycleBin([...selectedRowKeys.value]);
       selectedRowKeys.value = [];
-      createMessage.success('已删除');
+      createMessage.success('已放入回收站');
+      loadData();
+    },
+  });
+}
+function onRestore(row: any) {
+  const id = pickId(row);
+  if (!id) return;
+  createConfirm({
+    iconType: 'warning',
+    title: '恢复商品',
+    content: `确认将「${row.productName || row.skuCode || id}」恢复到商品库吗？`,
+    onOk: async () => {
+      await restoreFromRecycleBin([id]);
+      selectedRowKeys.value = [];
+      createMessage.success('商品已恢复');
+      loadData();
+    },
+  });
+}
+function onBatchRestore() {
+  if (!selectedRowKeys.value.length) return createMessage.warning('请先勾选商品');
+  createConfirm({
+    iconType: 'warning',
+    title: '批量恢复',
+    content: `确认恢复选中的 ${selectedRowKeys.value.length} 件商品吗？`,
+    onOk: async () => {
+      await restoreFromRecycleBin([...selectedRowKeys.value]);
+      selectedRowKeys.value = [];
+      createMessage.success('商品已恢复');
+      loadData();
+    },
+  });
+}
+function onPermanentDelete(row?: any) {
+  const ids = row ? [pickId(row)].filter(Boolean) : [...selectedRowKeys.value];
+  if (!ids.length) return createMessage.warning('请先勾选商品');
+  createConfirm({
+    iconType: 'warning',
+    title: '永久删除商品',
+    content: `确认永久删除选中的 ${ids.length} 件商品吗？此操作不可恢复。`,
+    onOk: async () => {
+      if (row) await del(ids[0]);
+      else await batchDelete(ids);
+      selectedRowKeys.value = [];
+      createMessage.success('商品已永久删除');
       loadData();
     },
   });
@@ -460,7 +548,7 @@ async function onSyncClue() {
   try {
     const r: any = await syncCluePool(selectedRowKeys.value);
     const data = r?.data || r || {};
-    const msg = data.message || r?.msg || '已同步需求池';
+    const msg = data.message || r?.msg || '已同步补货商品库';
     const fails = data.fail || [];
     if (fails.length) {
       createMessage.warning(
@@ -472,7 +560,7 @@ async function onSyncClue() {
     selectedRowKeys.value = [];
     loadData();
   } catch (e: any) {
-    createMessage.error(e?.message || '同步需求池失败');
+    createMessage.error(e?.message || '同步补货商品库失败');
   }
 }
 
@@ -567,7 +655,6 @@ async function openBizList(type: 'quotes' | 'clue' | 'store', record: any) {
   if (!id) return;
   bizModal.type = type;
   bizModal.productName = record.productName || record.skuCode || id;
-  bizModal.title = type === 'quotes' ? '各家供应商报价' : type === 'clue' ? '相关需求单' : '相关门店订单';
   bizModal.rows = [];
   bizModal.loading = true;
   openBizModal(true);
@@ -603,6 +690,7 @@ function tryOpenEditFromRoute() {
 onMounted(() => {
   loadFilterDicts();
   loadSupplierOptions();
+  loadRecycleCapabilities();
   loadData();
   tryOpenEditFromRoute();
 });
@@ -611,8 +699,8 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 </script>
 
 <template>
-  <div class="kcg-page" :class="{ 'kcg-has-popup': popupOpen }">
-    <div v-show="!popupOpen" class="kcg-list-layer">
+  <div class="kingcmaioa-content-wrapper kcg-page" :class="{ 'kcg-has-popup': popupOpen }">
+    <div v-show="!popupOpen" class="kingcmaioa-content-wrapper-center kcg-list-layer">
     <div class="kcg-card kcg-toolbar">
       <div class="kcg-f">
         <label>关键词</label>
@@ -636,7 +724,9 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
       <div class="kcg-f"><label>统一配料</label><VxSelect v-model="query.ingredient" placeholder="全部状态" :options="ingredientOptions" allow-clear /></div>
       <div class="kcg-f"><label>供应商资料</label><VxSelect v-model="query.supplierDocStatus" placeholder="全部状态" :options="supplierDocOptions" allow-clear /></div>
       <div class="kcg-f"><label>商品状态</label><VxSelect v-model="query.status" placeholder="全部状态" :options="statusOptions" allow-clear /></div>
-      <div class="kcg-f"><label>需求池</label><VxSelect v-model="query.clue" placeholder="全部状态" :options="clueOptions" allow-clear /></div>
+      <div class="kcg-f"><label>供应商审核</label><VxSelect v-model="query.supplierAuditStatus" placeholder="全部状态" :options="PRODUCT_AUDIT_STATUS_OPTIONS" allow-clear /></div>
+      <div class="kcg-f"><label>内部审核</label><VxSelect v-model="query.productAuditStatus" placeholder="全部状态" :options="PRODUCT_AUDIT_STATUS_OPTIONS" allow-clear /></div>
+      <div class="kcg-f"><label>补货商品库</label><VxSelect v-model="query.clue" placeholder="全部状态" :options="clueOptions" allow-clear /></div>
       <div class="kcg-f"><label>库存位置</label><VxSelect v-model="query.stockLocation" placeholder="全部位置" :options="stockLocationOptions" allow-clear /></div>
       <div class="kcg-actions">
         <a-button type="primary" @click="onSearch">查询</a-button>
@@ -651,20 +741,33 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           :key="t.key"
           class="kcg-tab"
           :class="{ active: activeTab === t.key }"
-          @click="activeTab = t.key; onSearch();"
+          @click="activeTab = t.key; selectedRowKeys = []; onSearch();"
         >
           {{ t.label }}（{{ counts[t.key] ?? 0 }}）
         </button>
       </div>
       <div class="kcg-actions head">
-        <a-button type="primary" :disabled="!selectedRowKeys.length" @click="onBatchLink">批量关联供应商</a-button>
-        <a-button :disabled="!selectedRowKeys.length" @click="onSyncClue">同步需求池</a-button>
-        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
-        <a-button @click="onImportClick">⇧ 导入</a-button>
-        <a-button @click="onDownloadTemplate">模板</a-button>
-        <a-button @click="onExport">⇩ 导出</a-button>
-        <a-button type="primary" @click="onAdd">＋ 新建商品</a-button>
-        <input ref="importInput" type="file" accept=".csv,text/csv" style="display:none" @change="onImportFile" />
+        <a-button v-if="activeTab !== 'recycle'" type="primary" :disabled="!selectedRowKeys.length" @click="onBatchLink">批量关联供应商</a-button>
+        <a-button v-if="activeTab !== 'recycle'" :disabled="!selectedRowKeys.length" @click="onSyncClue">同步补货商品库</a-button>
+        <a-button
+          v-if="activeTab === 'recycle'"
+          :disabled="!selectedRowKeys.length"
+          @click="onBatchRestore"
+        >批量恢复</a-button>
+        <a-button v-else danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量放回回收站</a-button>
+        <a-button
+          v-if="activeTab === 'recycle' && canBatchPermanentDelete && btn('btn_batchRemove')"
+          danger
+          :disabled="!selectedRowKeys.length"
+          @click="onPermanentDelete()"
+        >永久删除</a-button>
+        <template v-if="activeTab !== 'recycle'">
+          <a-button @click="onImportClick">⇧ 导入</a-button>
+          <a-button @click="onDownloadTemplate">模板</a-button>
+          <a-button @click="onExport">⇩ 导出</a-button>
+          <a-button type="primary" @click="onAdd">＋ 新建商品</a-button>
+          <input ref="importInput" type="file" accept=".csv,text/csv" style="display:none" @change="onImportFile" />
+        </template>
       </div>
     </div>
 
@@ -674,6 +777,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
         <div class="right">已选 {{ selectedRowKeys.length }} 件商品</div>
       </div>
 
+      <div class="kcg-table-scroll">
       <a-table
         class="kcg-list-table"
         :columns="columns"
@@ -691,8 +795,8 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
             <span class="gray">{{ rowIndex(index) }}</span>
           </template>
           <template v-else-if="column.key === 'thumb'">
-            <div class="kcg-thumb" :style="firstImageUrl(record.productImages || record.mainImage) ? undefined : thumbStyle(record.productName)">
-              <img v-if="firstImageUrl(record.productImages || record.mainImage)" :src="firstImageUrl(record.productImages || record.mainImage)" alt="" />
+            <div class="kcg-thumb" :style="rowThumb(record) ? undefined : thumbStyle(record.productName)">
+              <KcgLazyImg v-if="rowThumb(record)" :src="rowThumb(record)" alt="" />
               <span v-else>{{ (record.productName || '?').slice(0, 1) }}</span>
             </div>
           </template>
@@ -751,6 +855,16 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
               {{ labelOf(PRODUCT_STATUS_OPTIONS, record.productStatus || 'enabled') || labelOf(statusOptions, record.productStatus || 'enabled') }}
             </span>
           </template>
+          <template v-else-if="column.key === 'supplierAuditStatus'">
+            <span class="kcg-tag" :style="tagOf(PRODUCT_AUDIT_STATUS_OPTIONS, record.supplierAuditStatus || 'draft')">
+              {{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, record.supplierAuditStatus || 'draft') }}
+            </span>
+          </template>
+          <template v-else-if="column.key === 'productAuditStatus'">
+            <span class="kcg-tag" :style="tagOf(PRODUCT_AUDIT_STATUS_OPTIONS, record.productAuditStatus || 'draft')">
+              {{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, record.productAuditStatus || 'draft') }}
+            </span>
+          </template>
           <template v-else-if="column.key === 'clueSyncStatus'">
             <span class="kcg-tag" :style="clueTag(record.clueSyncStatus)">
               {{ record.clueSyncStatus ? '已同步' : '未同步' }}
@@ -758,13 +872,20 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="kcg-actions wrap">
-              <a class="kcg-link" @click="onDetail(record)">详情</a>
-              <a class="kcg-link" @click="onEdit(record)">编辑</a>
-              <a v-if="btn('btn_remove')" class="kcg-danger" @click="onDelete(record)">删除</a>
+              <template v-if="activeTab === 'recycle'">
+                <a class="kcg-link" @click="onRestore(record)">恢复</a>
+                <a v-if="canPermanentDelete && btn('btn_remove')" class="kcg-danger" @click="onPermanentDelete(record)">永久删除</a>
+              </template>
+              <template v-else>
+                <a class="kcg-link" @click="onDetail(record)">详情</a>
+                <a class="kcg-link" @click="onEdit(record)">编辑</a>
+                <a class="kcg-danger" @click="onDelete(record)">放回回收站</a>
+              </template>
             </div>
           </template>
         </template>
       </a-table>
+      </div>
 
       <KcgListPager
         v-model:current="query.currentPage"
@@ -776,7 +897,12 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
     </div>
 
     <Form @register="registerForm" @reload="loadData" @open-change="onFormOpenChange" @dup="onDupProduct" />
-    <Detail @register="registerDetail" @edit="(id: string) => openFormPopup(true, { id })" @open-change="onDetailOpenChange" />
+    <Detail
+      @register="registerDetail"
+      @edit="(id: string) => openFormPopup(true, { id })"
+      @open-change="onDetailOpenChange"
+      @audited="loadData"
+    />
 
     <BasicModal
       @register="registerLinkModal"
@@ -813,7 +939,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 
     <BasicModal
       @register="registerBizModal"
-      :title="`${bizModal.title} · ${bizModal.productName}`"
+      :title="`${bizModal.type === 'quotes' ? '各家供应商报价' : bizModal.type === 'clue' ? '相关需求单' : '相关门店订单'} · ${bizModal.productName}`"
       :width="860"
       :centered="true"
       :footer="null"
@@ -847,9 +973,24 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 
 <style scoped lang="scss">
 @import './helper/vx-select.scss';
-.kcg-page { position: relative; padding: 18px 20px 30px; background: #f4f2fb; min-height: 100%; }
-.kcg-page.kcg-has-popup { height: 100%; min-height: calc(100vh - 120px); max-height: 100%; overflow: hidden; padding: 0; background: #f4f2fb; }
-.kcg-list-layer { min-height: 100%; }
+.kcg-page {
+  /* 叠 kingcmaioa-content-wrapper：保证首次进入就有确定高度，表格区可滚动 */
+  flex-direction: column;
+  padding: 18px 20px 12px;
+  background: #f4f2fb !important;
+  box-sizing: border-box;
+  gap: 0;
+}
+.kcg-page.kcg-has-popup { padding: 0; background: #f4f2fb !important; }
+.kcg-list-layer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: transparent !important;
+  height: 100%;
+}
 /* 筛选项固定两行：5 列 × 2 行，所有输入框等宽，末格放查询按钮 */
 .kcg-toolbar {
   display: grid;
@@ -858,6 +999,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
   gap: 12px;
   padding: 14px 18px;
   margin-bottom: 12px;
+  flex-shrink: 0;
 }
 .kcg-toolbar .kcg-f { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .kcg-toolbar .kcg-f :deep(.ant-input-affix-wrapper),
@@ -878,14 +1020,30 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
   .kcg-toolbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .kcg-card { background: #fff; border: 1px solid #e3ddf7; border-radius: 10px; }
-.kcg-tabs { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin-bottom: 12px; overflow: hidden; }
+.kcg-tabs { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; margin-bottom: 12px; overflow: hidden; flex-shrink: 0; }
 .kcg-tab-list { display: flex; align-items: center; gap: 6px; overflow-x: auto; flex: 1 1 auto; min-width: 0; padding-top: 2px; }
 .kcg-tabs .kcg-actions.head { margin-left: auto; flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: 8px; max-width: 68%; }
 .kcg-tabs .kcg-actions.head :deep(.ant-btn) { flex: 0 0 auto; }
 .kcg-tab { height: 50px; border: 0; background: transparent; padding: 0 16px; color: #42546c; font-weight: 600; font-size: 14px; border-bottom: 3px solid transparent; cursor: pointer; white-space: nowrap; }
 .kcg-tab.active { color: #6d5ef0; border-bottom-color: #6d5ef0; }
-.kcg-table-card { padding: 14px; }
-.kcg-tbl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.kcg-table-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px;
+  overflow: hidden;
+}
+.kcg-tbl-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; flex-shrink: 0; }
+.kcg-table-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.kcg-table-card > :deep(.kcg-pager) {
+  flex-shrink: 0;
+}
 .kcg-tbl-head .left { display: flex; align-items: baseline; gap: 10px; }
 .kcg-tbl-head b { font-size: 15px; color: #2f2b3d; }
 .kcg-tbl-head .gray, .gray { color: #a5a3b8; font-size: 12px; }
@@ -957,38 +1115,8 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
 .ant-pagination-item-active { border-color: #6d5ef0; }
 .ant-pagination-item-active a { color: #6d5ef0; }
 
-/* sticky pager shell (aligned with customerCenter) */
-.kcg-page {
-  display: flex !important;
-  flex-direction: column;
-  height: 100% !important;
-  min-height: 0 !important;
-  overflow: hidden !important;
-  box-sizing: border-box;
-  padding-bottom: 12px !important;
-}
-.kcg-page > .kcg-list-layer {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.kcg-page .kcg-table-card {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden !important;
-}
-.kcg-page .kcg-table-card > :deep(.ant-spin-nested-loading),
-.kcg-page .kcg-table-card > :deep(.ant-table-wrapper) {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-}
+/* sticky pager: ensure pager stays visible while table body scrolls */
 .kcg-page .kcg-table-card > .kcg-pager {
   flex-shrink: 0;
 }
-
 </style>

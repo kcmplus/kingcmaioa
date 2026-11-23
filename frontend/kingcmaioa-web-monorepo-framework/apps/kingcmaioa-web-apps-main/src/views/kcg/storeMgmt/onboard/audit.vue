@@ -34,19 +34,19 @@ async function doAudit(action: 'approve' | 'reject' | 'return') {
   try {
     await auditOnboard({ id: info.value.id, action, auditOpinion: form.auditOpinion });
     createMessage.success(action === 'approve'
-      ? '已审核通过'
+      ? '????????'
       : action === 'reject'
-        ? '已拒绝，申请已回退为草稿（数据保留）'
-        : '已退回，申请已回退为草稿（数据保留）');
+        ? '??????????????????��????????'
+        : '??????????????????��????????');
     router.push('/kcg/storeMgmt/onboard/index');
   } catch (e: any) {
-    createMessage.error(e?.message || '审核失败');
+    createMessage.error(e?.message || '??????');
   } finally {
     submitting.value = false;
   }
 }
 
-/* ---------------- 展示辅助 ---------------- */
+/* ---------------- ?????? ---------------- */
 
 function tone(value?: string): { bg: string; fg: string } {
   if (value === 'approved') return { bg: '#e7f7ee', fg: '#1f9d57' };
@@ -58,48 +58,48 @@ function tone(value?: string): { bg: string; fg: string } {
 
 const statusTone = computed(() => tone(info.value.status));
 
-/** 顶部摘要指标 */
+/** ????????? */
 const metrics = computed(() => [
-  { l: '申请状态', v: lb(applyStatusMap, info.value.status), s: statusTone.value },
-  { l: '申请门店', v: info.value.storeName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '法定公司名称', v: info.value.legalName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请人', v: info.value.applicant || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请时间', v: info.value.applyTime || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: lb(applyStatusMap, info.value.status), s: statusTone.value },
+  { l: '???????', v: info.value.storeName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '???????????', v: info.value.legalName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: info.value.applicant || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '???????', v: info.value.applyTime || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
 ]);
 
-/** 按业务语义分组展示，长地址单独整行 */
+/** ????????????????????????????? */
 const groups = computed(() => [
   {
-    t: '公司与主体',
+    t: '?????????',
     items: [
-      { l: '法定公司名称', v: info.value.legalName },
-      { l: 'DBA / 营业名称', v: info.value.dbaName },
-      { l: '公司类型', v: info.value.companyType },
-      { l: 'EIN / 税号', v: info.value.ein, mono: true },
+      { l: '???????????', v: info.value.legalName },
+      { l: 'DBA / ??????', v: info.value.dbaName },
+      { l: '???????', v: info.value.companyType },
+      { l: 'EIN / ???', v: info.value.ein, mono: true },
     ],
   },
   {
-    t: '账单信息',
+    t: '??????',
     items: [
-      { l: '注册地址', v: info.value.regAddress, wide: true },
-      { l: 'Bill To 账单地址', v: info.value.billAddress, wide: true },
+      { l: '?????', v: info.value.regAddress, wide: true },
+      { l: 'Bill To ??????', v: info.value.billAddress, wide: true },
     ],
   },
   {
-    t: '交付与联系人',
+    t: '???????????',
     items: [
-      { l: '门店名称', v: info.value.storeName },
-      { l: '门店编号', v: info.value.storeNo, mono: true },
-      { l: 'AP 账单联系人', v: info.value.apName },
-      { l: 'AP 邮箱', v: info.value.apEmail },
-      { l: 'Ship To 收货地址', v: info.value.shipAddress, wide: true },
+      { l: '???????', v: info.value.storeName },
+      { l: '?????', v: info.value.storeNo, mono: true },
+      { l: 'AP ????????', v: info.value.apName },
+      { l: 'AP ????', v: info.value.apEmail },
+      { l: 'Ship To ??????', v: info.value.shipAddress, wide: true },
     ],
   },
   {
-    t: '证明附件',
+    t: '???????',
     items: [
-      { l: '公司注册证明', v: info.value.attCompanyCert },
-      { l: '税号证明', v: info.value.attEinCert },
+      { l: '?????????', v: info.value.attCompanyCert },
+      { l: '??????', v: info.value.attEinCert },
       { l: 'Resale Certificate', v: info.value.attResaleCert },
     ],
   },
@@ -113,7 +113,7 @@ function safeJson(v: string) {
   try {
     const a = JSON.parse(v);
     if (Array.isArray(a) && a[0]?.name) return a[0].name;
-  } catch { /* 原文 */ }
+  } catch { /* ??? */ }
   return v;
 }
 
@@ -124,22 +124,22 @@ onMounted(load);
   <div class="oa-page" v-loading="loading">
     <div class="oa-head">
       <div class="oa-head-left">
-        <span class="oa-back" @click="router.push('/kcg/storeMgmt/onboard/index')">← 返回开户列表</span>
-        <h1 class="oa-title">开户申请审核</h1>
+        <span class="oa-back" @click="router.push('/kcg/storeMgmt/onboard/index')">?? ????????��?</span>
+        <h1 class="oa-title">???????????</h1>
         <div class="oa-sub">
           <span class="oa-chip" :style="{ background: statusTone.bg, color: statusTone.fg }">
             {{ lb(applyStatusMap, info.status) }}
           </span>
-          <span class="oa-chip plain">{{ info.applyNo || '无申请编号' }}</span>
+          <span class="oa-chip plain">{{ info.applyNo || '????????' }}</span>
         </div>
       </div>
       <div v-if="info.status === 'pending'" class="oa-actions">
-        <a-button :loading="submitting" @click="doAudit('return')">退回补充</a-button>
-        <a-button danger :loading="submitting" @click="doAudit('reject')">拒绝</a-button>
-        <a-button type="primary" class="ok" :loading="submitting" @click="doAudit('approve')">审核通过</a-button>
+        <a-button :loading="submitting" @click="doAudit('return')">??????</a-button>
+        <a-button danger :loading="submitting" @click="doAudit('reject')">???</a-button>
+        <a-button type="primary" class="ok" :loading="submitting" @click="doAudit('approve')">??????</a-button>
       </div>
       <div v-else class="oa-actions">
-        <a-button @click="router.push(`/kcg/storeMgmt/onboard/detail?id=${info.id}`)">详情</a-button>
+        <a-button @click="router.push(`/kcg/storeMgmt/onboard/detail?id=${info.id}`)">????</a-button>
       </div>
     </div>
 
@@ -152,8 +152,8 @@ onMounted(load);
 
     <div class="oa-card">
       <div class="oa-card-head">
-        <div class="oa-card-title">申请资料</div>
-        <div class="oa-card-sub">只读展示，请核对信息后在下方给出审批结论</div>
+        <div class="oa-card-title">????????</div>
+        <div class="oa-card-sub">???????????????????��?????????????</div>
       </div>
 
       <div class="oa-groups">
@@ -171,14 +171,14 @@ onMounted(load);
 
     <div class="oa-card">
       <div class="oa-card-head">
-        <div class="oa-card-title">审批处理</div>
-        <div class="oa-card-sub">审核意见将随申请记录一并留存</div>
+        <div class="oa-card-title">????????</div>
+        <div class="oa-card-sub">??????????????????????</div>
       </div>
-      <a-textarea v-model:value="form.auditOpinion" :rows="4" placeholder="请填写审核意见，例如：资料齐全，予以通过 / 缺少 EIN 证明，请补充" />
+      <a-textarea v-model:value="form.auditOpinion" :rows="4" placeholder="????��???????????��???????????????? / ??? EIN ?????????" />
       <div class="oa-tip">
-        <b>通过后：</b>开户状态 = 已开户，交易方式 = 预付款；授信状态仍为「未申请」，如需 Net 账期请另行提交授信申请。
+        <b>?????</b>?????? = ????????????? = ????????????????��?????????? Net ????????????????????
       </div>
-      <div class="oa-tip warn"><b>退回 / 拒绝后：</b>申请回退为草稿，已填写数据保留，申请人可修改后重新提交。</div>
+      <div class="oa-tip warn"><b>??? / ?????</b>??????????��????��???????????????????????????</div>
     </div>
   </div>
 </template>
@@ -188,10 +188,14 @@ onMounted(load);
   --oa-primary: #8b7cf6;
   --oa-primary-dark: #6d5ae6;
   --oa-border: #e8e0ff;
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 18px 20px 28px;
   background: linear-gradient(180deg, #f7f5ff 0%, #faf8ff 100%);
   color: #4b4664;
+  -webkit-overflow-scrolling: touch;
 }
 
 .oa-head {

@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed } from 'vue';
 import { Pagination } from 'ant-design-vue';
+import { useI18n } from '@vben/locales';
 
 defineOptions({ name: 'KcgListPager' });
 
@@ -22,21 +23,22 @@ const emit = defineEmits<{
   'update:pageSize': [size: number];
   change: [page: number, pageSize: number];
 }>();
+const { t } = useI18n();
 
 const PAGE_SIZE_OPTIONS = ['7', '10', '20', '50'];
 
 const rangeText = computed(() => {
   const total = Number(props.total) || 0;
-  if (!total) return '显示 0 条';
+  if (!total) return t('kcg.pagination.rangeEmpty');
   const page = Number(props.current) || 1;
   const size = Number(props.pageSize) || 10;
   const start = (page - 1) * size + 1;
   const end = Math.min(page * size, total);
-  return `显示 ${start} 至 ${end} 条（共 ${total} 条条目）`;
+  return t('kcg.pagination.range', { start, end, total });
 });
 
-function showTotalText(t: number) {
-  return `共 ${t} 条`;
+function showTotalText(total: number) {
+  return t('kcg.pagination.total', { total });
 }
 
 function onChange(page: number, size: number) {

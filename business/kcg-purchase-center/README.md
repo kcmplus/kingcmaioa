@@ -38,9 +38,10 @@ business/kcg-purchase-center/
    - `sql/alter_purchase_full_fields.sql`
    - `sql/create_purchase_child_tables.sql`
    - **`sql/publish_purchase_menu_form_callback.sql`**（把菜单从零代码 type=3 改为自定义页 type=2）
-2. 编译并重启后端（example 模块含 `KcgPurchaseController`）
+   - 销售线索（今日）：`sql/create_sales_lead_table.sql` + `sql/publish_sales_lead_menu.sql`
+2. 编译并重启后端（example 模块含 `KcgPurchaseController` / `KcgSalesLeadController`）
 3. 前端刷新 / 重新登录
-4. 验证菜单「采购管理 → 采购订单」打开的是自定义列表页（不是零代码表单）
+4. 验证菜单「采购管理 → 采购订单」打开的是自定义列表页（不是零代码表单）；「采购管理 → 销售线索」可新建 `SL-` 单号线索
 
 ## 主要接口
 

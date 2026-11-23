@@ -19,7 +19,7 @@ const form = reactive({
   approvedTerm: 'Net 30',
   effectiveDate: '',
   expireDate: '',
-  overLimitHandle: '限制提交账期订单',
+  overLimitHandle: '?????????????',
 });
 
 async function load() {
@@ -34,7 +34,7 @@ async function load() {
     form.approvedTerm = info.value.approvedTerm || info.value.applyTerm || 'Net 30';
     form.effectiveDate = info.value.effectiveDate || '';
     form.expireDate = info.value.expireDate || '';
-    form.overLimitHandle = info.value.overLimitHandle || '限制提交账期订单';
+    form.overLimitHandle = info.value.overLimitHandle || '?????????????';
   } finally {
     loading.value = false;
   }
@@ -43,7 +43,7 @@ async function load() {
 async function doAudit(action: 'approve' | 'reject' | 'return') {
   if (!info.value.id) return;
   if (action === 'approve' && (form.approvedLimit == null || !form.approvedTerm)) {
-    createMessage.error('请填写批准额度与账期');
+    createMessage.error('????��????????????');
     return;
   }
   submitting.value = true;
@@ -59,19 +59,19 @@ async function doAudit(action: 'approve' | 'reject' | 'return') {
       overLimitHandle: form.overLimitHandle,
     });
     createMessage.success(action === 'approve'
-      ? '已批准授信'
+      ? '?????????'
       : action === 'reject'
-        ? '已拒绝，申请已回退为草稿（数据保留）'
-        : '已退回，申请已回退为草稿（数据保留）');
+        ? '??????????????????��????????'
+        : '??????????????????��????????');
     router.push('/kcg/storeMgmt/credit/index');
   } catch (e: any) {
-    createMessage.error(e?.message || '审核失败');
+    createMessage.error(e?.message || '??????');
   } finally {
     submitting.value = false;
   }
 }
 
-/* ---------------- 展示辅助 ---------------- */
+/* ---------------- ?????? ---------------- */
 
 function tone(value?: string): { bg: string; fg: string } {
   if (value === 'approved') return { bg: '#e7f7ee', fg: '#1f9d57' };
@@ -84,32 +84,32 @@ function tone(value?: string): { bg: string; fg: string } {
 const statusTone = computed(() => tone(info.value.status));
 
 const metrics = computed(() => [
-  { l: '申请状态', v: lb(applyStatusMap, info.value.status), s: statusTone.value },
-  { l: '适用门店', v: info.value.storeName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '客户公司', v: info.value.companyName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请额度', v: info.value.applyLimit != null ? `$${Number(info.value.applyLimit).toLocaleString()}` : '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请账期', v: info.value.applyTerm || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: lb(applyStatusMap, info.value.status), s: statusTone.value },
+  { l: '???????', v: info.value.storeName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: info.value.companyName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: info.value.applyLimit != null ? `$${Number(info.value.applyLimit).toLocaleString()}` : '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '????????', v: info.value.applyTerm || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
 ]);
 
-/** 资信核验：按门店实际开户状态判断，禁止默认“已开户”(BUG-04) */
+/** ??????�??????????????��????????????????(BUG-04) */
 const accountOpened = computed(() => {
   const s = String(info.value.accountStatus || info.value.storeAccountStatus || '').toLowerCase();
-  return s === 'opened' || s === '已开户';
+  return s === 'opened' || s === '?????';
 });
 const checkRows = computed(() => [
   {
-    item: '开户主体',
-    material: accountOpened.value ? '已开户档案' : '开户档案',
+    item: '????????',
+    material: accountOpened.value ? '?????????' : '????????',
     ok: accountOpened.value,
-    tip: accountOpened.value ? '该门店已完成开户' : '门店尚未开户（仅建档/审核中），不可视为已核对',
+    tip: accountOpened.value ? '?????????????' : '?????��????????????/????��??????????????',
   },
-  { item: '贸易参考', material: `${(info.value.tradeRefs || []).length} 家公司`, ok: false, tip: '需人工核实贸易记录' },
-  { item: '申请签署', material: '信用申请附件', ok: !!info.value.signedAuth, tip: info.value.signedAuth ? '已签署' : '申请人未签署' },
+  { item: '��??��?', material: `${(info.value.tradeRefs || []).length} ????`, ok: false, tip: '????????��????' },
+  { item: '???????', material: '??????????', ok: !!info.value.signedAuth, tip: info.value.signedAuth ? '?????' : '??????��???' },
 ]);
 const checkColumns = [
-  { title: '核验项', dataIndex: 'item', width: 140 },
-  { title: '提交资料', dataIndex: 'material' },
-  { title: '核验结果', key: 'result', width: 200 },
+  { title: '??????', dataIndex: 'item', width: 140 },
+  { title: '??????', dataIndex: 'material' },
+  { title: '??????', key: 'result', width: 200 },
 ];
 
 function fmt(v: any) {
@@ -124,22 +124,22 @@ onMounted(load);
   <div class="ca-page" v-loading="loading">
     <div class="ca-head">
       <div class="ca-head-left">
-        <span class="ca-back" @click="router.push('/kcg/storeMgmt/credit/index')">← 返回授信列表</span>
-        <h1 class="ca-title">授信申请审核</h1>
+        <span class="ca-back" @click="router.push('/kcg/storeMgmt/credit/index')">?? ?????????��?</span>
+        <h1 class="ca-title">???????????</h1>
         <div class="ca-sub">
           <span class="ca-chip" :style="{ background: statusTone.bg, color: statusTone.fg }">
             {{ lb(applyStatusMap, info.status) }}
           </span>
-          <span class="ca-chip plain">{{ info.applyNo || '无申请编号' }}</span>
+          <span class="ca-chip plain">{{ info.applyNo || '????????' }}</span>
         </div>
       </div>
       <div v-if="info.status === 'pending'" class="ca-actions">
-        <a-button :loading="submitting" @click="doAudit('return')">退回补充</a-button>
-        <a-button danger :loading="submitting" @click="doAudit('reject')">拒绝</a-button>
-        <a-button type="primary" class="ok" :loading="submitting" @click="doAudit('approve')">批准授信</a-button>
+        <a-button :loading="submitting" @click="doAudit('return')">??????</a-button>
+        <a-button danger :loading="submitting" @click="doAudit('reject')">???</a-button>
+        <a-button type="primary" class="ok" :loading="submitting" @click="doAudit('approve')">???????</a-button>
       </div>
       <div v-else class="ca-actions">
-        <a-button @click="router.push(`/kcg/storeMgmt/credit/detail?id=${info.id}`)">详情</a-button>
+        <a-button @click="router.push(`/kcg/storeMgmt/credit/detail?id=${info.id}`)">????</a-button>
       </div>
     </div>
 
@@ -152,8 +152,8 @@ onMounted(load);
 
     <div class="ca-card">
       <div class="ca-card-head">
-        <div class="ca-card-title">资信核验</div>
-        <div class="ca-card-sub">黄色标记项需人工核实后再做审批结论</div>
+        <div class="ca-card-title">???????</div>
+        <div class="ca-card-sub">??????????????????????????????</div>
       </div>
       <a-table
         :pagination="false"
@@ -167,7 +167,7 @@ onMounted(load);
             <span class="ca-chip" :style="record.ok
               ? { background: '#e7f7ee', color: '#1f9d57' }
               : { background: '#fff4e5', color: '#d48806' }">
-              {{ record.ok ? '已核对' : '待核实' }}
+              {{ record.ok ? '????' : '?????' }}
             </span>
             <span class="ca-check-tip">{{ record.tip }}</span>
           </template>
@@ -177,33 +177,33 @@ onMounted(load);
 
     <div class="ca-card">
       <div class="ca-card-head">
-        <div class="ca-card-title">申请信息</div>
+        <div class="ca-card-title">???????</div>
       </div>
       <div class="ca-grid">
-        <div class="ca-cell"><div class="k">客户公司</div><div class="v">{{ fmt(info.companyName) }}</div></div>
-        <div class="ca-cell"><div class="k">适用门店</div><div class="v">{{ fmt(info.storeName) }}</div></div>
-        <div class="ca-cell"><div class="k">申请额度 / USD</div><div class="v">{{ info.applyLimit != null ? `$${Number(info.applyLimit).toLocaleString()}` : '-' }}</div></div>
-        <div class="ca-cell"><div class="k">申请账期</div><div class="v">{{ fmt(info.applyTerm) }}</div></div>
-        <div class="ca-cell wide"><div class="k">申请说明</div><div class="v">{{ fmt(info.reason || info.remark) }}</div></div>
+        <div class="ca-cell"><div class="k">??????</div><div class="v">{{ fmt(info.companyName) }}</div></div>
+        <div class="ca-cell"><div class="k">???????</div><div class="v">{{ fmt(info.storeName) }}</div></div>
+        <div class="ca-cell"><div class="k">?????? / USD</div><div class="v">{{ info.applyLimit != null ? `$${Number(info.applyLimit).toLocaleString()}` : '-' }}</div></div>
+        <div class="ca-cell"><div class="k">????????</div><div class="v">{{ fmt(info.applyTerm) }}</div></div>
+        <div class="ca-cell wide"><div class="k">???????</div><div class="v">{{ fmt(info.reason || info.remark) }}</div></div>
       </div>
     </div>
 
     <div class="ca-card">
       <div class="ca-card-head">
-        <div class="ca-card-title">审批结果</div>
-        <div class="ca-card-sub">批准后交易方式将变为额度账期</div>
+        <div class="ca-card-title">???????</div>
+        <div class="ca-card-sub">?????????????????????</div>
       </div>
       <div class="ca-grid">
-        <div class="ca-cell"><div class="k">批准额度 / USD</div><a-input-number v-model:value="form.approvedLimit" :min="0" style="width:100%" /></div>
-        <div class="ca-cell"><div class="k">批准账期</div><a-input v-model:value="form.approvedTerm" /></div>
-        <div class="ca-cell"><div class="k">生效日期</div><a-input v-model:value="form.effectiveDate" placeholder="YYYY-MM-DD" /></div>
-        <div class="ca-cell"><div class="k">到期日期</div><a-input v-model:value="form.expireDate" placeholder="YYYY-MM-DD" /></div>
-        <div class="ca-cell wide"><div class="k">超额处理</div><a-input v-model:value="form.overLimitHandle" /></div>
+        <div class="ca-cell"><div class="k">?????? / USD</div><a-input-number v-model:value="form.approvedLimit" :min="0" style="width:100%" /></div>
+        <div class="ca-cell"><div class="k">???????</div><a-input v-model:value="form.approvedTerm" /></div>
+        <div class="ca-cell"><div class="k">??��????</div><a-input v-model:value="form.effectiveDate" placeholder="YYYY-MM-DD" /></div>
+        <div class="ca-cell"><div class="k">????????</div><a-input v-model:value="form.expireDate" placeholder="YYYY-MM-DD" /></div>
+        <div class="ca-cell wide"><div class="k">??????</div><a-input v-model:value="form.overLimitHandle" /></div>
       </div>
-      <div class="ca-field-label">审批意见</div>
-      <a-textarea v-model:value="form.auditOpinion" :rows="4" placeholder="请填写审批意见，例如：额度与账期按申请批准 / 贸易记录不足，建议下调额度" />
+      <div class="ca-field-label">???????</div>
+      <a-textarea v-model:value="form.auditOpinion" :rows="4" placeholder="????��????????????��????????????????? / ��?????????????��????" />
       <div class="ca-tip">
-        <b>批准后：</b>交易方式 = 额度账期，可在额度内提交账期订单。<b>拒绝后：</b>门店仍可使用预付款下单。
+        <b>?????</b>?????? = ???????????????????????????<b>?????</b>???????????????��???
       </div>
     </div>
   </div>
@@ -214,10 +214,14 @@ onMounted(load);
   --ca-primary: #8b7cf6;
   --ca-primary-dark: #6d5ae6;
   --ca-border: #e8e0ff;
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 18px 20px 28px;
   background: linear-gradient(180deg, #f7f5ff 0%, #faf8ff 100%);
   color: #4b4664;
+  -webkit-overflow-scrolling: touch;
 }
 
 .ca-head {

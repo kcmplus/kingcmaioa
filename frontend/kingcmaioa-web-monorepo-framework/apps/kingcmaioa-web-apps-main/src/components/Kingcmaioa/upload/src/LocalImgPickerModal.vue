@@ -13,6 +13,7 @@ import {
 import { Modal as AModal, Checkbox as ACheckbox, message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
+import { useKcgUi } from '#/locales/kcg-ui';
 
 import { units } from './props';
 
@@ -28,7 +29,7 @@ interface PickerItem {
 defineOptions({ inheritAttrs: false, name: 'LocalImgPickerModal' });
 
 const props = defineProps({
-  modalTitle: { default: '智能选图', type: String },
+  modalTitle: { default: '', type: String },
   /** 还可再选几张；0 表示不限 */
   remainCount: { default: 0, type: Number },
   fileSize: { default: 10, type: Number },
@@ -37,6 +38,7 @@ const props = defineProps({
 });
 
 const emit = defineEmits<{ confirm: [files: File[]] }>();
+const ui = useKcgUi();
 
 defineExpose({ openModal });
 
@@ -57,8 +59,8 @@ const fileInputRef = ref<HTMLInputElement>();
 
 const checkedCount = computed(() => state.items.filter((i) => i.checked).length);
 const remainTip = computed(() => {
-  if (!props.remainCount) return '数量不限';
-  return `还可选 ${props.remainCount} 张`;
+  if (!props.remainCount) return ui('数量不限');
+  return ui('还可选 {0} 张', [props.remainCount]);
 });
 const progressPct = computed(() => {
   if (!state.items.length) return 0;
@@ -136,7 +138,7 @@ function appendFiles(fileList: FileList | File[], fromFolder = false) {
   }
 
   if (!next.length && !skippedNonImage && !skippedSize) {
-    if (fromFolder) message.warning('该文件夹中未找到支持的图片');
+    if (fromFolder) message.warning(ui('该文件夹中未找到支持的图片'));
     return;
   }
 
@@ -152,13 +154,13 @@ function appendFiles(fileList: FileList | File[], fromFolder = false) {
   state.items = merged;
 
   if (skippedSize) {
-    message.warning(`有 ${skippedSize} 张图片超过 ${props.fileSize}${props.sizeUnit}，已跳过`);
+    message.warning(ui('有 {0} 张图片超过 {1}{2}，已跳过', [skippedSize, props.fileSize, props.sizeUnit]));
   }
   if (fromFolder && skippedNonImage) {
-    message.info(`已智能跳过 ${skippedNonImage} 个非图片文件`);
+    message.info(ui('已智能跳过 {0} 个非图片文件', [skippedNonImage]));
   }
   if (skippedLimit) {
-    message.warning(`超出可上传数量，已截取前 ${props.remainCount} 张`);
+    message.warning(ui('超出可上传数量，已截取前 {0} 张', [props.remainCount]));
   }
 }
 
@@ -192,7 +194,7 @@ async function collectImagesFromDir(handle: any, prefix = ''): Promise<File[]> {
 /** 选文件夹：不走 webkitdirectory，避免浏览器「上传到此站点」确认框；选完后仍在弹窗内勾选再点确定上传 */
 async function triggerPickFolder() {
   if (!supportFolder) {
-    message.warning('当前浏览器不支持文件夹选择，请改用「选择图片」多选');
+    message.warning(ui('当前浏览器不支持文件夹选择，请改用「选择图片」多选'));
     return;
   }
   try {
@@ -202,7 +204,7 @@ async function triggerPickFolder() {
     appendFiles(files, true);
   } catch (e: any) {
     if (e?.name !== 'AbortError') {
-      message.error(e?.message || '选择文件夹失败');
+      message.error(e?.message || ui('选择文件夹失败'));
     }
   } finally {
     state.parsing = false;
@@ -217,7 +219,7 @@ function toggleItem(item: PickerItem) {
   if (!item.checked && props.remainCount > 0) {
     const current = state.items.filter((i) => i.checked).length;
     if (current >= props.remainCount) {
-      message.warning(`最多选择 ${props.remainCount} 张`);
+      message.warning(ui('最多选择 {0} 张', [props.remainCount]));
       return;
     }
   }
@@ -243,11 +245,11 @@ function selectAll(checked: boolean) {
 function handleSubmit() {
   const selected = state.items.filter((i) => i.checked).map((i) => i.file);
   if (!selected.length) {
-    message.warning('请至少选择一张图片');
+    message.warning(ui('请至少选择一张图片'));
     return;
   }
   if (props.remainCount > 0 && selected.length > props.remainCount) {
-    message.error(`最多选择 ${props.remainCount} 张`);
+    message.error(ui('最多选择 {0} 张', [props.remainCount]));
     return;
   }
   emit('confirm', selected);
@@ -277,8 +279,8 @@ onBeforeUnmount(() => {
       <div class="lip-title">
         <span class="lip-title__badge"><ThunderboltOutlined /></span>
         <div class="lip-title__text">
-          <div class="lip-title__main">{{ modalTitle }}</div>
-          <div class="lip-title__sub">智能识别 · 批量优选 · 一键上传</div>
+          <div class="lip-title__main">{{ modalTitle || ui('智能选图') }}</div>
+          <div class="lip-title__sub">{{ ui('智能识别 · 批量优选 · 一键上传') }}</div>
         </div>
       </div>
     </template>
@@ -288,8 +290,8 @@ onBeforeUnmount(() => {
         <button type="button" class="lip-action lip-action--img" @click="triggerPickImages">
           <span class="lip-action__icon"><PictureOutlined /></span>
           <span class="lip-action__body">
-            <strong>选择图片</strong>
-            <em>支持多选本地图片</em>
+            <strong>{{ ui('选择图片') }}</strong>
+            <em>{{ ui('支持多选本地图片') }}</em>
           </span>
         </button>
         <button
@@ -300,14 +302,14 @@ onBeforeUnmount(() => {
           @click="triggerPickFolder">
           <span class="lip-action__icon"><FolderOpenOutlined /></span>
           <span class="lip-action__body">
-            <strong>{{ parsing ? '正在解析…' : '选择文件夹' }}</strong>
-            <em>自动筛出可用图片</em>
+            <strong>{{ parsing ? ui('正在解析…') : ui('选择文件夹') }}</strong>
+            <em>{{ ui('自动筛出可用图片') }}</em>
           </span>
         </button>
         <div class="lip-meta">
           <div class="lip-meta__pill">{{ remainTip }}</div>
           <div class="lip-meta__stat">
-            已选 <b>{{ checkedCount }}</b> / {{ items.length }}
+            {{ ui('已选') }} <b>{{ checkedCount }}</b> / {{ items.length }}
           </div>
           <ACheckbox
             v-if="items.length && remainCount !== 1"
@@ -315,7 +317,7 @@ onBeforeUnmount(() => {
             :checked="checkedCount > 0 && checkedCount === items.length"
             :indeterminate="checkedCount > 0 && checkedCount < items.length"
             @change="(e: any) => selectAll(!!e?.target?.checked)">
-            全选
+            {{ ui('全选') }}
           </ACheckbox>
         </div>
       </div>
@@ -353,8 +355,8 @@ onBeforeUnmount(() => {
         <div class="lip-empty__orb"></div>
         <div class="lip-empty__orb lip-empty__orb--2"></div>
         <CloudUploadOutlined class="lip-empty__icon" />
-        <p class="lip-empty__title">开始智能选图</p>
-        <p class="lip-empty__desc">点击上方入口添加图片，或导入文件夹由系统自动解析</p>
+        <p class="lip-empty__title">{{ ui('开始智能选图') }}</p>
+        <p class="lip-empty__desc">{{ ui('点击上方入口添加图片，或导入文件夹由系统自动解析') }}</p>
       </div>
 
       <div class="lip-footer">
@@ -367,7 +369,7 @@ onBeforeUnmount(() => {
           :disabled="!checkedCount"
           @click="handleSubmit">
           <CloudUploadOutlined />
-          <span>确定上传</span>
+          <span>{{ ui('确定上传') }}</span>
           <i v-if="checkedCount">{{ checkedCount }}</i>
         </button>
       </div>

@@ -27,6 +27,10 @@ public interface KcgProductService extends SuperService<KcgProductEntity> {
 
     void batchDelete(List<String> ids);
 
+    void moveToRecycleBin(List<String> ids);
+
+    void restoreFromRecycleBin(List<String> ids);
+
     /** 启用中的供应商选项（编码/名称/结算/联系人） */
     List<Map<String, Object>> listSupplierOptions();
 
@@ -65,4 +69,17 @@ public interface KcgProductService extends SuperService<KcgProductEntity> {
      * 不存在返回 {exists:false}，前端据此提示“去该商品关联供应商”。
      */
     Map<String, Object> findByBarcode(String barcode, String excludeId);
+
+    /**
+     * 提交审核：draft/rejected → auditing。
+     * @param type supplier=供应商审核，internal=内部审核（默认）
+     */
+    void submitAudit(String id, String type);
+
+    /**
+     * 审核：仅 auditing 可操作。
+     * @param type supplier=供应商审核，internal=内部审核（默认）
+     * @param pass true=通过；双方均通过后入预合作池；驳回则失效预合作
+     */
+    void audit(String id, String type, boolean pass, String comment);
 }

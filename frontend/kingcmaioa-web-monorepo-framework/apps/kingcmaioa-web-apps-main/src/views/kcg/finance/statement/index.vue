@@ -593,7 +593,7 @@ onActivated(() => {
 
     <BasicModal
       @register="registerRef"
-      :title="refDoc.title || '单据详情'"
+      :title="refDoc.kind === 'invoice' ? `销售发票 ${refDoc.data.invoice?.invoiceNo || ''}` : refDoc.title || '单据详情'"
       :width="1000"
       :centered="true"
       :footer="null"

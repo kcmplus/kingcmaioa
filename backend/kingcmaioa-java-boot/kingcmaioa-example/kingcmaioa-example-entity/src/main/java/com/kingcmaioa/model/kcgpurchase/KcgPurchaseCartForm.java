@@ -11,6 +11,8 @@ import java.util.List;
 @Data
 public class KcgPurchaseCartForm {
     private List<CartItem> items;
+    /** Optional supplier selected at purchase time; this does not change the product default. */
+    private String supplierId;
 
     @Data
     public static class CartItem {

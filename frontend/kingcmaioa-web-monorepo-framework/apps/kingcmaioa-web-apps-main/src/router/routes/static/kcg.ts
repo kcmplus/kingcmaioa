@@ -23,6 +23,8 @@ const KCG_HIDDEN_PAGES: {
   path: string;
   /** 页面标题 */
   title: string;
+  /** 与后端菜单相同的国际化键 */
+  i18nCode: string;
   /** 懒加载组件 */
   component: RouteRecordRaw['component'];
 }[] = [
@@ -30,63 +32,72 @@ const KCG_HIDDEN_PAGES: {
     name: 'KcgStoreDetail',
     path: '/kcg/storeMgmt/store/detail',
     title: '门店档案详情',
+    i18nCode: 'routes.kcgStoreProfileDetail',
     component: () => import('#/views/kcg/storeMgmt/store/detail.vue'),
   },
   {
     name: 'KcgStoreCompanyPage',
     path: '/kcg/storeMgmt/company/index',
     title: '客户公司管理',
+    i18nCode: 'routes.kcgStoreCompany',
     component: () => import('#/views/kcg/storeMgmt/company/index.vue'),
   },
   {
     name: 'KcgStoreForm',
     path: '/kcg/storeMgmt/store/form',
     title: '新增门店',
+    i18nCode: 'routes.kcgStoreProfileCreate',
     component: () => import('#/views/kcg/storeMgmt/store/form.vue'),
   },
   {
     name: 'KcgOnboardForm',
     path: '/kcg/storeMgmt/onboard/form',
     title: '开户申请',
+    i18nCode: 'routes.kcgStoreOnboardForm',
     component: () => import('#/views/kcg/storeMgmt/onboard/form.vue'),
   },
   {
     name: 'KcgOnboardAudit',
     path: '/kcg/storeMgmt/onboard/audit',
     title: '开户审核',
+    i18nCode: 'routes.kcgStoreOnboardAudit',
     component: () => import('#/views/kcg/storeMgmt/onboard/audit.vue'),
   },
   {
     name: 'KcgOnboardDetail',
     path: '/kcg/storeMgmt/onboard/detail',
     title: '开户申请详情',
+    i18nCode: 'routes.kcgStoreOnboardDetail',
     component: () => import('#/views/kcg/storeMgmt/onboard/detail.vue'),
   },
   {
     name: 'KcgCreditForm',
     path: '/kcg/storeMgmt/credit/form',
     title: '信用申请',
+    i18nCode: 'routes.kcgStoreCreditForm',
     component: () => import('#/views/kcg/storeMgmt/credit/form.vue'),
   },
   {
     name: 'KcgCreditAudit',
     path: '/kcg/storeMgmt/credit/audit',
     title: '授信审核',
+    i18nCode: 'routes.kcgStoreCreditAudit',
     component: () => import('#/views/kcg/storeMgmt/credit/audit.vue'),
   },
   {
     name: 'KcgCreditDetail',
     path: '/kcg/storeMgmt/credit/detail',
     title: '信用申请详情',
+    i18nCode: 'routes.kcgStoreCreditDetail',
     component: () => import('#/views/kcg/storeMgmt/credit/detail.vue'),
   },
 ];
 
-const hiddenPageRoutes: RouteRecordRaw[] = KCG_HIDDEN_PAGES.map((item) => ({
+const hiddenPageRoutes: RouteRecordRaw[] = KCG_HIDDEN_PAGES.map((item): RouteRecordRaw => ({
   path: item.path,
   name: item.name,
-  component: item.component,
-  meta: { title: item.title, hideInMenu: true },
+  component: item.component!,
+  meta: { title: item.title, i18nCode: item.i18nCode, hideInMenu: true },
 }));
 
 /**
@@ -98,31 +109,37 @@ export const routes: RouteRecordRaw[] = [
     path: '/kcg/customerCenter',
     name: 'KcgCustomerCenterAlias',
     redirect: (to) => ({ path: '/kcg/customerCenter/index', query: to.query, hash: to.hash }),
-    meta: { title: '客户管理', hideInMenu: true },
+    meta: { title: '客户管理', i18nCode: 'routes.kcgCustomera51c2', hideInMenu: true },
   },
   {
     path: '/kcg/dashboard',
     name: 'KcgSupplyPortalAlias',
     redirect: (to) => ({ path: '/kcg/dashboard/index', query: to.query, hash: to.hash }),
-    meta: { title: 'KCG供应链数据门户', hideInMenu: true },
+    meta: { title: 'KCG供应链数据门户', i18nCode: 'routes.kcgSupplyCockpit', hideInMenu: true },
   },
   {
     path: '/kcg/dashboard/index',
     name: 'KcgSupplyPortalPage',
     component: () => import('#/views/kcg/dashboard/index.vue'),
-    meta: { title: 'KCG供应链数据门户', hideInMenu: true },
+    meta: { title: 'KCG供应链数据门户', i18nCode: 'routes.kcgSupplyCockpit', hideInMenu: true },
   },
   {
     path: '/kcg/clueOrder/create',
     name: 'KcgClueOrderCreate',
     component: () => import('#/views/kcg/clueOrder/create.vue'),
-    meta: { title: '创建线索订单', hideInMenu: true },
+    meta: { title: '创建线索订单', i18nCode: 'routes.kcgClueOrderCreate', hideInMenu: true },
   },
   {
     path: '/kcg/clueOrder/CreateFromClue',
     name: 'KcgCreateFromClueRoute',
     component: () => import('#/views/kcg/clueOrder/CreateFromClue.vue'),
-    meta: { title: '从线索创建采购单', hideInMenu: true },
+    meta: { title: '从线索创建采购单', i18nCode: 'routes.kcgCreateFromClue', hideInMenu: true },
+  },
+  {
+    path: '/kcg/salesLead/index',
+    name: 'KcgSalesLeadList',
+    component: () => import('#/views/kcg/salesLead/index.vue'),
+    meta: { title: '销售线索', i18nCode: 'routes.kcgSalesLead', hideInMenu: true },
   },
   ...hiddenPageRoutes,
 ];

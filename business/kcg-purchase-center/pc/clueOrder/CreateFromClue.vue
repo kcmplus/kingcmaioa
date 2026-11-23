@@ -300,10 +300,15 @@ onMounted(async () => {
 .cf-page {
   --p: #2f6bff;
   --g: #28c76f;
+  /* 不锁 height:100%，交给 .app-main 纵向滚动，避免底部内容看不了 */
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 16px 20px 28px;
   background: #f5f7fb;
   color: #1e3a5f;
+  -webkit-overflow-scrolling: touch;
 }
 .cf-crumb { font-size: 12px; color: #8b93a7; margin-bottom: 10px; }
 .cf-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; align-items: flex-start; }

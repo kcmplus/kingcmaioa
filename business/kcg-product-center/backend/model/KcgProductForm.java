@@ -117,6 +117,20 @@ public class KcgProductForm {
     private BigDecimal minReplenishQty;
     private Integer mixedStorageAllowed;
     private String productStatus;
+    /** 内部审核状态：draft/auditing/passed/rejected */
+    private String productAuditStatus;
+    /** 供应商审核状态：draft/auditing/passed/rejected */
+    private String supplierAuditStatus;
+    private String lastSubmitBy;
+    private java.util.Date lastSubmitAt;
+    private String lastAuditBy;
+    private java.util.Date lastAuditAt;
+    private String auditComment;
+    private String supplierLastSubmitBy;
+    private java.util.Date supplierLastSubmitAt;
+    private String supplierLastAuditBy;
+    private java.util.Date supplierLastAuditAt;
+    private String supplierAuditComment;
     private String purchaseStatus;
     private Integer allowNegativeStock;
     private Integer returnable;
@@ -132,8 +146,10 @@ public class KcgProductForm {
     /** 统一配料表文件 JSON */
     @Schema(description = "统一配料表文件")
     private String unifiedIngredientFile;
+    /** 统一配料表版本 */
     @Schema(description = "统一配料表版本")
     private String unifiedIngredientVer;
+    /** 供应商资料齐全状态 */
     @Schema(description = "供应商资料状态")
     private String supplierDocStatus;
     @Schema(description = "KCG 商品ID")

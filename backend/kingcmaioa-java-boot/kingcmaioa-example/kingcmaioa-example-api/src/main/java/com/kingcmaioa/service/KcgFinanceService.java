@@ -9,6 +9,7 @@ import com.kingcmaioa.entity.KcgStoreReturnEntity;
 import com.kingcmaioa.model.kcgfinance.KcgFinancePagination;
 
 import java.math.BigDecimal;
+import java.util.Date;
 import java.util.List;
 import java.util.Map;
 
@@ -53,6 +54,11 @@ public interface KcgFinanceService {
 
     /** 按门店订单查找相关结算单详情（通过发票关联，未结算返回 null） */
     Map<String, Object> statementBySoId(String soId);
+
+    /**
+     * 门店订单下单日期变更时，同步该单关联发票日期、到期日及结算明细行日期。
+     */
+    void syncOrderDateBySoId(String soId, Date orderDate);
 
     /** 客户公司当前敞口：未核销发票 - 已确认CM - 收款 */
     BigDecimal calcCreditExposure(String companyId);

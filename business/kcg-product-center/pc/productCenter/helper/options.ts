@@ -314,28 +314,33 @@ export function parseImages(raw: any): any[] {
 }
 
 /** 取出文件对象上的相对路径（优先缩略图） */
-export function pickMediaPath(item: any): string {
+export function pickMediaPath(item: any, preferThumb = true): string {
   if (!item) return '';
   if (typeof item === 'string') return item;
-  return (
-    item.thumbUrl ||
-    item.url ||
-    item.response?.thumbUrl ||
-    item.response?.url ||
-    ''
-  );
+  const thumb = item.thumbUrl || item.response?.thumbUrl || '';
+  const full = item.url || item.response?.url || '';
+  if (preferThumb) return thumb || full;
+  return full || thumb;
 }
 
-/** 转为可在浏览器直接展示的鉴权地址（与上传组件 getImgUrl 一致） */
-export function resolveMediaUrl(item: any): string {
-  const path = pickMediaPath(item);
-  return path ? getAuthMediaUrl(path) : '';
+/**
+ * 转为可在浏览器直接展示的鉴权地址。
+ * isRedirect=false 走 /api/file/Image 直出，避免 302 到 Download 的额外往返。
+ */
+export function resolveMediaUrl(item: any, preferThumb = true): string {
+  const path = pickMediaPath(item, preferThumb);
+  return path ? getAuthMediaUrl(path, false) : '';
 }
 
-export function firstImageUrl(raw: any): string {
+/** 原图地址（点击预览用） */
+export function resolveOriginalUrl(item: any): string {
+  return resolveMediaUrl(item, false);
+}
+
+export function firstImageUrl(raw: any, preferThumb = true): string {
   const list = parseImages(raw);
   if (!list.length) return '';
-  return resolveMediaUrl(list[0]);
+  return resolveMediaUrl(list[0], preferThumb);
 }
 
 /** 默认色板：未配置 bg/text 时按序号轮换 */
@@ -539,6 +544,14 @@ export const INGREDIENT_STATUS_OPTIONS = withStyleFallback([
   { label: '审核通过', value: 'passed', color: '#28c76f' },
   { label: '待补齐', value: 'auditing', color: '#ff9f43' },
   { label: '美国标签核验', value: 'us_label', color: '#7367f0' },
+]);
+
+/** 商品合作审核状态（双审核入预合作池） */
+export const PRODUCT_AUDIT_STATUS_OPTIONS = withStyleFallback([
+  { label: '待提交', value: 'draft', color: '#a5a3ae', tone: '#a5a3ae', soft: 'rgba(165, 163, 174, 0.14)' },
+  { label: '审核中', value: 'auditing', color: '#7367f0', tone: '#7367f0', soft: 'rgba(115, 103, 240, 0.14)' },
+  { label: '已通过', value: 'passed', color: '#28c76f', tone: '#28c76f', soft: 'rgba(40, 199, 111, 0.14)' },
+  { label: '已驳回', value: 'rejected', color: '#ea5455', tone: '#ea5455', soft: 'rgba(234, 84, 85, 0.14)' },
 ]);
 
 export const CLUE_SYNC_OPTIONS = withStyleFallback([

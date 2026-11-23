@@ -4,6 +4,9 @@ import type { EchartsUIType } from '@vben/plugins/echarts';
 import { onMounted, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
+import { i18n } from '@vben/locales';
+import { kcgUi } from '#/locales/kcg-ui';
+import { systemLabel } from '../helper/presentation';
 
 const props = defineProps<{
   labels: string[];
@@ -20,7 +23,7 @@ function render() {
     grid: { left: 12, right: 12, top: 24, bottom: 8, containLabel: true },
     xAxis: {
       type: 'category',
-      data: props.labels?.length ? props.labels : ['暂无'],
+      data: props.labels?.length ? props.labels.map(systemLabel) : [kcgUi('暂无')],
       axisLabel: { interval: 0, rotate: props.labels?.length > 5 ? 20 : 0, fontSize: 11 },
     },
     yAxis: {
@@ -53,7 +56,7 @@ function render() {
 }
 
 onMounted(render);
-watch(() => [props.labels, props.values], render, { deep: true });
+watch(() => [props.labels, props.values, i18n.global.locale.value], render, { deep: true });
 </script>
 
 <template>

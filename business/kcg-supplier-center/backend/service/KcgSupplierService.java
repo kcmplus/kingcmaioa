@@ -55,4 +55,11 @@ public interface KcgSupplierService extends SuperService<KcgSupplierEntity> {
      * 返回 {clue:[...], purchase:[...]}，按创建时间倒序。
      */
     java.util.Map<String, Object> listRelatedOrders(String supplierId);
+
+    /**
+     * 供应商关联商品（商品总表，经 mt_kcg_product_supplier）。
+     * 支持关键字 / 双审核状态 / 是否入池筛选与分页。
+     */
+    java.util.List<java.util.Map<String, Object>> listProducts(
+            String supplierId, com.kingcmaioa.model.kcgsupplier.KcgSupplierProductPagination pagination);
 }

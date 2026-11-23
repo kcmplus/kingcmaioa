@@ -182,6 +182,10 @@ public class KcgProductEntity {
     @TableField(value = "disabledMark", updateStrategy = FieldStrategy.ALWAYS)
     private Integer disabledMark;
 
+    /** 回收站状态：0=正常，1=回收站。 */
+    @TableField("recycleStatus")
+    private Integer recycleStatus;
+
     @TableField(value = "colorSpec", updateStrategy = FieldStrategy.ALWAYS)
     private String colorSpec;
 
@@ -402,6 +406,44 @@ public class KcgProductEntity {
 
     @TableField(value = "clueSyncTime", updateStrategy = FieldStrategy.ALWAYS)
     private Date clueSyncTime;
+
+    /** 内部审核状态：draft/auditing/passed/rejected */
+    @TableField(value = "productAuditStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String productAuditStatus;
+
+    @TableField(value = "lastSubmitBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String lastSubmitBy;
+
+    @TableField(value = "lastSubmitAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date lastSubmitAt;
+
+    @TableField(value = "lastAuditBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String lastAuditBy;
+
+    @TableField(value = "lastAuditAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date lastAuditAt;
+
+    @TableField(value = "auditComment", updateStrategy = FieldStrategy.ALWAYS)
+    private String auditComment;
+
+    /** 供应商审核状态：draft/auditing/passed/rejected */
+    @TableField(value = "supplierAuditStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierAuditStatus;
+
+    @TableField(value = "supplierLastSubmitBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierLastSubmitBy;
+
+    @TableField(value = "supplierLastSubmitAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date supplierLastSubmitAt;
+
+    @TableField(value = "supplierLastAuditBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierLastAuditBy;
+
+    @TableField(value = "supplierLastAuditAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date supplierLastAuditAt;
+
+    @TableField(value = "supplierAuditComment", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierAuditComment;
 
     @TableField(value = "f_tenant_id", fill = FieldFill.INSERT_UPDATE)
     private String tenantId;

@@ -39,10 +39,13 @@ export const FORM_TAB_HINTS: Record<string, string> = {
   business: '法律主体、经营信息与注册/收货地址',
   ap: 'Accounts Payable 联系人及单据接收方式',
   owner: '可添加多位负责人与贸易参考',
-  bank: '银行账户与信用账期申请',
-  store: '门店挂在客户下；请在门店管理中新建，或从本页「新建门店」进入',
+  bank: '开户与授信在客户公司办理；授信额度按 $5,000 × 门店数',
+  store: '门店只建档与收货，不开户不授信；开户/授信请在「银行与信用」填写',
   tax: '免税证明、授权签署、个人担保与附件',
 };
+
+/** 公司授信：每家关联门店对应 $5,000 额度 */
+export const CREDIT_PER_STORE_USD = 5000;
 
 export const KCG_DICT_CODES = {
   customerSource: 'kcg_customer_source',

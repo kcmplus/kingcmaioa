@@ -105,9 +105,16 @@ onMounted(load);
       <div class="vx-actions">
         <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="router.push('/kcg/storeMgmt/store/index')">门店管理</a-button>
-        <a-button type="primary" class="vx-primary" @click="router.push('/kcg/storeMgmt/onboard/form')">+ 新建开户申请</a-button>
+        <a-button type="primary" class="vx-primary" @click="router.push('/kcg/customerCenter')">去客户公司开户</a-button>
       </div>
     </div>
+    <a-alert
+      type="info"
+      show-icon
+      style="margin-bottom: 12px"
+      message="开户已改到客户公司办理"
+      description="门店不再单独开户。请到「客户管理」编辑客户档案 →「银行与信用」。本页仅保留历史开户记录查询。"
+    />
     <div class="vx-card">
       <a-table :data-source="list" :loading="loading" row-key="id" :pagination="false" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <a-table-column title="申请编号" data-index="applyNo" :width="150" />

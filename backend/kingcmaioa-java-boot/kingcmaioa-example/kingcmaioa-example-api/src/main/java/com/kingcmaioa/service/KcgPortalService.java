@@ -1,5 +1,7 @@
 package com.kingcmaioa.service;
 
+import com.kingcmaioa.model.kcgportal.KcgSalesFlowQuery;
+
 import java.util.Map;
 
 /**
@@ -13,4 +15,7 @@ public interface KcgPortalService {
      * @param view  视角：all / purchase / warehouse / sales
      */
     Map<String, Object> overview(Long start, Long end, String view);
+
+    /** Actual shipped product flow, scoped to the user's visible stores. */
+    Map<String, Object> salesFlow(KcgSalesFlowQuery query);
 }

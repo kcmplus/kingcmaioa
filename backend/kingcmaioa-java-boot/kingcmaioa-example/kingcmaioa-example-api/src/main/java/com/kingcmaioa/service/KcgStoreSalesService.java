@@ -23,6 +23,9 @@ public interface KcgStoreSalesService {
 
     Map<String, Object> createSo(Map<String, Object> body);
 
+    /** 修改门店订单下单日期（业务日期，写入 f_creator_time） */
+    void updateSoOrderDate(String id, Map<String, Object> body);
+
     List<KcgStoreSoEntity> listSo(KcgStoreSalesPagination pagination);
 
     Map<String, Object> soKpi(String storeId, Boolean onlyMine, String ownerId);

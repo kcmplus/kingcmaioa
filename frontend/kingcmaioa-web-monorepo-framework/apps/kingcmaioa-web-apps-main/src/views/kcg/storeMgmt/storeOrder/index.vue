@@ -1,6 +1,8 @@
 <script lang="ts" setup>
+import { kcgUi } from '#/locales/kcg-ui';
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
+import dayjs from 'dayjs';
 
 import { useMessage } from '@kingcmaioa/hooks';
 import { useKcgBtnAuth } from '../../_shared/useKcgBtnAuth';
@@ -22,11 +24,23 @@ import {
 } from '@ant-design/icons-vue';
 
 import { getCreditMemoDetail } from '#/api/kcg/finance';
-import { auditSo, createReturn, getMyStores, getSalesStaff, getSoDetail, getSoKpi, getSoList, deleteSo, batchDeleteSo } from '#/api/kcg/storeSales';
+import {
+  auditSo,
+  createReturn,
+  getMyStores,
+  getSalesStaff,
+  getSoDetail,
+  getSoKpi,
+  getSoList,
+  deleteSo,
+  batchDeleteSo,
+  updateSoOrderDate,
+} from '#/api/kcg/storeSales';
 
 import KcgListPager from '../../_shared/KcgListPager.vue';
 import { exportDeliveryPdf, exportInvoicePdf, printDelivery, printInvoice, printPickList, printReturn } from '../../_shared/kcgPrint';
 import CreditMemoDetail from '../../finance/creditMemo/CreditMemoDetail.vue';
+import VxDatePicker from '../../productCenter/VxDatePicker.vue';
 import { lb, storePhotoSrc, tradeMap } from '../helper/labels';
 
 defineOptions({ name: 'KcgStoreOrder' });
@@ -53,6 +67,9 @@ const auditOpinion = ref('');
 const [registerDetail, { openModal: openDetail, closeModal: closeDetail }] = useModal();
 const [registerAfterSales, { openModal: openAfterSalesModal, closeModal: closeAfterSalesModal, setModalProps: setAfterSalesProps }] = useModal();
 const [registerRelated, { openModal: openRelatedModal, closeModal: closeRelatedModal }] = useModal();
+/** 详情内可编辑的下单日期 */
+const detailOrderDate = ref('');
+const savingOrderDate = ref(false);
 const related = reactive<Recordable>({
   so: {},
   docs: { out: undefined, delivery: undefined, invoice: undefined, statement: undefined, returns: [] as Recordable[] },
@@ -72,7 +89,8 @@ const query = reactive({
   storeId: undefined as string | undefined,
   status: 'all' as string,
   keyword: '',
-  filterByOwner: true,
+  /** 可选：按某负责人缩小门店列表；默认关闭=展示权限范围内全部关联门店 */
+  filterByOwner: false,
   ownerId: undefined as string | undefined,
   currentPage: 1,
   pageSize: 10,
@@ -555,6 +573,8 @@ function printRelatedDoc(tab: Recordable) {
       store: d.invoice.store || d.store,
       so: d.invoice.so || detail.so || related.so,
       salesRep: d.invoice.salesRep || detail.so?.ordererName || related.so?.ordererName,
+      delivery: d.invoice.delivery || d.delivery?.delivery,
+      shipDate: d.invoice.shipDate || d.delivery?.delivery?.shipDate,
     });
   } else if (tab.kind === 'return' && tab.raw?.rtn) {
     printReturn({ rtn: tab.raw.rtn, lines: tab.raw.lines || [], company: d.company, store: d.store });
@@ -572,7 +592,7 @@ const afterSalesHint = computed(() => {
   if (!rs.length) return '单据随门店订单生成并归集';
   const confirmed = rs.filter((r) => r.rtn?.status === 'confirmed').length;
   const cmCount = rs.filter((r) => r.rtn?.creditMemoId).length;
-  return [`售后 ${rs.length} 单`, confirmed ? `已验收 ${confirmed}` : '', cmCount ? `贷项单 ${cmCount} 张` : ''].filter(Boolean).join(' · ');
+  return [kcgUi('售后 {0} 单', [rs.length]), confirmed ? kcgUi('已验收 {0}', [confirmed]) : '', cmCount ? kcgUi('贷项单 {0} 张', [cmCount]) : ''].filter(Boolean).join(' · ');
 });
 
 function unwrap(res: any) {
@@ -647,16 +667,57 @@ async function loadStaff() {
   if (staff.value.length) {
     const exists = staff.value.some((s) => s.id === query.ownerId);
     if (!exists) {
-      query.ownerId = staff.value.find((s) => s.isSelf)?.id || staff.value[0]?.id;
+      // 优先本人；若本人名下无店，则落到有门店的负责人，避免转让后下拉空白
+      const self = staff.value.find((s) => s.isSelf);
+      const withStore = staff.value.find((s) => Number(s.storeCount || 0) > 0);
+      query.ownerId = (self && Number(self.storeCount || 0) > 0 ? self.id : undefined)
+        || withStore?.id
+        || self?.id
+        || staff.value[0]?.id;
     }
   }
 }
 
 function fmtDate(v: any) {
   if (!v) return '—';
-  const d = new Date(v);
-  if (Number.isNaN(d.getTime())) return String(v).slice(0, 10);
-  return d.toISOString().slice(0, 10);
+  const d = dayjs(v);
+  if (!d.isValid()) return String(v).slice(0, 10);
+  return d.format('YYYY-MM-DD');
+}
+
+const canEditDetailOrderDate = computed(
+  () => !!detail.so?.id && detail.so?.status !== 'cancelled',
+);
+
+const detailOrderDateDirty = computed(() => {
+  if (!canEditDetailOrderDate.value || !detailOrderDate.value) return false;
+  const cur = fmtDate(detail.so?.creatorTime);
+  return detailOrderDate.value !== (cur === '—' ? '' : cur);
+});
+
+function syncDetailOrderDate() {
+  const d = fmtDate(detail.so?.creatorTime);
+  detailOrderDate.value = d === '—' ? dayjs().format('YYYY-MM-DD') : d;
+}
+
+async function saveDetailOrderDate() {
+  if (!detail.so?.id || !canEditDetailOrderDate.value) return;
+  if (!detailOrderDate.value) {
+    createMessage.warning('请选择下单日期');
+    return;
+  }
+  savingOrderDate.value = true;
+  try {
+    const soId = detail.so.id;
+    await updateSoOrderDate(soId, { orderDate: detailOrderDate.value });
+    createMessage.success('下单日期已更新（关联出库/送货/发票日期已同步）');
+    await loadDetail(soId);
+    await refresh();
+  } catch (e: any) {
+    createMessage.error(e?.message || '更新失败');
+  } finally {
+    savingOrderDate.value = false;
+  }
 }
 
 function statusLabel(row: Recordable) {
@@ -688,9 +749,9 @@ function onReset() {
 }
 
 async function loadStores() {
-  const onlyMine = !query.filterByOwner;
+  // 默认：权限范围内全部关联门店；勾选「按负责人」时再按负责人收窄
   const ownerId = query.filterByOwner ? query.ownerId : undefined;
-  const res = await getMyStores(onlyMine, ownerId);
+  const res = await getMyStores(false, ownerId);
   const data = unwrap(res);
   stores.value = Array.isArray(data) ? data : [];
   const exists = stores.value.some((s) => storeKey(s) === query.storeId);
@@ -702,7 +763,9 @@ async function loadStores() {
 async function loadKpi() {
   const res = await getSoKpi({
     storeId: query.storeId,
-    ownerId: query.filterByOwner ? query.ownerId : undefined,
+    onlyMine: false,
+    // 已选门店时订单只跟门店走；未选时可用负责人缩小统计范围
+    ownerId: query.storeId ? undefined : query.filterByOwner ? query.ownerId : undefined,
   });
   Object.assign(kpi, unwrap(res) || {});
 }
@@ -714,7 +777,7 @@ async function loadData() {
       storeId: query.storeId,
       keyword: query.keyword,
       status: query.status === 'all' ? undefined : query.status,
-      ownerId: query.filterByOwner ? query.ownerId : undefined,
+      ownerId: query.storeId ? undefined : query.filterByOwner ? query.ownerId : undefined,
       onlyMine: false,
       currentPage: query.currentPage,
       pageSize: query.pageSize,
@@ -740,6 +803,7 @@ async function loadDetail(id: string) {
   detail.lineViews = data.lineViews || [];
   detail.docs = data.docs || { out: undefined, delivery: undefined, invoice: undefined, returns: [] };
   auditOpinion.value = detail.so.auditOpinion || '';
+  syncDetailOrderDate();
 }
 
 function printPick() {
@@ -782,6 +846,8 @@ function invoicePrintPayload() {
     store: invoice?.store || docs.value.store,
     so: invoice?.so || detail.so || related.so,
     salesRep: invoice?.salesRep || detail.so?.ordererName || related.so?.ordererName,
+    delivery: invoice?.delivery || docs.value.delivery?.delivery,
+    shipDate: invoice?.shipDate || docs.value.delivery?.delivery?.shipDate,
   };
 }
 
@@ -1022,7 +1088,7 @@ onMounted(async () => {
     <div class="kcg-filter">
       <div class="kcg-store-bar">
         <div class="kcg-store-bar-head">
-          <a-checkbox v-model:checked="query.filterByOwner">按负责人筛选门店</a-checkbox>
+          <a-checkbox v-model:checked="query.filterByOwner">按负责人筛选门店（可选）</a-checkbox>
           <a-dropdown v-if="query.filterByOwner" v-model:open="ownerPickerOpen" :trigger="['click']" placement="bottomLeft">
             <button type="button" class="kcg-store-trigger kcg-owner-trigger" :disabled="!staff.length">
               <span class="kcg-store-trigger-avatar kcg-owner-avatar">
@@ -1054,7 +1120,15 @@ onMounted(async () => {
                         <b v-if="s.isSelf" class="kcg-owner-self">我</b>
                       </span>
                       <span class="kcg-store-option-meta">
-                        {{ [s.positionName, s.account].filter(Boolean).join(' · ') || '销售' }}
+                        {{
+                          [
+                            s.positionName,
+                            s.account,
+                            `${Number(s.storeCount || 0)} 家门店`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        }}
                       </span>
                     </span>
                     <CheckOutlined v-if="s.id === query.ownerId" class="kcg-store-option-check" />
@@ -1064,7 +1138,6 @@ onMounted(async () => {
               </div>
             </template>
           </a-dropdown>
-          <span v-if="query.filterByOwner && staff.length > 1" class="kcg-store-bar-tip"> 切换负责人后，仅展示其负责门店 </span>
           <a-dropdown v-model:open="storePickerOpen" :trigger="['click']" placement="bottomLeft" overlay-class-name="kcg-store-picker-dropdown">
             <button type="button" class="kcg-store-trigger" :disabled="!stores.length">
               <span class="kcg-store-trigger-avatar">
@@ -1256,6 +1329,23 @@ onMounted(async () => {
             <div class="kcg-dv-cell">
               <div class="k">交易方式 / 账期</div>
               <div class="v">{{ tradeLabel }}</div>
+            </div>
+            <div class="kcg-dv-cell">
+              <div class="k">下单日期</div>
+              <div v-if="canEditDetailOrderDate" class="v so-detail-order-date">
+                <VxDatePicker v-model="detailOrderDate" format="YYYY-MM-DD" placeholder="选择下单日期" />
+                <a-button
+                  type="primary"
+                  size="small"
+                  class="kcg-btn-primary"
+                  :loading="savingOrderDate"
+                  :disabled="!detailOrderDateDirty"
+                  @click="saveDetailOrderDate"
+                >
+                  保存
+                </a-button>
+              </div>
+              <div v-else class="v">{{ fmtDate(detail.so.creatorTime) }}</div>
             </div>
             <div class="kcg-dv-cell span2">
               <div class="k">Ship To</div>
@@ -1769,6 +1859,19 @@ onMounted(async () => {
   font-size: 14px;
   font-weight: 600;
   color: #1f2937;
+}
+
+.so-detail-order-date {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.so-detail-order-date :deep(.ant-picker),
+.so-detail-order-date :deep(.kingcmaioa-date-picker) {
+  min-width: 160px;
+  flex: 1;
 }
 
 .so-rel-links {

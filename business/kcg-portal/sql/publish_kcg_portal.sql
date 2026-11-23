@@ -118,16 +118,7 @@ SET
 WHERE f_portal_id = '870110000000000090'
   AND f_system_id = '870110000000000001';
 
--- 3) 设为应用默认门户（登录后进入子应用首页即加载本门户）
-UPDATE base_system
-SET
-  f_portal_id = '870110000000000090',
-  f_last_modify_time = NOW(),
-  f_last_modify_user_id = '349057407209541'
-WHERE f_id = '870110000000000001'
-   OR f_en_code = 'kcgSupply';
-
--- 4) 侧栏「工作台」菜单（自定义页，便于从菜单再次进入）
+-- 3) type=8 门户菜单（平台默认首页依赖菜单 ID，f_module_id 指向门户实体）
 INSERT INTO base_module (
   f_id, f_parent_id, f_type, f_full_name, f_en_code, f_category,
   f_url_address, f_page_address, f_icon, f_link_target,
@@ -138,49 +129,63 @@ INSERT INTO base_module (
 SELECT
   '870110000000000092',
   '-1',
-  2,
-  '工作台',
-  'kcgSupplyWorkbench',
+  8,
+  '供应链经营驾驶舱',
+  'kcgSupplyCockpit',
   'Web',
-  'kcg/dashboard/index',
-  'kcg/dashboard/index',
-  'icon-ym icon-ym-generator-home',
+  'portal/kcgSupplyCockpit',
+  'portal/kcgSupplyCockpit',
+  'icon-ym icon-ym-nav-home-fill',
   '_self',
   0, 0, 0, 0,
-  '',
+  '870110000000000090',
   '870110000000000001',
   '{}',
-  'KCG供应链工作台门户页',
+  'KCG 默认首页门户菜单（type=8）',
   1,
   0,
   NOW(),
   '349057407209541',
   '0',
-  0
+  1
 FROM DUAL
 WHERE NOT EXISTS (
   SELECT 1 FROM base_module
-  WHERE f_id = '870110000000000092' OR f_en_code = 'kcgSupplyWorkbench'
+  WHERE f_id = '870110000000000092'
+     OR f_en_code IN ('kcgSupplyCockpit', 'kcgSupplyWorkbench')
 );
 
 UPDATE base_module
 SET
-  f_type           = 2,
-  f_full_name      = '工作台',
-  f_url_address    = 'kcg/dashboard/index',
-  f_page_address   = 'kcg/dashboard/index',
+  f_type           = 8,
+  f_full_name      = '供应链经营驾驶舱',
+  f_en_code        = 'kcgSupplyCockpit',
+  f_url_address    = 'portal/kcgSupplyCockpit',
+  f_page_address   = 'portal/kcgSupplyCockpit',
+  f_module_id      = '870110000000000090',
   f_parent_id      = '-1',
   f_system_id      = '870110000000000001',
-  f_icon           = 'icon-ym icon-ym-generator-home',
+  f_icon           = 'icon-ym icon-ym-nav-home-fill',
   f_enabled_mark   = 1,
-  f_no_show        = 0,
+  f_no_show        = 1,
   f_sort_code      = 0,
-  f_description    = 'KCG供应链工作台门户页',
+  f_description    = 'KCG 默认首页门户菜单（type=8）',
+  f_last_modify_time = NOW(),
+  f_last_modify_user_id = '349057407209541',
+  f_delete_mark    = NULL
+WHERE f_id = '870110000000000092'
+   OR f_en_code IN ('kcgSupplyCockpit', 'kcgSupplyWorkbench');
+
+-- 4) 应用默认门户 = 门户菜单 ID（不是门户实体 ID）
+UPDATE base_system
+SET
+  f_portal_id = '870110000000000092',
   f_last_modify_time = NOW(),
   f_last_modify_user_id = '349057407209541'
-WHERE f_id = '870110000000000092' OR f_en_code = 'kcgSupplyWorkbench';
+WHERE f_id = '870110000000000001'
+   OR f_en_code = 'kcgSupply';
 
--- 5) 菜单授权：凡已授权「供应商中心」的对象，同步授权「工作台」
+-- 5) 菜单授权：凡已授权「供应商中心」的对象，同步授权首页门户菜单
 INSERT INTO base_authorize (
   f_id, f_item_type, f_item_id, f_object_type, f_object_id,
   f_sort_code, f_creator_time, f_creator_user_id, f_tenant_id
@@ -206,5 +211,5 @@ WHERE a.f_item_id = '870110000000000021'
       AND IFNULL(x.f_delete_mark, 0) = 0
   );
 
--- 完成。重新登录或切换到 KCG 应用后，首页应加载 kcg/dashboard/index。
--- 若用户曾手动切换过门户，可在首页右下角「切换门户」中选「KCG供应链门户」，或清掉用户偏好后重登。
+-- 完成。重新登录或切换到 KCG 应用后，首页应加载 kcg/dashboard/index（供应链经营驾驶舱）。
+-- 注意：base_system.f_portal_id 必须是 type=8 门户菜单 ID（092），不是门户实体 ID（090）。

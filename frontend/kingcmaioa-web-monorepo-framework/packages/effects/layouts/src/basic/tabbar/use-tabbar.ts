@@ -4,7 +4,7 @@ import type { TabDefinition } from '@vben/types';
 
 import type { IContextMenuItem } from '@vben-core/tabs-ui';
 
-import { computed, ref, watch } from 'vue';
+import { computed, inject, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useContentMaximize, useTabs } from '@vben/hooks';
@@ -18,6 +18,10 @@ import { globalShareState } from '@vben-core/shared/global-state';
 export function useTabbar() {
   const router = useRouter();
   const route = useRoute();
+  const translateMenuName = inject<(name: string) => string>(
+    'kcgMenuNameTranslator',
+    (name) => name,
+  );
   const accessStore = useAccessStore();
   const tabbarStore = useTabbarStore();
   const { contentIsMaximize, toggleMaximize } = useContentMaximize();
@@ -71,11 +75,15 @@ export function useTabbar() {
   };
 
   function wrapperTabLocale(tab: RouteLocationNormalizedGeneric) {
+    const translatedTitle = $t(
+      (tab?.meta?.i18nCode as string) || '',
+      tab?.meta?.title as string,
+    );
     return {
       ...tab,
       meta: {
         ...tab?.meta,
-        title: $t((tab?.meta?.i18nCode as string) || '', tab?.meta?.title as string),
+        title: translateMenuName(String(translatedTitle)),
       },
     };
   }

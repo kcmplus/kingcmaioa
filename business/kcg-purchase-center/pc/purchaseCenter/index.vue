@@ -16,8 +16,9 @@ import {
   CarOutlined,
 } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
-import { useMessage } from '@kingcmaioa/hooks';
+import { useGo, useMessage } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
+import { useI18n } from '@vben/locales';
 import {
   approvePass,
   batchDelete,
@@ -52,6 +53,8 @@ import { printPurchaseOrder, printPurchaseOrders } from './helper/printOrder';
 defineOptions({ name: 'KcgPurchaseCenter' });
 
 const { createMessage, createConfirm } = useMessage();
+const go = useGo();
+const { t } = useI18n();
 const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
@@ -515,6 +518,7 @@ watch(
     <div class="pc-head">
       <div class="pc-title">采购单</div>
       <div class="pc-head-actions">
+          <a-button type="primary" @click="go('/kcg/sellingProducts/index')">{{ t('kcg.purchaseCenter.directCreate') }}</a-button>
         <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="onExport"><ExportOutlined /> 批量导出</a-button>
         <a-button @click="onPrintSelected"><PrinterOutlined /> 打印采购单</a-button>

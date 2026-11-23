@@ -265,10 +265,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="di-page">
-    <Alloc v-if="panel === 'alloc'" :id="allocId" @back="backList" @done="backList" />
-
-    <template v-else>
+  <Alloc v-if="panel === 'alloc'" :id="allocId" @back="backList" @done="backList" />
+  <div v-else class="di-page">
       <div class="di-kpi">
         <div
           v-for="card in kpiCards"
@@ -371,38 +369,37 @@ onMounted(async () => {
         :total="total"
         @change="reload"
       />
-    </template>
+  </div>
 
-    <Modal
+  <Modal
       v-model:open="createOpen"
       title="新建国内仓入库验收"
       :confirm-loading="creating"
       ok-text="生成入库单"
       @ok="doCreate"
-    >
-      <p class="mb-2">选择待收货且尚未生成入库单的采购单：</p>
-      <a-select
-        v-model:value="selectedPurchaseId"
-        show-search
-        option-filter-prop="label"
-        placeholder="选择采购单"
-        style="width: 100%; margin-bottom: 10px"
-        :options="poOpts.map((p) => ({
-          label: `${p.poNo} · ${p.supplierName || ''}${p.warehouseName ? ' · ' + p.warehouseName : ''}`,
-          value: p.id,
-        }))"
-        @change="onPurchaseChange"
-      />
-      <p class="mb-2">国内入库仓（采购单未指定时可在此选择）：</p>
-      <a-select
-        v-model:value="selectedWarehouseCode"
-        allow-clear
-        placeholder="选择国内仓库"
-        style="width: 100%"
-        :options="whOpts"
-      />
-    </Modal>
-  </div>
+  >
+    <p class="mb-2">选择待收货且尚未生成入库单的采购单：</p>
+    <a-select
+      v-model:value="selectedPurchaseId"
+      show-search
+      option-filter-prop="label"
+      placeholder="选择采购单"
+      style="width: 100%; margin-bottom: 10px"
+      :options="poOpts.map((p) => ({
+        label: `${p.poNo} · ${p.supplierName || ''}${p.warehouseName ? ' · ' + p.warehouseName : ''}`,
+        value: p.id,
+      }))"
+      @change="onPurchaseChange"
+    />
+    <p class="mb-2">国内入库仓（采购单未指定时可在此选择）：</p>
+    <a-select
+      v-model:value="selectedWarehouseCode"
+      allow-clear
+      placeholder="选择国内仓库"
+      style="width: 100%"
+      :options="whOpts"
+    />
+  </Modal>
 </template>
 
 <style scoped>

@@ -1,12 +1,14 @@
 <script lang="ts" setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import dayjs from 'dayjs';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
 import { createSo, getMyStores, getProductPool } from '#/api/kcg/storeSales';
 import { warehouseOptions } from '#/api/kcg/overseasWarehouse';
 import { firstImageUrl } from '#/views/kcg/productCenter/helper/options';
-import KcgListPager from '../_shared/KcgListPager.vue';
+import KcgListPager from '../../_shared/KcgListPager.vue';
+import VxDatePicker from '../../productCenter/VxDatePicker.vue';
 
 defineOptions({ name: 'KcgStorePo' });
 
@@ -26,6 +28,8 @@ const form = reactive({
   companyId: undefined as string | undefined,
   storeId: undefined as string | undefined,
   warehouseCode: '' as string,
+  /** 业务下单日期，默认今天，可自定义 */
+  orderDate: dayjs().format('YYYY-MM-DD') as string,
   keyword: '',
   onlyMine: true,
 });
@@ -84,6 +88,13 @@ const cartTotalQty = computed(() => cart.value.reduce((s, i) => s + Number(i.qty
 const cartTotalAmount = computed(() =>
   cart.value.reduce((s, i) => s + Number(i.qty || 0) * Number(i.unitPrice || 0), 0),
 );
+
+const canSubmit = computed(() => !!form.storeId && cart.value.length > 0);
+const submitBlockReason = computed(() => {
+  if (!form.storeId) return '请先选择客户与门店';
+  if (!cart.value.length) return '请从左侧商品池加入商品后再提交';
+  return '';
+});
 
 function unwrap(res: any) {
   return res?.data ?? res ?? {};
@@ -252,6 +263,7 @@ async function submit() {
       const res = await createSo({
         storeId: form.storeId,
         warehouseCode,
+        orderDate: form.orderDate || dayjs().format('YYYY-MM-DD'),
         items: items.map((c) => ({
           productId: c.productId,
           qty: c.qty,
@@ -328,6 +340,13 @@ onMounted(async () => {
             :options="storeOptions"
             show-search
             option-filter-prop="label"
+          />
+          <span class="spo-muted">下单日期</span>
+          <VxDatePicker
+            v-model="form.orderDate"
+            format="YYYY-MM-DD"
+            placeholder="选择下单日期"
+            style="width: 160px"
           />
         </a-space>
         <div v-if="currentStore" class="spo-ship">
@@ -429,7 +448,17 @@ onMounted(async () => {
               合计 {{ cartTotalQty }} 件 · USD {{ cartTotalAmount.toFixed(2) }}
             </div>
             <div class="spo-muted" style="margin: 8px 0">提交时校验库存、进货价与授信额度；多仓商品将拆成多张订单</div>
-            <a-button type="primary" block :loading="submitting" :disabled="!cart.length" @click="submit">
+            <div v-if="!canSubmit" class="spo-submit-hint">
+              {{ submitBlockReason }}
+            </div>
+            <a-button
+              class="spo-submit-btn"
+              type="primary"
+              block
+              :loading="submitting"
+              :disabled="!canSubmit"
+              @click="submit"
+            >
               下一步：校验并提交
             </a-button>
           </a-card>
@@ -440,7 +469,7 @@ onMounted(async () => {
     <BasicModal
       @register="registerDetailModal"
       title="商品详情"
-      :width="640"
+      :width="720"
       :centered="true"
       :mask-closable="true"
       :destroy-on-close="true"
@@ -449,41 +478,82 @@ onMounted(async () => {
       cancel-text="关闭"
       @ok="onDetailAdd"
     >
-      <div v-if="detailRow" class="spo-detail">
-        <div class="spo-detail-head">
+      <div v-if="detailRow" class="kcg-dv">
+        <div class="kcg-dv-head">
           <div class="spo-detail-img">
             <img v-if="thumb(detailRow)" :src="thumb(detailRow)" alt="" />
             <span v-else>无图</span>
           </div>
-          <div>
-            <h3>{{ detailRow.productName || '-' }}</h3>
-            <div class="spo-muted">{{ detailRow.productNameEn || '' }}</div>
-            <div class="spo-muted" style="margin-top: 4px">
-              SKU {{ detailRow.skuCode || '-' }} · {{ detailRow.warehouseName || detailRow.warehouseCode || '-' }}
+          <div style="min-width: 0; flex: 1">
+            <div class="kcg-dv-no">{{ detailRow.productName || '—' }}</div>
+            <div class="kcg-dv-sub">
+              <span>SKU <b>{{ detailRow.skuCode || '—' }}</b></span>
+              <span>{{ detailRow.productNameEn || '' }}</span>
             </div>
           </div>
         </div>
-        <a-descriptions :column="2" size="small" bordered>
-          <a-descriptions-item label="品牌">{{ detailRow.brand || '-' }}</a-descriptions-item>
-          <a-descriptions-item label="条码">{{ detailRow.barcode || '-' }}</a-descriptions-item>
-          <a-descriptions-item label="规格">{{ detailRow.specModel || '-' }}</a-descriptions-item>
-          <a-descriptions-item label="包装">{{ detailRow.packConvert || detailRow.baseUnit || '-' }}</a-descriptions-item>
-          <a-descriptions-item label="分类">{{ detailRow.category1 || '-' }}</a-descriptions-item>
-          <a-descriptions-item label="可售库存">
-            {{ detailRow.availableQty }} {{ detailRow.baseUnit || '件' }}
-          </a-descriptions-item>
-          <a-descriptions-item label="门店进货价" :span="2">
-            <span :class="{ 'spo-price warn': !isPriced(detailRow) }">
-              {{ isPriced(detailRow) ? `USD ${Number(detailRow.salePrice || 0).toFixed(2)}` : '未设置（加入后可手填）' }}
-            </span>
-          </a-descriptions-item>
-        </a-descriptions>
+<div class="kcg-dv-stats">
+          <div class="kcg-dv-stat">
+            <div class="l">可售库存</div>
+            <div class="n">{{ detailRow.availableQty ?? 0 }}</div>
+          </div>
+          <div class="kcg-dv-stat">
+            <div class="l">门店进货价</div>
+            <div class="n money" :style="isPriced(detailRow) ? '' : 'color:#d97706'">
+              {{ isPriced(detailRow) ? `USD ${Number(detailRow.salePrice || 0).toFixed(2)}` : '未设置' }}
+            </div>
+          </div>
+          <div class="kcg-dv-stat">
+            <div class="l">品牌</div>
+            <div class="n" style="font-size: 15px">{{ detailRow.brand || '—' }}</div>
+          </div>
+          <div class="kcg-dv-stat">
+            <div class="l">所属仓库</div>
+            <div class="n" style="font-size: 15px">{{ detailRow.warehouseName || detailRow.warehouseCode || '—' }}</div>
+          </div>
+        </div>
+
+        <div class="kcg-dv-section">
+          <div class="kcg-dv-title">商品信息</div>
+          <div class="kcg-dv-grid cols-2">
+            <div class="kcg-dv-cell">
+              <div class="k">条码</div>
+              <div class="v mono">{{ detailRow.barcode || '—' }}</div>
+            </div>
+            <div class="kcg-dv-cell">
+              <div class="k">规格</div>
+              <div class="v">{{ detailRow.specModel || '—' }}</div>
+            </div>
+<div class="kcg-dv-cell">
+              <div class="k">包装</div>
+              <div class="v">{{ detailRow.packConvert || detailRow.baseUnit || '—' }}</div>
+            </div>
+            <div class="kcg-dv-cell">
+              <div class="k">分类</div>
+              <div class="v">{{ detailRow.category1 || '—' }}</div>
+            </div>
+            <div class="kcg-dv-cell">
+              <div class="k">可售库存</div>
+              <div class="v">{{ detailRow.availableQty ?? 0 }} {{ detailRow.baseUnit || '件' }}</div>
+            </div>
+            <div class="kcg-dv-cell">
+              <div class="k">门店进货价</div>
+              <div class="v" :class="{ money: isPriced(detailRow) }">
+                {{ isPriced(detailRow) ? `USD ${Number(detailRow.salePrice || 0).toFixed(2)}` : '未设置（加入后可手填）' }}
+              </div>
+            </div>
+          </div>
+          <div class="kcg-dv-note">
+            商品需按 SKU 加入进货清单；未设置进货价时，可在下方清单中手动填写单价。
+          </div>
+        </div>
       </div>
     </BasicModal>
   </div>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
+@import '../../_shared/kcg-detail.scss';
 .spo-layout {
   --spo-primary: #7c6bf0;
   --spo-primary-soft: #efeaff;
@@ -608,6 +678,33 @@ onMounted(async () => {
   background: var(--spo-primary);
   border-color: var(--spo-primary);
 }
+.spo-submit-btn {
+  height: 40px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+/* 禁用态的按钮改为浅紫底 + 深紫字，避免深灰字压在紫色底上看不清 */
+.spo-layout :deep(.spo-submit-btn.ant-btn-primary[disabled]),
+.spo-layout :deep(.spo-submit-btn.ant-btn-primary[disabled]:hover) {
+  background: #ddd6ff;
+  border-color: #ddd6ff;
+  color: #4f3fc4;
+  opacity: 1;
+}
+.spo-submit-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #f5f3ff;
+  border: 1px dashed #c7bcf5;
+  color: #5b4bc4;
+  font-size: 12px;
+  line-height: 1.5;
+}
 .spo-layout :deep(.ant-btn-link) {
   color: var(--spo-primary);
 }
@@ -664,6 +761,8 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 .spo-detail-img img { width: 100%; height: 100%; object-fit: cover; }
+/* 商品详情头部沿用详情视图规范，封面放大 */
+.kcg-dv-head .spo-detail-img { width: 76px; height: 76px; flex-shrink: 0; }
 .spo-detail h3 { margin: 0 0 4px; font-size: 16px; }
 @media (max-width: 1100px) {
   .spo-cards { grid-template-columns: 1fr; }

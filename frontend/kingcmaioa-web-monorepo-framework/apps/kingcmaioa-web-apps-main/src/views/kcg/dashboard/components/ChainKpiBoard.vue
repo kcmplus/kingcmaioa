@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { KpiItem } from '../helper/types';
+import { kpiLabel } from '../helper/presentation';
 
 defineProps<{ items: KpiItem[]; loading?: boolean }>();
 const emit = defineEmits<{ (e: 'click', item: KpiItem): void }>();
@@ -26,7 +27,7 @@ const stageMeta: Record<string, { color: string; label: string }> = {
           @click="item.path && emit('click', item)">
           <div class="kpi-item__stage">{{ stageMeta[item.stage || 'master']?.label || '业务' }}</div>
           <div class="kpi-item__value">{{ item.value }}</div>
-          <div class="kpi-item__label">{{ item.label }}</div>
+          <div class="kpi-item__label">{{ kpiLabel(item) }}</div>
         </div>
         <div v-if="!items.length" class="kpi-empty">暂无指标数据</div>
       </div>

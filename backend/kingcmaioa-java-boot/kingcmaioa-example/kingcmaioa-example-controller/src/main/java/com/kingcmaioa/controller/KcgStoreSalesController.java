@@ -67,6 +67,18 @@ public class KcgStoreSalesController {
         }
     }
 
+    @Operation(summary = "修改门店订单下单日期")
+    @PostMapping("/so/{id}/orderDate")
+    public ActionResult<Object> updateSoOrderDate(@PathVariable("id") String id,
+                                                  @RequestBody Map<String, Object> body) {
+        try {
+            storeSalesService.updateSoOrderDate(id, body);
+            return ActionResult.success("已更新");
+        } catch (IllegalArgumentException ex) {
+            return ActionResult.fail(ex.getMessage());
+        }
+    }
+
     @Operation(summary = "门店订单列表")
     @PostMapping("/so/getList")
     public ActionResult<PageListVO<Map<String, Object>>> listSo(@RequestBody KcgStoreSalesPagination pagination) {

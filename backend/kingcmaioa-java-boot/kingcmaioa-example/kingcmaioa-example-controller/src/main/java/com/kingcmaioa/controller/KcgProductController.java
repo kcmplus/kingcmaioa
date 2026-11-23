@@ -11,6 +11,8 @@ import com.kingcmaioa.model.kcgproduct.KcgProductPagination;
 import com.kingcmaioa.service.KcgProductService;
 import com.kingcmaioa.util.JsonUtil;
 import com.kingcmaioa.util.StringUtil;
+import com.kingcmaioa.util.UserProvider;
+import cn.dev33.satoken.stp.StpUtil;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -159,6 +161,30 @@ public class KcgProductController {
         return ActionResult.success(MsgCode.SU003.get());
     }
 
+    @Operation(summary = "移入回收站")
+    @PostMapping("/recycle")
+    public ActionResult<Object> moveToRecycleBin(@RequestBody List<String> ids) {
+        kcgProductService.moveToRecycleBin(ids);
+        return ActionResult.success("已移入回收站");
+    }
+
+    @Operation(summary = "从回收站恢复")
+    @PostMapping("/restore")
+    public ActionResult<Object> restoreFromRecycleBin(@RequestBody List<String> ids) {
+        kcgProductService.restoreFromRecycleBin(ids);
+        return ActionResult.success("已恢复商品");
+    }
+
+    @Operation(summary = "查询永久删除权限")
+    @GetMapping("/recycleCapabilities")
+    public ActionResult<Map<String, Object>> recycleCapabilities() {
+        boolean administrator = Boolean.TRUE.equals(UserProvider.getUser().getIsAdministrator());
+        Map<String, Object> result = new java.util.HashMap<>();
+        result.put("canPermanentDelete", administrator && StpUtil.hasPermission("btn_remove"));
+        result.put("canBatchPermanentDelete", administrator && StpUtil.hasPermission("btn_batchRemove"));
+        return ActionResult.success(result);
+    }
+
     @Operation(summary = "批量关联供应商")
     @PostMapping("/batchLinkSupplier")
     public ActionResult<Map<String, Object>> batchLinkSupplier(@RequestBody KcgProductBatchLinkSupplierForm form) {
@@ -182,6 +208,28 @@ public class KcgProductController {
         Map<String, Object> result = kcgProductService.syncCluePool(ids);
         String message = String.valueOf(result.getOrDefault("message", "同步完成"));
         return ActionResult.success(message, result);
+    }
+
+    @Operation(summary = "提交审核（type=supplier|internal）")
+    @PostMapping("/{id}/submitAudit")
+    public ActionResult<Object> submitAudit(@PathVariable("id") String id, @RequestBody(required = false) Map<String, Object> body) {
+        String type = body == null || body.get("type") == null ? "internal" : String.valueOf(body.get("type"));
+        kcgProductService.submitAudit(id, type);
+        boolean supplier = "supplier".equalsIgnoreCase(type) || "供应商".equals(type) || "供应商审核".equals(type);
+        return ActionResult.success(supplier ? "已提交供应商审核" : "已提交内部审核");
+    }
+
+    @Operation(summary = "审核通过/驳回（type=supplier|internal）")
+    @PostMapping("/{id}/audit")
+    public ActionResult<Object> audit(@PathVariable("id") String id, @RequestBody Map<String, Object> body) {
+        Object passObj = body == null ? null : body.get("pass");
+        boolean pass = passObj instanceof Boolean ? (Boolean) passObj : "true".equalsIgnoreCase(String.valueOf(passObj));
+        Object commentObj = body == null ? null : body.get("comment");
+        String type = body == null || body.get("type") == null ? "internal" : String.valueOf(body.get("type"));
+        kcgProductService.audit(id, type, pass, commentObj == null ? null : String.valueOf(commentObj));
+        boolean supplier = "supplier".equalsIgnoreCase(type) || "供应商".equals(type) || "供应商审核".equals(type);
+        String label = supplier ? "供应商审核" : "内部审核";
+        return ActionResult.success(pass ? (label + "通过") : (label + "已驳回"));
     }
 
     private List<String> extractIds(Map<String, Object> body) {

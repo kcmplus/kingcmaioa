@@ -356,8 +356,8 @@ watch(
 
 <template>
   <CreateFromClue v-if="showCreate" @back="closeCreate" @done="closeCreate" />
-  <div v-else-if="showCreateForm" class="cl-page">
-    <a-button style="margin-bottom: 12px" @click="closeCreate">← 返回需求单</a-button>
+  <div v-else-if="showCreateForm" class="cl-subpage">
+    <a-button class="cl-back" @click="closeCreate">← 返回需求单</a-button>
     <CreateForm :key="'clue-create'" @back="closeCreate" @done="closeCreate" />
   </div>
   <Detail v-else-if="detailId" :id="detailId" @back="closeDetail" @changed="loadData" @copied="closeDetail" />
@@ -500,6 +500,7 @@ watch(
 </template>
 
 <style scoped>
+/* 列表壳：固定高度、内部表格滚动；禁止套在新建/详情等长表单上 */
 .cl-page {
   --p: #2f6bff;
   --g: #28c76f;
@@ -512,6 +513,27 @@ watch(
   flex-direction: column;
   overflow: hidden;
   box-sizing: border-box;
+}
+/*
+ * 内嵌长表单：不要 height:100% + 嵌套 overflow-y:auto（易裁切且滚不动）。
+ * 随内容撑开，由布局层 .app-main 滚动。
+ */
+.cl-subpage {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 16px 20px 0;
+  background: #f5f7fb;
+}
+.cl-subpage .cl-back {
+  margin-bottom: 12px;
+}
+/* 内嵌时去掉子页重复外边距，避免双层 padding */
+.cl-subpage :deep(.cl-page) {
+  min-height: 0;
+  padding: 0 0 28px;
+  background: transparent;
 }
 .cl-page > .cl-head,
 .cl-page > .cl-tabs,

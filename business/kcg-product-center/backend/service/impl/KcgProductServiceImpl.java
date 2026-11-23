@@ -22,6 +22,7 @@ import com.kingcmaioa.model.kcgproduct.KcgProductPagination;
 import com.kingcmaioa.model.kcgproduct.KcgProductSupplierModel;
 import com.kingcmaioa.model.kcgproduct.KcgProductSupplierTierModel;
 import com.kingcmaioa.model.kcgproduct.KcgProductWarehouseModel;
+import com.kingcmaioa.service.KcgPreCoopProductService;
 import com.kingcmaioa.service.KcgProductService;
 import com.kingcmaioa.util.JsonUtil;
 import com.kingcmaioa.util.RandomUtil;
@@ -60,6 +61,7 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
     private final KcgProductSupplierTierMapper productSupplierTierMapper;
     private final KcgProductBarcodeMapper productBarcodeMapper;
     private final KcgProductWarehouseMapper productWarehouseMapper;
+    private final KcgPreCoopProductService kcgPreCoopProductService;
 
     @Override
     public List<KcgProductEntity> getList(KcgProductPagination pagination) {
@@ -103,6 +105,12 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
                 ? pagination.getProductStatus() : pagination.getStatus();
         if (StringUtil.isNotEmpty(productStatus)) {
             qw.eq("productStatus", productStatus);
+        }
+        if (StringUtil.isNotEmpty(pagination.getProductAuditStatus())) {
+            qw.eq("productAuditStatus", pagination.getProductAuditStatus());
+        }
+        if (StringUtil.isNotEmpty(pagination.getSupplierAuditStatus())) {
+            qw.eq("supplierAuditStatus", pagination.getSupplierAuditStatus());
         }
         String ingredient = StringUtil.isNotEmpty(pagination.getUnifiedIngredientStatus())
                 ? pagination.getUnifiedIngredientStatus() : pagination.getIngredient();
@@ -219,6 +227,12 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
         if (StringUtil.isEmpty(entity.getProductStatus())) {
             entity.setProductStatus("enabled");
         }
+        if (StringUtil.isEmpty(entity.getProductAuditStatus())) {
+            entity.setProductAuditStatus("draft");
+        }
+        if (StringUtil.isEmpty(entity.getSupplierAuditStatus())) {
+            entity.setSupplierAuditStatus("draft");
+        }
         if (StringUtil.isEmpty(entity.getPurchaseStatus())) {
             entity.setPurchaseStatus("enabled");
         }
@@ -263,6 +277,19 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
         // 同步状态由 syncCluePool 单独维护，普通编辑不得把它重置成未同步（表单不携带该字段）
         entity.setClueSyncStatus(db.getClueSyncStatus());
         entity.setClueSyncTime(db.getClueSyncTime());
+        // 双审核字段由 submitAudit/audit 维护，普通编辑保留原值
+        entity.setProductAuditStatus(db.getProductAuditStatus());
+        entity.setLastSubmitBy(db.getLastSubmitBy());
+        entity.setLastSubmitAt(db.getLastSubmitAt());
+        entity.setLastAuditBy(db.getLastAuditBy());
+        entity.setLastAuditAt(db.getLastAuditAt());
+        entity.setAuditComment(db.getAuditComment());
+        entity.setSupplierAuditStatus(db.getSupplierAuditStatus());
+        entity.setSupplierLastSubmitBy(db.getSupplierLastSubmitBy());
+        entity.setSupplierLastSubmitAt(db.getSupplierLastSubmitAt());
+        entity.setSupplierLastAuditBy(db.getSupplierLastAuditBy());
+        entity.setSupplierLastAuditAt(db.getSupplierLastAuditAt());
+        entity.setSupplierAuditComment(db.getSupplierAuditComment());
         calcMargin(entity);
         entity.setLastModifyTime(new Date());
         entity.setLastModifyUserId(UserProvider.getLoginUserId());
@@ -342,7 +369,7 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
         result.put("synced", synced);
         result.put("skipped", skipped);
         result.put("fail", fail);
-        result.put("message", "已同步 " + synced + " 件到采购需求池"
+        result.put("message", "已同步 " + synced + " 件到补货商品库"
                 + (skipped > 0 ? "，跳过已同步 " + skipped + " 件" : "")
                 + (fail.isEmpty() ? "" : "，失败 " + fail.size() + " 件"));
         return result;
@@ -1188,6 +1215,21 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
             m.put("shelfLifeMonths", e.getShelfLifeMonths());
             m.put("verifyStatus", e.getVerifyStatus());
             m.put("purchaseRemark", e.getPurchaseRemark());
+            if (StringUtil.isNotEmpty(e.getSupplierId())) {
+                Map<String, Object> live = productSupplierMapper.getSupplierNameById(e.getSupplierId());
+                Map<String, Object> opt = productSupplierMapper.getSupplierOptionById(e.getSupplierId());
+                if (live != null) {
+                    if (live.get("supplierName") != null) {
+                        m.put("supplierName", live.get("supplierName"));
+                    }
+                    if (live.get("supplierCode") != null) {
+                        m.put("supplierCode", live.get("supplierCode"));
+                    }
+                }
+                if (opt != null && opt.get("supplierStatus") != null) {
+                    m.put("supplierStatus", opt.get("supplierStatus"));
+                }
+            }
             list.add(m);
         }
         return list;
@@ -1222,6 +1264,112 @@ public class KcgProductServiceImpl extends SuperServiceImpl<KcgProductMapper, Kc
         map.put("base64", Base64.getEncoder().encodeToString(all));
         map.put("contentType", "text/csv;charset=utf-8");
         return map;
+    }
+
+    @Override
+    @DSTransactional
+    public void submitAudit(String id, String type) {
+        KcgProductEntity db = this.getById(id);
+        if (db == null) {
+            throw new RuntimeException("商品不存在");
+        }
+        boolean supplier = isSupplierAuditType(type);
+        if (supplier) {
+            assertHasLinkedSupplier(id);
+        }
+        String status = supplier
+                ? (StringUtil.isNotEmpty(db.getSupplierAuditStatus()) ? db.getSupplierAuditStatus() : "draft")
+                : (StringUtil.isNotEmpty(db.getProductAuditStatus()) ? db.getProductAuditStatus() : "draft");
+        if ("auditing".equals(status) || "passed".equals(status)) {
+            throw new RuntimeException((supplier ? "供应商审核" : "内部审核") + "当前状态不可再次提交");
+        }
+        Date now = new Date();
+        String userId = UserProvider.getLoginUserId();
+        com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<KcgProductEntity> uw =
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<>();
+        uw.eq(KcgProductEntity::getId, id)
+                .set(KcgProductEntity::getLastModifyTime, now)
+                .set(KcgProductEntity::getLastModifyUserId, userId);
+        if (supplier) {
+            uw.set(KcgProductEntity::getSupplierAuditStatus, "auditing")
+                    .set(KcgProductEntity::getSupplierLastSubmitBy, userId)
+                    .set(KcgProductEntity::getSupplierLastSubmitAt, now);
+        } else {
+            uw.set(KcgProductEntity::getProductAuditStatus, "auditing")
+                    .set(KcgProductEntity::getLastSubmitBy, userId)
+                    .set(KcgProductEntity::getLastSubmitAt, now);
+        }
+        this.update(uw);
+    }
+
+    @Override
+    @DSTransactional
+    public void audit(String id, String type, boolean pass, String comment) {
+        KcgProductEntity db = this.getById(id);
+        if (db == null) {
+            throw new RuntimeException("商品不存在");
+        }
+        boolean supplier = isSupplierAuditType(type);
+        String current = supplier ? db.getSupplierAuditStatus() : db.getProductAuditStatus();
+        if (!"auditing".equals(current)) {
+            throw new RuntimeException("仅【审核中】的" + (supplier ? "供应商审核" : "内部审核") + "可以操作");
+        }
+        // 供应商审核通过时再次校验，避免提交后关联被清空仍通过
+        if (supplier && pass) {
+            assertHasLinkedSupplier(id);
+        }
+        String next = pass ? "passed" : "rejected";
+        Date now = new Date();
+        String userId = UserProvider.getLoginUserId();
+        com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<KcgProductEntity> uw =
+                new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<>();
+        uw.eq(KcgProductEntity::getId, id)
+                .set(KcgProductEntity::getLastModifyTime, now)
+                .set(KcgProductEntity::getLastModifyUserId, userId);
+        if (supplier) {
+            uw.set(KcgProductEntity::getSupplierAuditStatus, next)
+                    .set(KcgProductEntity::getSupplierLastAuditBy, userId)
+                    .set(KcgProductEntity::getSupplierLastAuditAt, now)
+                    .set(KcgProductEntity::getSupplierAuditComment, comment);
+        } else {
+            uw.set(KcgProductEntity::getProductAuditStatus, next)
+                    .set(KcgProductEntity::getLastAuditBy, userId)
+                    .set(KcgProductEntity::getLastAuditAt, now)
+                    .set(KcgProductEntity::getAuditComment, comment);
+        }
+        this.update(uw);
+        if (pass) {
+            // 双方都通过才入预合作池
+            KcgProductEntity latest = this.getById(id);
+            if (latest != null
+                    && "passed".equals(latest.getProductAuditStatus())
+                    && "passed".equals(latest.getSupplierAuditStatus())) {
+                kcgPreCoopProductService.trySyncPreCoopByProduct(id);
+            }
+        } else {
+            kcgPreCoopProductService.invalidateByProduct(id);
+        }
+    }
+
+    /** 供应商审核要求商品至少关联 1 家供应商 */
+    private void assertHasLinkedSupplier(String productId) {
+        List<KcgProductSupplierEntity> rows = productSupplierMapper.listByForeignId(productId);
+        boolean has = false;
+        if (rows != null) {
+            for (KcgProductSupplierEntity e : rows) {
+                if (e != null && StringUtil.isNotEmpty(e.getSupplierId())) {
+                    has = true;
+                    break;
+                }
+            }
+        }
+        if (!has) {
+            throw new RuntimeException("请先关联供应商后再提交供应商审核");
+        }
+    }
+
+    private static boolean isSupplierAuditType(String type) {
+        return "supplier".equalsIgnoreCase(type) || "供应商".equals(type) || "供应商审核".equals(type);
     }
 
     private static String csv(Object v) {

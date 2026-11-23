@@ -2,12 +2,14 @@
 import { onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { createOnboard, getOnboardInfo, getOnboardList, getStoreInfo, getStoreList, updateOnboard } from '#/api/kcg/storeMgmt';
 
 defineOptions({ name: 'KcgOnboardForm' });
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { createMessage } = useMessage();
 const saving = ref(false);
 const store = ref<any>({});
@@ -108,11 +110,11 @@ async function loadDetail() {
 
 async function save(submit: boolean) {
   if (!form.storeId) {
-    createMessage.error('请选择门店');
+    createMessage.error(t('kcg.storeMgmt.onboard.selectStoreRequired'));
     return;
   }
   if (!form.legalName?.trim()) {
-    createMessage.error('请填写法定公司名称');
+    createMessage.error(t('kcg.storeMgmt.onboard.legalNameRequired'));
     return;
   }
   saving.value = true;
@@ -132,10 +134,10 @@ async function save(submit: boolean) {
     };
     if (form.id) await updateOnboard(payload);
     else await createOnboard(payload);
-    createMessage.success(submit ? '已提交开户审核' : '草稿已保存');
+    createMessage.success(submit ? t('kcg.storeMgmt.onboard.submitted') : t('kcg.storeMgmt.credit.draftSaved'));
     router.push('/kcg/storeMgmt/onboard/index');
   } catch (e: any) {
-    createMessage.error(e?.message || '保存失败');
+    createMessage.error(e?.message || t('kcg.storeMgmt.credit.saveFailed'));
   } finally {
     saving.value = false;
   }
@@ -156,57 +158,59 @@ onMounted(async () => {
   <div class="vx-page">
     <div class="vx-head">
       <div class="vx-actions">
-        <a-button :loading="saving" @click="save(false)">保存草稿</a-button>
-        <a-button type="primary" class="vx-primary" :loading="saving" @click="save(true)">提交开户审核</a-button>
+        <a-button :loading="saving" @click="save(false)">{{ t('kcg.storeMgmt.credit.saveDraft') }}</a-button>
+        <a-button type="primary" class="vx-primary" :loading="saving" @click="save(true)">{{ t('kcg.storeMgmt.onboard.submitReview') }}</a-button>
       </div>
     </div>
 
-    <div v-if="form.auditOpinion" class="vx-tip">审核意见：{{ form.auditOpinion }}（当前为草稿，可修改后重新提交）</div>
+    <div v-if="form.auditOpinion" class="vx-tip">
+      {{ t('kcg.storeMgmt.onboard.auditOpinionPrefix') }} {{ form.auditOpinion }} ({{ t('kcg.storeMgmt.onboard.draftEditable') }})
+    </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">已建门店</div>
-      <a-form-item v-if="!route.query.id" label="选择门店" required>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.onboard.existingStore') }}</div>
+      <a-form-item v-if="!route.query.id" :label="t('kcg.storeMgmt.onboard.selectStore')" required>
         <a-select v-model:value="form.storeId" show-search option-filter-prop="label" :options="storeOpts" style="width:420px" @change="(v:string)=>loadStore(v)" />
       </a-form-item>
       <div v-if="store.id" class="readonly">
-        <div><label>门店</label><b>{{ store.storeName }}</b></div>
-        <div><label>地址</label><span>{{ store.address || '-' }}</span></div>
-        <div><label>联系人</label><span>{{ store.contactName || '-' }}</span></div>
-        <div><label>门店照片</label><span>{{ store.photoCount || 0 }} 张</span></div>
+        <div><label>{{ t('kcg.storeMgmt.onboard.store') }}</label><b>{{ store.storeName }}</b></div>
+        <div><label>{{ t('kcg.storeMgmt.onboard.address') }}</label><span>{{ store.address || '-' }}</span></div>
+        <div><label>{{ t('kcg.storeMgmt.onboard.contact') }}</label><span>{{ store.contactName || '-' }}</span></div>
+        <div><label>{{ t('kcg.storeMgmt.onboard.storePhotos') }}</label><span>{{ t('kcg.storeMgmt.onboard.photoCount', { count: store.photoCount || 0 }) }}</span></div>
       </div>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">客户公司与账单信息</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.onboard.companyBilling') }}</div>
       <a-row :gutter="16">
-        <a-col :span="8"><a-form-item label="法定公司名称" required><a-input v-model:value="form.legalName" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="DBA / 营业名称"><a-input v-model:value="form.dbaName" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="公司类型"><a-input v-model:value="form.companyType" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="EIN / 税号"><a-input v-model:value="form.ein" /></a-form-item></a-col>
-        <a-col :span="16"><a-form-item label="注册地址"><a-input v-model:value="form.regAddress" /></a-form-item></a-col>
-        <a-col :span="16"><a-form-item label="账单地址 / Bill To"><a-input v-model:value="form.billAddress" :disabled="form.billSameAsReg" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label=" "><a-checkbox v-model:checked="form.billSameAsReg">同注册地址</a-checkbox></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.legalName')" required><a-input v-model:value="form.legalName" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.dbaName')"><a-input v-model:value="form.dbaName" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.companyType')"><a-input v-model:value="form.companyType" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.ein')"><a-input v-model:value="form.ein" /></a-form-item></a-col>
+        <a-col :span="16"><a-form-item :label="t('kcg.storeMgmt.onboard.registeredAddress')"><a-input v-model:value="form.regAddress" /></a-form-item></a-col>
+        <a-col :span="16"><a-form-item :label="t('kcg.storeMgmt.onboard.billTo')"><a-input v-model:value="form.billAddress" :disabled="form.billSameAsReg" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item label=" "><a-checkbox v-model:checked="form.billSameAsReg">{{ t('kcg.storeMgmt.onboard.sameAsRegistered') }}</a-checkbox></a-form-item></a-col>
       </a-row>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">交付与证明附件</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.onboard.deliveryDocuments') }}</div>
       <a-row :gutter="16">
-        <a-col :span="16"><a-form-item label="收货地址 / Ship To"><a-input v-model:value="form.shipAddress" :disabled="form.shipSameAsStore" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label=" "><a-checkbox v-model:checked="form.shipSameAsStore">同门店地址</a-checkbox></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="账单联系人 / AP"><a-input v-model:value="form.apName" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="AP 邮箱"><a-input v-model:value="form.apEmail" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="公司注册证明"><a-input v-model:value="form.attCompanyCert" placeholder="Certificate.pdf" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="税号证明"><a-input v-model:value="form.attEinCert" placeholder="EIN.pdf" /></a-form-item></a-col>
-        <a-col :span="8"><a-form-item label="Resale Certificate"><a-input v-model:value="form.attResaleCert" placeholder="可选" /></a-form-item></a-col>
+        <a-col :span="16"><a-form-item :label="t('kcg.storeMgmt.onboard.shipTo')"><a-input v-model:value="form.shipAddress" :disabled="form.shipSameAsStore" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item label=" "><a-checkbox v-model:checked="form.shipSameAsStore">{{ t('kcg.storeMgmt.onboard.sameAsStore') }}</a-checkbox></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.apContact')"><a-input v-model:value="form.apName" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.apEmail')"><a-input v-model:value="form.apEmail" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.companyCertificate')"><a-input v-model:value="form.attCompanyCert" placeholder="Certificate.pdf" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.einCertificate')"><a-input v-model:value="form.attEinCert" placeholder="EIN.pdf" /></a-form-item></a-col>
+        <a-col :span="8"><a-form-item :label="t('kcg.storeMgmt.onboard.resaleCertificate')"><a-input v-model:value="form.attResaleCert" :placeholder="t('kcg.storeMgmt.onboard.optional')" /></a-form-item></a-col>
       </a-row>
-      <div class="vx-tip">开户通过后可预付款下单；如需 Net 账期请另行提交信用申请。开户与授信相互独立。</div>
+      <div class="vx-tip">{{ t('kcg.storeMgmt.onboard.onboardNotice') }}</div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.vx-page{--vx-primary:#8b7cf6;--vx-primary-soft:#ede9fe;--vx-border:#e8e0ff;min-height:100%;padding:16px 20px 28px;background:linear-gradient(180deg,#f7f5ff,#faf8ff);color:#4b4664}
+.vx-page{--vx-primary:#8b7cf6;--vx-primary-soft:#ede9fe;--vx-border:#e8e0ff;box-sizing:border-box;min-height:100%;height:auto;overflow:visible;padding:16px 20px 28px;background:linear-gradient(180deg,#f7f5ff,#faf8ff);color:#4b4664;-webkit-overflow-scrolling:touch}
 .vx-head{display:flex;justify-content:flex-end;gap:12px;margin-bottom:14px}
 .vx-actions{display:flex;gap:8px}.vx-card{background:#fff;border:1px solid var(--vx-border);border-radius:12px;padding:16px 18px;margin-bottom:12px}
 .vx-section-title{font-weight:600;margin-bottom:12px}.vx-primary{background:var(--vx-primary)!important;border-color:var(--vx-primary)!important}

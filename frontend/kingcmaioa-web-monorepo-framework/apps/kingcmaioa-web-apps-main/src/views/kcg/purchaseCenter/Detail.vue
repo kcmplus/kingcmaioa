@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { SearchOutlined } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import {
   approvePass,
   getInfo,
@@ -36,6 +37,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits(['back', 'replenish', 'changed', 'openReceipt', 'openReceiptList']);
 const { createMessage, createConfirm } = useMessage();
+const { t } = useI18n();
 const acting = ref(false);
 const flowRef = ref<{ openShipModal: (row: Recordable) => void }>();
 const receiveRef = ref<{ openReceiveModal: (row: Recordable) => void }>();
@@ -98,7 +100,86 @@ const tablePay = ref<Recordable[]>([]);
 const tableAttach = ref<Recordable[]>([]);
 const tableLog = ref<Recordable[]>([]);
 
-const title = computed(() => (info.value.poNo ? `采购单详情 · ${info.value.poNo}` : '采购单详情'));
+const title = computed(() => (
+  info.value.poNo
+    ? `${t('kcg.purchaseCenter.detail.title')} · ${info.value.poNo}`
+    : t('kcg.purchaseCenter.detail.title')
+));
+const sceneKeys: Record<string, string> = {
+  clue: 'sceneClue',
+  safety: 'sceneSafety',
+  salesOos: 'sceneSalesOos',
+  newProduct: 'sceneNewProduct',
+  direct: 'sceneDirect',
+  regular: 'sceneRegular',
+};
+const purchaseTypeKeys: Record<string, string> = {
+  domestic: 'purchaseDomestic',
+  usLocal: 'purchaseUsLocal',
+};
+const statusKeys: Record<string, string> = {
+  draft: 'statusDraft',
+  approving: 'statusApproving',
+  toShip: 'statusToShip',
+  shipping: 'statusShipping',
+  domesticArrived: 'statusDomesticArrived',
+  toReceive: 'statusToReceive',
+  partial: 'statusPartial',
+  done: 'statusDone',
+  closed: 'statusClosed',
+};
+const demandTypeKeys: Record<string, string> = {
+  store: 'demandTypeStore',
+  sales: 'demandTypeSales',
+  safety: 'demandTypeSafety',
+  newProduct: 'demandTypeNewProduct',
+};
+const logTypeKeys: Record<string, string> = {
+  draft: 'logDraft',
+  submit: 'logSubmit',
+  approve_sup: 'logSupervisorApproval',
+  approve_fin: 'logFinanceApproval',
+  place: 'logPurchasePlaced',
+  ship: 'logSupplierShipped',
+  transit: 'logInTransit',
+  arrive_cn: 'logArrivedDomestic',
+  arrive: 'logArrived',
+  receive: 'logReceived',
+  done: 'logCompleted',
+  close: 'logClosed',
+};
+const payMethodKeys: Record<string, string> = {
+  '月结30天': 'payMonthly30',
+  '月结60天': 'payMonthly60',
+  '货到付款': 'payOnDelivery',
+  '预付全款': 'payPrepaid',
+};
+function translatedLabel(
+  value: string | undefined,
+  labels: Record<string, string>,
+  namespace: 'list' | 'detail',
+  options: any[],
+) {
+  const key = value ? labels[value] : undefined;
+  return key
+    ? t(`kcg.purchaseCenter.${namespace}.${key}`)
+    : labelOf(options, value);
+}
+const purchaseStatus = computed(() => {
+  const status = String(info.value.poStatus || '');
+  return {
+    label: statusKeys[status]
+      ? t(`kcg.purchaseCenter.list.${statusKeys[status]}`)
+      : displayStatus(info.value).label,
+    color: displayStatus(info.value).color,
+  };
+});
+const payMethodOptions = computed(() =>
+  PAY_METHOD_OPTIONS.map((option) => ({
+    ...option,
+    label: payMethodKeys[option.value] ? t(`kcg.purchaseCenter.detail.${payMethodKeys[option.value]}`) : option.label,
+  })),
+);
 const pendingPay = computed(() => {
   const total = Number(info.value.totalAmount || 0);
   const paid = Number(info.value.paidAmount || 0);
@@ -158,19 +239,19 @@ function openPreview(f: { name: string; url: string }) {
 }
 
 // 规则：采购数量、单价只读展示，编辑态也不允许改
-const itemColumns = [
-  { title: 'SKU', dataIndex: 'skuCode', width: 110 },
-  { title: 'UPC', dataIndex: 'upcCode', width: 110 },
-  { title: '商品名称', dataIndex: 'productName', width: 140 },
-  { title: '单位', dataIndex: 'baseUnit', width: 60 },
-  { title: '商品统一配料表', dataIndex: 'unifiedIngredient', width: 150 },
-  { title: '采购数量', dataIndex: 'qty', width: 90 },
-  { title: '单价', dataIndex: 'unitPrice', width: 90 },
-  { title: '税率', dataIndex: 'taxRate', width: 70 },
-  { title: '含税金额', dataIndex: 'lineAmount', width: 100 },
-  { title: '已收', dataIndex: 'receivedQty', width: 70 },
-  { title: '目标仓', dataIndex: 'targetWarehouse', width: 110 },
-];
+const itemColumns = computed(() => [
+  { title: t('kcg.purchaseCenter.detail.sku'), dataIndex: 'skuCode', width: 110 },
+  { title: t('kcg.purchaseCenter.detail.upc'), dataIndex: 'upcCode', width: 110 },
+  { title: t('kcg.purchaseCenter.detail.productName'), dataIndex: 'productName', width: 140 },
+  { title: t('kcg.purchaseCenter.detail.unit'), dataIndex: 'baseUnit', width: 60 },
+  { title: t('kcg.purchaseCenter.detail.ingredientSheet'), dataIndex: 'unifiedIngredient', width: 150 },
+  { title: t('kcg.purchaseCenter.detail.quantity'), dataIndex: 'qty', width: 90 },
+  { title: t('kcg.purchaseCenter.detail.unitPrice'), dataIndex: 'unitPrice', width: 90 },
+  { title: t('kcg.purchaseCenter.detail.taxRate'), dataIndex: 'taxRate', width: 70 },
+  { title: t('kcg.purchaseCenter.detail.lineAmount'), dataIndex: 'lineAmount', width: 100 },
+  { title: t('kcg.purchaseCenter.detail.received'), dataIndex: 'receivedQty', width: 70 },
+  { title: t('kcg.purchaseCenter.detail.targetWarehouse'), dataIndex: 'targetWarehouse', width: 110 },
+]);
 
 /** 后端附件行 → 上传组件列表 */
 function toUploadList(rows: Recordable[] = []) {
@@ -207,12 +288,12 @@ function fromUploadList(list: any[] = []) {
     .filter(Boolean);
 }
 const feeRows = computed(() => [
-  { label: '货款', value: info.value.goodsAmount ?? info.value.totalAmount },
-  { label: '供应商折扣', value: info.value.supplierDiscount, neg: true },
-  { label: '国内提货费', value: info.value.domesticPickupFee },
-  { label: '国内运费', value: info.value.domesticShipFee },
-  { label: '保险报关费', value: info.value.insuranceFee },
-  { label: '其他费用', value: info.value.otherFee },
+  { label: t('kcg.purchaseCenter.detail.goodsAmount'), value: info.value.goodsAmount ?? info.value.totalAmount },
+  { label: t('kcg.purchaseCenter.detail.supplierDiscount'), value: info.value.supplierDiscount, neg: true },
+  { label: t('kcg.purchaseCenter.detail.pickupFee'), value: info.value.domesticPickupFee },
+  { label: t('kcg.purchaseCenter.detail.domesticFreight'), value: info.value.domesticShipFee },
+  { label: t('kcg.purchaseCenter.detail.insurance'), value: info.value.insuranceFee },
+  { label: t('kcg.purchaseCenter.detail.otherFees'), value: info.value.otherFee },
 ]);
 
 const logisticsSteps = computed(() => {
@@ -227,10 +308,10 @@ const logisticsSteps = computed(() => {
   };
   const current = idxMap[st] ?? -1;
   return [
-    { key: 'ship', label: '供应商发货' },
-    { key: 'cnTransit', label: '国内在途' },
-    { key: 'cnArrive', label: '已到国内仓' },
-    { key: 'inbound', label: '入库完成' },
+    { key: 'ship', label: t('kcg.purchaseCenter.detail.shipStep') },
+    { key: 'cnTransit', label: t('kcg.purchaseCenter.detail.transitStep') },
+    { key: 'cnArrive', label: t('kcg.purchaseCenter.detail.arrivedStep') },
+    { key: 'inbound', label: t('kcg.purchaseCenter.detail.inboundStep') },
   ].map((s, idx) => ({
     ...s,
     done: current > idx || st === 'done',
@@ -246,9 +327,46 @@ function fmt(val: any, withTime = false) {  if (val == null || val === '') retur
 
 function payStatusLabel() {
   const st = info.value.payStatus;
-  if (st === 'paid') return '已付款';
-  if (st === 'partial' || pendingPay.value > 0 && Number(info.value.paidAmount || 0) > 0) return '部分付款';
-  return '未付款';
+  if (st === 'paid') return t('kcg.purchaseCenter.detail.paid');
+  if (st === 'partial' || pendingPay.value > 0 && Number(info.value.paidAmount || 0) > 0) {
+    return t('kcg.purchaseCenter.detail.partiallyPaid');
+  }
+  return t('kcg.purchaseCenter.detail.unpaid');
+}
+
+const shipmentStatusKeys: Record<string, string> = {
+  pending: 'shipPending',
+  toShip: 'shipPending',
+  shipped: 'shipShipped',
+  shipping: 'shipInTransit',
+  in_transit: 'shipInTransit',
+  arrived: 'shipArrived',
+  done: 'shipArrived',
+};
+const receivingStatusKeys: Record<string, string> = {
+  pending: 'receivePending',
+  partial: 'receivePartial',
+  received: 'receiveReceived',
+  done: 'receiveDone',
+};
+const qualityStatusKeys: Record<string, string> = {
+  pending: 'qualityPending',
+  passed: 'qualityPassed',
+  qualified: 'qualityPassed',
+  failed: 'qualityFailed',
+  rejected: 'qualityFailed',
+};
+function statusText(value: unknown, keys: Record<string, string>) {
+  const raw = String(value ?? '').trim();
+  if (!raw) return '—';
+  const key = keys[raw];
+  return key ? t(`kcg.purchaseCenter.detail.${key}`) : raw;
+}
+
+function payMethodText(value: unknown) {
+  const raw = String(value ?? '').trim();
+  const key = payMethodKeys[raw];
+  return key ? t(`kcg.purchaseCenter.detail.${key}`) : raw || '—';
 }
 
 async function init(data: Recordable) {
@@ -272,7 +390,7 @@ async function init(data: Recordable) {
     tableLog.value = detail.tableLog || [];
     if (data?.autoEdit) setTimeout(() => openEdit(), 300);
   } catch (e: any) {
-    createMessage.error(e?.message || '加载详情失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.detail.loadFailed'));
   }
 }
 
@@ -302,7 +420,7 @@ const editForm = ref<Recordable>({});
 // 规则：附件用平台上传组件；编辑态与 tableAttach 双向转换后随草稿一起保存
 const attachFileList = ref<any[]>([]);
 function openEdit() {
-  if (!isDraft.value) return createMessage.warning('仅草稿状态可编辑');
+  if (!isDraft.value) return createMessage.warning(t('kcg.purchaseCenter.detail.draftOnlyEdit'));
   editForm.value = {
     supplierName: info.value.supplierName || '',
     supplierCode: info.value.supplierCode || '',
@@ -353,7 +471,7 @@ function ensureEditForm() {
 
 /** 保存草稿：业务字段 + 附件 + 备注，状态保持 draft */
 async function saveDraft() {
-  if (!isDraft.value) return createMessage.warning('仅草稿状态可保存');
+  if (!isDraft.value) return createMessage.warning(t('kcg.purchaseCenter.detail.draftOnlySave'));
   ensureEditForm();
   try {
     acting.value = true;
@@ -374,11 +492,11 @@ async function saveDraft() {
       tablePay: tablePay.value,
       tableAttach: attaches,
     });
-    createMessage.success('草稿已保存');
+    createMessage.success(t('kcg.purchaseCenter.detail.saveSuccess'));
     editing.value = false;
     await reloadDetail();
   } catch (e: any) {
-    createMessage.error(e?.message || '保存草稿失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.detail.saveFailed'));
   } finally {
     acting.value = false;
   }
@@ -411,7 +529,7 @@ function runAction(title: string, content: string, api: () => Promise<any>, okMs
         createMessage.success(okMsg);
         await reloadDetail();
       } catch (e: any) {
-        createMessage.error(e?.message || '操作失败');
+        createMessage.error(e?.message || t('kcg.purchaseCenter.detail.operationFailed'));
         throw e;
       } finally {
         acting.value = false;
@@ -422,7 +540,7 @@ function runAction(title: string, content: string, api: () => Promise<any>, okMs
 
 function onReplenish() {
   if (!canReplenish.value) {
-    createMessage.warning('已关闭订单不可补货');
+    createMessage.warning(t('kcg.purchaseCenter.detail.closedCannotReplenish'));
     return;
   }
   emit('replenish', { id: info.value.id || info.value.f_id, ...info.value });
@@ -442,7 +560,7 @@ function printPayload() {
 
 function onExport() {
   printPurchaseOrder(printPayload(), { pdf: true });
-  createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
+  createMessage.info(t('kcg.purchaseCenter.detail.exportHint'));
 }
 
 function onPrint() {
@@ -455,22 +573,22 @@ function onViewLogistics() {
 }
 
 function onSubmit() {
-  runAction('提交审批', `确认提交 ${info.value.poNo || ''}？`, () => submitApprove(info.value.id), '已提交审批');
+  runAction(t('kcg.purchaseCenter.detail.submit'), t('kcg.purchaseCenter.detail.submitConfirm', { poNo: info.value.poNo || '' }), () => submitApprove(info.value.id), t('kcg.purchaseCenter.detail.submitted'));
 }
 function onApprove() {
-  runAction('审批通过', `确认通过 ${info.value.poNo || ''}？`, () => approvePass(info.value.id), '审批通过');
+  runAction(t('kcg.purchaseCenter.detail.approve'), t('kcg.purchaseCenter.detail.approveConfirm', { poNo: info.value.poNo || '' }), () => approvePass(info.value.id), t('kcg.purchaseCenter.detail.approved'));
 }
 function onInvalidate() {
-  runAction('作废', `确认作废 ${info.value.poNo || ''}？`, () => invalidate(info.value.id), '已作废');
+  runAction(t('kcg.purchaseCenter.detail.void'), t('kcg.purchaseCenter.detail.voidConfirm', { poNo: info.value.poNo || '' }), () => invalidate(info.value.id), t('kcg.purchaseCenter.detail.voided'));
 }
 function onShip() {
   flowRef.value?.openShipModal(info.value);
 }
 function onArriveDomestic() {
-  runAction('确认到达国内仓', '确认货物已到达国内仓库？状态将变为待收货。', () => markArriveDomestic(info.value.id), '已到达国内仓库');
+  runAction(t('kcg.purchaseCenter.detail.confirmDomesticArrival'), t('kcg.purchaseCenter.detail.arrivalConfirm'), () => markArriveDomestic(info.value.id), t('kcg.purchaseCenter.detail.domesticArrived'));
 }
 function onArrive() {
-  runAction('确认到货', '确认货物已到达国内仓库？状态将变为待收货。', () => markArrive(info.value.id), '已到货');
+  runAction(t('kcg.purchaseCenter.detail.confirmArrival'), t('kcg.purchaseCenter.detail.arrivalConfirm'), () => markArrive(info.value.id), t('kcg.purchaseCenter.detail.arrived'));
 }
 function onReceive() {
   receiveRef.value?.openReceiveModal(info.value);
@@ -526,8 +644,8 @@ watch(
 <template>
   <div class="pc-subpage">
     <div class="pc-subpage-bar">
-      <a-button @click="goBack">返回</a-button>
-      <span class="pc-subpage-title">{{ editing ? '编辑采购单' : title }}</span>
+      <a-button @click="goBack">{{ t('kcg.purchaseCenter.detail.back') }}</a-button>
+      <span class="pc-subpage-title">{{ editing ? t('kcg.purchaseCenter.detail.editTitle') : title }}</span>
     </div>
     <div class="pd">
       <div class="pd-scroll">
@@ -535,79 +653,79 @@ watch(
         <div>
           <div class="pd-po-row">
             <span class="pd-po">{{ info.poNo || '—' }}</span>
-            <a-tag color="purple">{{ labelOf(PURCHASE_TYPE_OPTIONS, info.purchaseType) }}</a-tag>
-            <a-tag>{{ labelOf(PO_SCENE_OPTIONS, info.poScene) }}</a-tag>
-            <a-tag :color="displayStatus(info).color">{{ displayStatus(info).label }}</a-tag>
+            <a-tag color="purple">{{ translatedLabel(info.purchaseType, purchaseTypeKeys, 'list', PURCHASE_TYPE_OPTIONS) }}</a-tag>
+            <a-tag>{{ translatedLabel(info.poScene, sceneKeys, 'list', PO_SCENE_OPTIONS) }}</a-tag>
+            <a-tag :color="purchaseStatus.color">{{ purchaseStatus.label }}</a-tag>
           </div>
           <div class="pd-meta">
-            创建时间 {{ fmt(info.creatorTime, true) }}　更新时间 {{ fmt(info.lastModifyTime, true) }}
+            {{ t('kcg.purchaseCenter.detail.createdAt') }} {{ fmt(info.creatorTime, true) }}　{{ t('kcg.purchaseCenter.detail.updatedAt') }} {{ fmt(info.lastModifyTime, true) }}
           </div>
         </div>
         <div class="pd-actions">
           <template v-if="!editing">
-            <a-button v-if="isDraft" type="primary" @click="openEdit">编辑</a-button>
+            <a-button v-if="isDraft" type="primary" @click="openEdit">{{ t('kcg.purchaseCenter.detail.edit') }}</a-button>
           </template>
           <template v-else>
-            <a-button @click="cancelEdit">取消</a-button>
-            <a-button type="primary" :loading="acting" @click="saveDraft">保存草稿</a-button>
+            <a-button @click="cancelEdit">{{ t('kcg.purchaseCenter.detail.cancel') }}</a-button>
+            <a-button type="primary" :loading="acting" @click="saveDraft">{{ t('kcg.purchaseCenter.detail.saveDraft') }}</a-button>
           </template>
-          <a-button @click="onExport">导出PDF</a-button>
-          <a-button @click="onPrint">打印回单</a-button>
+          <a-button @click="onExport">{{ t('kcg.purchaseCenter.detail.exportPdf') }}</a-button>
+          <a-button @click="onPrint">{{ t('kcg.purchaseCenter.detail.printReceipt') }}</a-button>
           <a-button v-if="canReplenish" type="primary" class="pd-green" :loading="acting" @click="onReplenish">
-            + 订单补货
+            + {{ t('kcg.purchaseCenter.detail.replenish') }}
           </a-button>
         </div>
       </div>
 
       <div class="pd-card">
-        <div class="pd-card-title">采购基本信息</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.basic') }}</div>
         <a-row :gutter="[12, 14]">
-          <a-col :span="6"><span class="k">采购单号</span><span class="v link">{{ info.poNo || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">采购场景</span><span class="v">{{ labelOf(PO_SCENE_OPTIONS, info.poScene) }}</span></a-col>
-          <a-col :span="6"><span class="k">采购日期</span><span class="v">{{ fmt(info.orderDate) }}</span></a-col>
-          <a-col :span="6"><span class="k">币种</span><span class="v">CNY</span></a-col>
-          <a-col :span="6"><span class="k">账期</span><span class="v"><a-select v-if="editing" v-model:value="editForm.payMethod" :options="PAY_METHOD_OPTIONS" allow-clear style="width:100%" /><template v-else>{{ info.payMethod || '—' }}</template></span></a-col>
-          <a-col :span="6"><span class="k">采购类型</span><span class="v">{{ labelOf(PURCHASE_TYPE_OPTIONS, info.purchaseType) }}</span></a-col>
-          <a-col :span="6"><span class="k">订单状态</span><span class="v"><a-tag :color="displayStatus(info).color">{{ displayStatus(info).label }}</a-tag></span></a-col>
-          <a-col :span="6"><span class="k">来源单号</span><span class="v link">{{ info.sourceNo || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">原采购单号</span><span class="v link">{{ info.originPoNo || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">采购专员</span><span class="v"><a-input v-if="editing" v-model:value="editForm.buyerName" /><template v-else>{{ info.buyerName || '—' }}</template></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.poNo') }}</span><span class="v link">{{ info.poNo || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.scene') }}</span><span class="v">{{ translatedLabel(info.poScene, sceneKeys, 'list', PO_SCENE_OPTIONS) }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.orderDate') }}</span><span class="v">{{ fmt(info.orderDate) }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.currency') }}</span><span class="v">CNY</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.paymentTerms') }}</span><span class="v"><a-select v-if="editing" v-model:value="editForm.payMethod" :options="payMethodOptions" allow-clear style="width:100%" /><template v-else>{{ payMethodText(info.payMethod) }}</template></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.purchaseType') }}</span><span class="v">{{ translatedLabel(info.purchaseType, purchaseTypeKeys, 'list', PURCHASE_TYPE_OPTIONS) }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.orderStatus') }}</span><span class="v"><a-tag :color="purchaseStatus.color">{{ purchaseStatus.label }}</a-tag></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.sourceNo') }}</span><span class="v link">{{ info.sourceNo || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.originPoNo') }}</span><span class="v link">{{ info.originPoNo || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.buyer') }}</span><span class="v"><a-input v-if="editing" v-model:value="editForm.buyerName" /><template v-else>{{ info.buyerName || '—' }}</template></span></a-col>
           <a-col :span="6">
-            <span class="k">国内仓库</span>
+            <span class="k">{{ t('kcg.purchaseCenter.detail.warehouse') }}</span>
             <span class="v">
               <a-select
                 v-if="editing"
                 v-model:value="editForm.consolWarehouse"
                 :options="domesticWhOptions"
                 allow-clear
-                placeholder="收货国内仓"
+                :placeholder="t('kcg.purchaseCenter.detail.receivingWarehouse')"
                 style="width: 100%"
                 @change="onDomesticWhChange"
               />
               <template v-else>{{ info.consolWarehouse || info.warehouse || '—' }}</template>
             </span>
           </a-col>
-          <a-col :span="6"><span class="k">预计到货</span><span class="v">{{ fmt(info.expectArriveDate) }}</span></a-col>
-          <a-col :span="12"><span class="k">采购备注</span><span class="v"><a-textarea v-if="editing" v-model:value="editForm.remark" :rows="2" /><template v-else>{{ info.remark || '—' }}</template></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.expectedArrival') }}</span><span class="v">{{ fmt(info.expectArriveDate) }}</span></a-col>
+          <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.purchaseNotes') }}</span><span class="v"><a-textarea v-if="editing" v-model:value="editForm.remark" :rows="2" /><template v-else>{{ info.remark || '—' }}</template></span></a-col>
         </a-row>
       </div>
 
       <div class="pd-card">
-        <div class="pd-card-title">供应商信息</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.supplier') }}</div>
         <a-row :gutter="[12, 14]">
-          <a-col :span="6"><span class="k">供应商编码</span><span class="v">{{ info.supplierCode || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">供应商名称</span><span class="v"><a-input v-if="editing" v-model:value="editForm.supplierName" /><template v-else>{{ info.supplierName || '—' }}</template></span></a-col>
-          <a-col :span="6"><span class="k">合作状态</span><span class="v"><a-tag color="success">正常合作</a-tag></span></a-col>
-          <a-col :span="6"><span class="k">合同附件</span><span class="v link">{{ info.contractNo || info.contractFiles || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.supplierCode') }}</span><span class="v">{{ info.supplierCode || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.supplierName') }}</span><span class="v"><a-input v-if="editing" v-model:value="editForm.supplierName" /><template v-else>{{ info.supplierName || '—' }}</template></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.cooperationStatus') }}</span><span class="v"><a-tag color="success">{{ t('kcg.purchaseCenter.detail.active') }}</a-tag></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.contract') }}</span><span class="v link">{{ info.contractNo || info.contractFiles || '—' }}</span></a-col>
         </a-row>
       </div>
 
       <div v-if="hasStore" class="pd-card">
-        <div class="pd-card-title">关联业务与门店需求</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.storeDemand') }}</div>
         <div class="pd-summary">
-          <div class="tone-purple"><b>{{ storeSummary.stores }}</b><span>关联门店（家）</span></div>
-          <div class="tone-green"><b>{{ storeSummary.sos }}</b><span>关联销售订单（张）</span></div>
-          <div class="tone-orange"><b>{{ storeSummary.qty }}</b><span>需求总量（箱）</span></div>
+          <div class="tone-purple"><b>{{ storeSummary.stores }}</b><span>{{ t('kcg.purchaseCenter.detail.storeCount') }}</span></div>
+          <div class="tone-green"><b>{{ storeSummary.sos }}</b><span>{{ t('kcg.purchaseCenter.detail.salesOrderCount') }}</span></div>
+          <div class="tone-orange"><b>{{ storeSummary.qty }}</b><span>{{ t('kcg.purchaseCenter.detail.demandQuantity') }}</span></div>
         </div>
         <a-table
           size="small"
@@ -615,13 +733,13 @@ watch(
           :pagination="false"
           :data-source="tableStore"
           :columns="[
-            { title: '客户/门店', dataIndex: 'storeName' },
-            { title: '区域', dataIndex: 'storeRegion', width: 100 },
-            { title: '需求类型', dataIndex: 'demandType', width: 110 },
-            { title: '关联单号', dataIndex: 'relatedSoNo', width: 150 },
-            { title: '需求数量', dataIndex: 'demandQty', width: 100 },
-            { title: '计划分配仓', dataIndex: 'allocWarehouse', width: 140 },
-            { title: '备注', dataIndex: 'lineRemark' },
+            { title: t('kcg.purchaseCenter.detail.customerStore'), dataIndex: 'storeName' },
+            { title: t('kcg.purchaseCenter.detail.region'), dataIndex: 'storeRegion', width: 100 },
+            { title: t('kcg.purchaseCenter.detail.demandType'), dataIndex: 'demandType', width: 110 },
+            { title: t('kcg.purchaseCenter.detail.relatedOrderNo'), dataIndex: 'relatedSoNo', width: 150 },
+            { title: t('kcg.purchaseCenter.detail.quantity'), dataIndex: 'demandQty', width: 100 },
+            { title: t('kcg.purchaseCenter.detail.plannedWarehouse'), dataIndex: 'allocWarehouse', width: 140 },
+            { title: t('kcg.purchaseCenter.detail.remark'), dataIndex: 'lineRemark' },
           ]"
         >
           <template #bodyCell="{ column, record }">
@@ -629,7 +747,7 @@ watch(
               {{ record.customerName ? `${record.customerName} / ` : '' }}{{ record.storeName || '—' }}
             </template>
             <template v-else-if="column.dataIndex === 'demandType'">
-              {{ labelOf(DEMAND_TYPE_OPTIONS, record.demandType) }}
+              {{ translatedLabel(record.demandType, demandTypeKeys, 'detail', DEMAND_TYPE_OPTIONS) }}
             </template>
             <template v-else-if="column.dataIndex === 'relatedSoNo'">
               <span class="link">{{ record.relatedSoNo || '—' }}</span>
@@ -639,19 +757,19 @@ watch(
       </div>
 
       <div class="pd-card">
-        <div class="pd-card-title">采购商品明细</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.items') }}</div>
         <div class="pd-item-toolbar">
           <a-input
             v-model:value="itemKeyword"
             allow-clear
-            placeholder="关键词搜索 SKU / UPC / 商品名称 / 规格"
+            :placeholder="t('kcg.purchaseCenter.detail.searchItemsPlaceholder')"
             style="max-width: 320px"
             @press-enter="onItemSearch"
             @change="onItemSearch"
           >
             <template #prefix><SearchOutlined /></template>
           </a-input>
-          <span class="pd-item-count">共 {{ filteredItems.length }} 条</span>
+          <span class="pd-item-count">{{ t('kcg.purchaseCenter.detail.itemsCount', { count: filteredItems.length }) }}</span>
         </div>
         <a-table
           size="small"
@@ -673,7 +791,7 @@ watch(
             </template>
             <template v-else-if="column.dataIndex === 'unifiedIngredient'">
               <template v-if="hasIngredient(record)">
-                <a-tag color="success">已有</a-tag>
+                <a-tag color="success">{{ t('kcg.purchaseCenter.detail.hasIngredient') }}</a-tag>
                 <template v-if="ingredientFiles(record).length">
                   <a-button
                     v-for="(f, fi) in ingredientFiles(record)"
@@ -682,7 +800,7 @@ watch(
                     size="small"
                     @click="openPreview(f)"
                   >
-                    {{ ingredientFiles(record).length > 1 ? `预览${fi + 1}` : '预览' }}
+                    {{ ingredientFiles(record).length > 1 ? t('kcg.purchaseCenter.detail.previewNumber', { number: fi + 1 }) : t('kcg.purchaseCenter.detail.preview') }}
                   </a-button>
                 </template>
                 <a
@@ -690,24 +808,24 @@ watch(
                   :href="ingredientUrl(record)"
                   target="_blank"
                   style="margin-left: 6px"
-                >预览</a>
+                >{{ t('kcg.purchaseCenter.detail.preview') }}</a>
               </template>
-              <a-tag v-else color="error">缺失</a-tag>
+              <a-tag v-else color="error">{{ t('kcg.purchaseCenter.detail.missingIngredient') }}</a-tag>
             </template>
           </template>
         </a-table>
-        <a-modal v-model:open="previewVisible" :title="previewFile.name || '配料表预览'" :footer="null" width="860px" destroyOnClose>
+        <a-modal v-model:open="previewVisible" :title="previewFile.name || t('kcg.purchaseCenter.detail.ingredientPreview')" :footer="null" width="860px" destroyOnClose>
           <div style="text-align: center">
             <img v-if="previewFile.url && isImage(previewFile.url)" :src="previewFile.url" style="max-width: 100%; border-radius: 8px" />
             <iframe v-else-if="previewFile.url" :src="previewFile.url" style="width: 100%; height: 70vh; border: 0; border-radius: 8px" />
-            <div v-else style="color: #999">暂无可预览文件</div>
+            <div v-else style="color: #999">{{ t('kcg.purchaseCenter.detail.noPreviewFile') }}</div>
             <div style="margin-top: 12px">
-              <a-button type="link" :href="previewFile.url" target="_blank">新窗口打开 / 下载</a-button>
+              <a-button type="link" :href="previewFile.url" target="_blank">{{ t('kcg.purchaseCenter.detail.openOrDownload') }}</a-button>
             </div>
           </div>
         </a-modal>
         <div class="pd-item-foot">
-          共 {{ filteredItems.length }} 种商品（已筛选），当前页 {{ pagedItems.length }} 条；数量 {{ info.totalQty || 0 }}，金额
+          {{ t('kcg.purchaseCenter.detail.filteredItemSummary', { count: filteredItems.length, pageCount: pagedItems.length, quantity: info.totalQty || 0 }) }}，{{ t('kcg.purchaseCenter.detail.amount') }}
           <b>{{ money(info.goodsAmount ?? info.totalAmount) }}</b>
         </div>
         <div class="pd-item-pagebar">
@@ -724,22 +842,22 @@ watch(
       </div>
 
       <div v-if="hasFees || hasPay || editing" class="pd-card">
-        <div class="pd-card-title">价格与费用明细 <span v-if="editing" style="font-size:12px;color:#8b93a7;font-weight:400">（折扣/运费可改，货款由明细自动重算）</span></div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.fees') }} <span v-if="editing" style="font-size:12px;color:#8b93a7;font-weight:400">{{ t('kcg.purchaseCenter.detail.feeEditHint') }}</span></div>
         <div v-if="editing" class="pd-fee-grid">
           <div>
-            <div class="pd-fee-row"><span>供应商折扣</span><a-input-number v-model:value="editForm.supplierDiscount" :min="0" style="width:140px" /></div>
-            <div class="pd-fee-row"><span>国内提货费</span><a-input-number v-model:value="editForm.domesticPickupFee" :min="0" style="width:140px" /></div>
-            <div class="pd-fee-row"><span>国内运费</span><a-input-number v-model:value="editForm.domesticShipFee" :min="0" style="width:140px" /></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.supplierDiscount') }}</span><a-input-number v-model:value="editForm.supplierDiscount" :min="0" style="width:140px" /></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.pickupFee') }}</span><a-input-number v-model:value="editForm.domesticPickupFee" :min="0" style="width:140px" /></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.domesticFreight') }}</span><a-input-number v-model:value="editForm.domesticShipFee" :min="0" style="width:140px" /></div>
           </div>
           <div>
-            <div class="pd-fee-row"><span>保险报关费</span><a-input-number v-model:value="editForm.insuranceFee" :min="0" style="width:140px" /></div>
-            <div class="pd-fee-row"><span>其他费用</span><a-input-number v-model:value="editForm.otherFee" :min="0" style="width:140px" /></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.insurance') }}</span><a-input-number v-model:value="editForm.insuranceFee" :min="0" style="width:140px" /></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.otherFees') }}</span><a-input-number v-model:value="editForm.otherFee" :min="0" style="width:140px" /></div>
           </div>
           <div class="pd-fee-pay">
-            <div class="pd-fee-row"><span>已付金额</span><b>{{ money(info.paidAmount) }}</b></div>
-            <div class="pd-fee-row"><span>待付金额</span><b>{{ money(pendingPay) }}</b></div>
-            <div class="pd-fee-row"><span>付款状态</span><a-tag color="orange">{{ payStatusLabel() }}</a-tag></div>
-            <div class="pd-note">已付/付款状态只读，随财务付款单更新，不可手工改。</div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.paidAmount') }}</span><b>{{ money(info.paidAmount) }}</b></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.pendingAmount') }}</span><b>{{ money(pendingPay) }}</b></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.paymentStatus') }}</span><a-tag color="orange">{{ payStatusLabel() }}</a-tag></div>
+            <div class="pd-note">{{ t('kcg.purchaseCenter.detail.paymentReadOnlyHint') }}</div>
           </div>
         </div>
         <div v-else class="pd-fee-grid">
@@ -755,36 +873,36 @@ watch(
               <span>{{ money(row.value || 0) }}</span>
             </div>
             <div class="pd-fee-total">
-              <span>采购总额</span>
+              <span>{{ t('kcg.purchaseCenter.detail.totalAmount') }}</span>
               <b>{{ money(info.totalAmount) }}</b>
             </div>
           </div>
           <div class="pd-fee-pay">
-            <div class="pd-fee-row"><span>已付金额</span><b>{{ money(info.paidAmount) }}</b></div>
-            <div class="pd-fee-row"><span>待付金额</span><b>{{ money(pendingPay) }}</b></div>
-            <div class="pd-fee-row"><span>付款状态</span><a-tag color="orange">{{ payStatusLabel() }}</a-tag></div>
-            <div class="pd-note">费用为预估值，结算后按实际成本更新。</div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.paidAmount') }}</span><b>{{ money(info.paidAmount) }}</b></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.pendingAmount') }}</span><b>{{ money(pendingPay) }}</b></div>
+            <div class="pd-fee-row"><span>{{ t('kcg.purchaseCenter.detail.paymentStatus') }}</span><a-tag color="orange">{{ payStatusLabel() }}</a-tag></div>
+            <div class="pd-note">{{ t('kcg.purchaseCenter.detail.feeEstimateHint') }}</div>
           </div>
         </div>
       </div>
 
       <div v-if="hasPay" class="pd-card">
-        <div class="pd-card-title">付款记录</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.payments') }}</div>
         <a-table
           size="small"
           row-key="id"
           :pagination="false"
           :data-source="tablePay"
-          :locale="{ emptyText: '暂无付款记录' }"
+          :locale="{ emptyText: t('kcg.purchaseCenter.detail.noPayments') }"
           :columns="[
-            { title: '付款单号', dataIndex: 'payNo' },
-            { title: '付款日期', dataIndex: 'payDate', width: 120 },
-            { title: '类型', dataIndex: 'payType', width: 100 },
-            { title: '金额', dataIndex: 'payAmount', width: 110 },
-            { title: '币种', dataIndex: 'currency', width: 80 },
-            { title: '方式', dataIndex: 'payMethod', width: 110 },
-            { title: '状态', dataIndex: 'payStatus', width: 90 },
-            { title: '凭证', dataIndex: 'voucherFile' },
+            { title: t('kcg.purchaseCenter.detail.paymentNo'), dataIndex: 'payNo' },
+            { title: t('kcg.purchaseCenter.detail.paymentDate'), dataIndex: 'payDate', width: 120 },
+            { title: t('kcg.purchaseCenter.detail.type'), dataIndex: 'payType', width: 100 },
+            { title: t('kcg.purchaseCenter.detail.paymentAmount'), dataIndex: 'payAmount', width: 110 },
+            { title: t('kcg.purchaseCenter.detail.currency'), dataIndex: 'currency', width: 80 },
+            { title: t('kcg.purchaseCenter.detail.method'), dataIndex: 'payMethod', width: 110 },
+            { title: t('kcg.purchaseCenter.detail.paymentStatus'), dataIndex: 'payStatus', width: 90 },
+            { title: t('kcg.purchaseCenter.detail.voucher'), dataIndex: 'voucherFile' },
           ]"
         >
           <template #bodyCell="{ column, record }">
@@ -792,22 +910,22 @@ watch(
             <template v-else-if="column.dataIndex === 'payDate'">{{ fmt(record.payDate) }}</template>
             <template v-else-if="column.dataIndex === 'payAmount'">{{ money(record.payAmount) }}</template>
             <template v-else-if="column.dataIndex === 'payStatus'">
-              <a-tag :color="record.payStatus === 'paid' ? 'success' : 'default'">{{ record.payStatus === 'paid' ? '已付款' : (record.payStatus || '—') }}</a-tag>
+              <a-tag :color="record.payStatus === 'paid' ? 'success' : 'default'">{{ record.payStatus === 'paid' ? t('kcg.purchaseCenter.detail.paid') : record.payStatus === 'partial' ? t('kcg.purchaseCenter.detail.partiallyPaid') : (record.payStatus || '—') }}</a-tag>
             </template>
           </template>
         </a-table>
       </div>
 
       <div v-if="hasLogistics" id="pc-logistics" class="pd-card">
-        <div class="pd-card-title">发货与物流</div>
-        <div class="pd-logi-group-title">国内发货</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.logistics') }}</div>
+        <div class="pd-logi-group-title">{{ t('kcg.purchaseCenter.detail.domesticShipping') }}</div>
         <a-row :gutter="[12, 14]">
-          <a-col :span="6"><span class="k">发货状态</span><span class="v"><a-tag color="success">{{ info.shipStatus || '—' }}</a-tag></span></a-col>
-          <a-col :span="6"><span class="k">供应商发货日</span><span class="v">{{ fmt(info.shipDate) }}</span></a-col>
-          <a-col :span="6"><span class="k">发货单号</span><span class="v link">{{ info.domesticTrackingNo || info.trackingNo || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">承运商</span><span class="v">{{ info.carrier || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">收货国内仓</span><span class="v">{{ info.consolWarehouse || info.warehouse || '—' }}</span></a-col>
-          <a-col :span="6"><span class="k">当前节点</span><span class="v"><a-tag color="purple">{{ info.currentNode || '—' }}</a-tag></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.shipmentStatus') }}</span><span class="v"><a-tag color="success">{{ statusText(info.shipStatus, shipmentStatusKeys) }}</a-tag></span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.supplierShipDate') }}</span><span class="v">{{ fmt(info.shipDate) }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.trackingNo') }}</span><span class="v link">{{ info.domesticTrackingNo || info.trackingNo || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.carrier') }}</span><span class="v">{{ info.carrier || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.receivingWarehouse') }}</span><span class="v">{{ info.consolWarehouse || info.warehouse || '—' }}</span></a-col>
+          <a-col :span="6"><span class="k">{{ t('kcg.purchaseCenter.detail.currentNode') }}</span><span class="v"><a-tag color="purple">{{ info.currentNode || '—' }}</a-tag></span></a-col>
         </a-row>
         <div class="pd-steps">
           <div
@@ -823,68 +941,68 @@ watch(
       </div>
 
       <div class="pd-card">
-        <div class="pd-card-title">收货与质检</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.receiving') }}</div>
         <div class="pd-receive">
           <div class="pd-receive-left">
             <a-row :gutter="[12, 14]">
-              <a-col :span="12"><span class="k">收货状态</span><span class="v"><a-tag color="orange">{{ info.receiveStatus || 'pending' }}</a-tag></span></a-col>
-              <a-col :span="12"><span class="k">国内仓库</span><span class="v">{{ info.consolWarehouse || info.warehouse || '—' }}</span></a-col>
-              <a-col :span="12"><span class="k">预计日期</span><span class="v">{{ fmt(info.estInboundDate || info.expectArriveDate) }}</span></a-col>
-              <a-col :span="12"><span class="k">应收数量</span><span class="v">{{ info.expectQty ?? info.totalQty ?? 0 }}</span></a-col>
-              <a-col :span="12"><span class="k">已收数量</span><span class="v">{{ info.receivedQtyTotal ?? 0 }}</span></a-col>
-              <a-col :span="12"><span class="k">差异</span><span class="v">{{ info.diffQty ?? 0 }}</span></a-col>
-              <a-col :span="12"><span class="k">质检状态</span><span class="v">{{ info.qcStatus || 'pending' }}</span></a-col>
-              <a-col :span="12"><span class="k">质检说明</span><span class="v">{{ info.qcRemark || '无异常记录' }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.receiveStatus') }}</span><span class="v"><a-tag color="orange">{{ statusText(info.receiveStatus || 'pending', receivingStatusKeys) }}</a-tag></span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.warehouse') }}</span><span class="v">{{ info.consolWarehouse || info.warehouse || '—' }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.expectedDate') }}</span><span class="v">{{ fmt(info.estInboundDate || info.expectArriveDate) }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.expectedQuantity') }}</span><span class="v">{{ info.expectQty ?? info.totalQty ?? 0 }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.receivedQuantity') }}</span><span class="v">{{ info.receivedQtyTotal ?? 0 }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.difference') }}</span><span class="v">{{ info.diffQty ?? 0 }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.inspectionStatus') }}</span><span class="v">{{ statusText(info.qcStatus || 'pending', qualityStatusKeys) }}</span></a-col>
+              <a-col :span="12"><span class="k">{{ t('kcg.purchaseCenter.detail.inspectionNotes') }}</span><span class="v">{{ info.qcRemark || t('kcg.purchaseCenter.detail.noExceptions') }}</span></a-col>
             </a-row>
           </div>
           <div class="pd-receive-right">
             <template v-if="canCreateReceipt">
               <div class="pd-receive-cta">
                 <div class="pd-receive-cta-text">
-                  采购单已到国内仓，可创建国内收货单登记实收数量、装箱与批次效期。
+              {{ t('kcg.purchaseCenter.detail.receiptReadyHint') }}
                 </div>
                 <a-button type="primary" class="pd-cta-btn" @click="openReceipt">
-                  创建国内收货单
+                  {{ t('kcg.purchaseCenter.detail.createReceipt') }}
                 </a-button>
               </div>
             </template>
             <template v-else-if="receipts.length">
               <div class="pd-receipt-list">
                 <div class="pd-receipt-head">
-                  已创建收货单 {{ receipts.length }} 张
-                  <a class="pd-link" @click="goReceiptList">查看全部</a>
+                  {{ t('kcg.purchaseCenter.detail.receiptCount', { count: receipts.length }) }}
+                  <a class="pd-link" @click="goReceiptList">{{ t('kcg.purchaseCenter.detail.viewAll') }}</a>
                 </div>
                 <div v-for="(r, i) in receipts.slice(0, 3)" :key="i" class="pd-receipt-row">
                   <span class="pd-receipt-no">{{ r.receiptNo || r.id || '-' }}</span>
-                  <span class="pd-receipt-qty">实收 {{ r.receivedQty ?? 0 }}</span>
-                  <a class="pd-link" @click="goReceipt(r)">查看</a>
+                  <span class="pd-receipt-qty">{{ t('kcg.purchaseCenter.detail.actualReceived', { count: r.receivedQty ?? 0 }) }}</span>
+                  <a class="pd-link" @click="goReceipt(r)">{{ t('kcg.purchaseCenter.detail.view') }}</a>
                 </div>
               </div>
             </template>
             <template v-else>
-              <div class="pd-receive-placeholder">仓库到货后将创建收货单，并登记批次/效期信息。</div>
+              <div class="pd-receive-placeholder">{{ t('kcg.purchaseCenter.detail.receiptHint') }}</div>
             </template>
           </div>
         </div>
       </div>
 
       <div class="pd-card">
-        <div class="pd-card-title">审批记录</div>
+        <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.approvals') }}</div>
         <a-steps progress-dot :current="Math.max(0, tableLog.length - 1)" size="small">
           <a-step
             v-for="log in tableLog"
             :key="log.id"
-            :title="LOG_TYPE_LABELS[log.logType] || log.logType"
+            :title="logTypeKeys[log.logType] ? t(`kcg.purchaseCenter.detail.${logTypeKeys[log.logType]}`) : LOG_TYPE_LABELS[log.logType] || log.logType"
             :description="`${fmt(log.logDate, true)} ${log.logUser || ''} ${log.logRemark || ''}`"
           />
         </a-steps>
-        <div v-if="!tableLog.length" class="pd-empty">暂无审批节点</div>
+        <div v-if="!tableLog.length" class="pd-empty">{{ t('kcg.purchaseCenter.detail.noApprovalSteps') }}</div>
       </div>
 
       <div class="pd-card">
         <div class="pd-attach-grid">
           <div>
-            <div class="pd-card-title">附件与备注</div>
+            <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.attachmentsNotes') }}</div>
             <!-- 编辑态：可上传/删除附件；查看态：只读列表 -->
             <div v-if="editing" class="pd-upload-wrap">
               <kingcmaioa-upload-file
@@ -894,7 +1012,7 @@ watch(
                 :file-size="20"
                 size-unit="MB"
                 accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip"
-                tip-text="点击或拖拽上传附件（PDF / Word / Excel / 图片 / ZIP）"
+                :tip-text="t('kcg.purchaseCenter.detail.uploadTip')"
               />
             </div>
             <a-table
@@ -903,21 +1021,21 @@ watch(
               row-key="id"
               :pagination="false"
               :data-source="tableAttach"
-              :locale="{ emptyText: '暂无附件' }"
+              :locale="{ emptyText: t('kcg.purchaseCenter.detail.noAttachments') }"
               :columns="[
-                { title: '文件名称', dataIndex: 'fileName' },
-                { title: '文件类型', dataIndex: 'fileType', width: 90 },
-                { title: '上传人', dataIndex: 'uploader', width: 90 },
-                { title: '上传时间', dataIndex: 'uploadTime', width: 140 },
-                { title: '操作', key: 'op', width: 110 },
+                { title: t('kcg.purchaseCenter.detail.fileName'), dataIndex: 'fileName' },
+                { title: t('kcg.purchaseCenter.detail.fileType'), dataIndex: 'fileType', width: 90 },
+                { title: t('kcg.purchaseCenter.detail.uploadedBy'), dataIndex: 'uploader', width: 90 },
+                { title: t('kcg.purchaseCenter.detail.uploadedAt'), dataIndex: 'uploadTime', width: 140 },
+                { title: t('kcg.purchaseCenter.detail.actions'), key: 'op', width: 110 },
               ]"
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.dataIndex === 'uploadTime'">{{ fmt(record.uploadTime, true) }}</template>
                 <template v-else-if="column.key === 'op'">
                   <template v-if="record.fileUrl">
-                    <a :href="record.fileUrl" target="_blank">预览</a>
-                    <a :href="record.fileUrl" target="_blank" style="margin-left: 8px">下载</a>
+                    <a :href="record.fileUrl" target="_blank">{{ t('kcg.purchaseCenter.detail.preview') }}</a>
+                    <a :href="record.fileUrl" target="_blank" style="margin-left: 8px">{{ t('kcg.purchaseCenter.detail.download') }}</a>
                   </template>
                   <span v-else>—</span>
                 </template>
@@ -925,12 +1043,12 @@ watch(
             </a-table>
           </div>
           <div>
-            <div class="pd-card-title">备注</div>
+            <div class="pd-card-title">{{ t('kcg.purchaseCenter.detail.notes') }}</div>
             <a-textarea
               v-if="editing"
               v-model:value="editForm.remark"
               :rows="5"
-              placeholder="请输入采购备注"
+              :placeholder="t('kcg.purchaseCenter.detail.purchaseNotesPlaceholder')"
               allow-clear
             />
             <div v-else class="pd-remark-box">{{ info.remark || '—' }}</div>
@@ -940,16 +1058,16 @@ watch(
       </div>
 
       <div class="pd-bottom">
-        <a-button @click="goBack">关闭</a-button>
+        <a-button @click="goBack">{{ t('kcg.purchaseCenter.detail.close') }}</a-button>
         <div class="pd-bottom-right">
           <a-button v-if="isDraft" type="primary" class="pd-primary" :loading="acting" @click="saveDraft">
-            保存草稿
+            {{ t('kcg.purchaseCenter.detail.saveDraft') }}
           </a-button>
           <a-button v-if="info.poStatus === 'draft'" type="primary" class="pd-primary" :loading="acting" @click="onSubmit">
-            提交审批
+            {{ t('kcg.purchaseCenter.detail.submit') }}
           </a-button>
           <a-button v-if="info.poStatus === 'approving'" type="primary" class="pd-primary" :loading="acting" @click="onApprove">
-            审批通过
+            {{ t('kcg.purchaseCenter.detail.approve') }}
           </a-button>
           <a-button
             v-if="info.poStatus === 'draft' || info.poStatus === 'approving'"
@@ -957,10 +1075,10 @@ watch(
             :loading="acting"
             @click="onInvalidate"
           >
-            作废
+            {{ t('kcg.purchaseCenter.detail.void') }}
           </a-button>
           <a-button v-if="info.poStatus === 'toShip'" type="primary" class="pd-primary" :loading="acting" @click="onShip">
-            确认发货
+            {{ t('kcg.purchaseCenter.list.confirmShip') }}
           </a-button>
           <a-button
             v-if="info.poStatus === 'shipping'"
@@ -969,7 +1087,7 @@ watch(
             :loading="acting"
             @click="onArriveDomestic"
           >
-            确认到达国内仓
+            {{ t('kcg.purchaseCenter.detail.confirmDomesticArrival') }}
           </a-button>
           <a-button
             v-if="info.poStatus === 'toReceive' || info.poStatus === 'partial' || info.poStatus === 'domesticArrived'"
@@ -978,14 +1096,14 @@ watch(
             :loading="acting"
             @click="onReceive"
           >
-            确认收货
+            {{ t('kcg.purchaseCenter.detail.confirmReceive') }}
           </a-button>
-          <a-button @click="onExport">导出PDF</a-button>
-          <a-button @click="onPrint">打印采购单</a-button>
-          <a-button @click="onViewLogistics">查看物流</a-button>
+          <a-button @click="onExport">{{ t('kcg.purchaseCenter.detail.exportPdf') }}</a-button>
+          <a-button @click="onPrint">{{ t('kcg.purchaseCenter.detail.printReceipt') }}</a-button>
+          <a-button @click="onViewLogistics">{{ t('kcg.purchaseCenter.detail.viewLogistics') }}</a-button>
           <div v-if="canReplenish" class="pd-replenish">
-            <a-button type="primary" class="pd-green" :loading="acting" @click="onReplenish">订单补货</a-button>
-            <div class="pd-replenish-tip">复制当前订单生成新的补货采购草稿，原订单不变。</div>
+            <a-button type="primary" class="pd-green" :loading="acting" @click="onReplenish">{{ t('kcg.purchaseCenter.detail.replenish') }}</a-button>
+            <div class="pd-replenish-tip">{{ t('kcg.purchaseCenter.detail.replenishHint') }}</div>
           </div>
         </div>
       </div>
@@ -996,11 +1114,15 @@ watch(
 </template>
 
 <style scoped>
-/* 子页面：占内容区，左侧系统菜单仍可见 */
+/* 子页面：随内容撑开，由 .app-main 滚动，避免底部裁切 */
 .pc-subpage {
-  background: #f5f5f9;
+  box-sizing: border-box;
   min-height: 100%;
-  padding: 16px;
+  height: auto;
+  overflow: visible;
+  background: #f5f5f9;
+  padding: 16px 16px 28px;
+  -webkit-overflow-scrolling: touch;
 }
 .pc-subpage-bar {
   display: flex;
@@ -1023,16 +1145,12 @@ watch(
   --pc-primary: #7c6bf0;
   --pc-soft: #efeaff;
   --pc-border: #d9d0ff;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
   background: #f5f6fa;
 }
 .pd-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 16px 12px;
+  /* 不再嵌套 overflow:auto，随 .pc-subpage / .app-main 一起滚 */
+  overflow: visible;
+  padding: 4px 16px 28px;
 }
 .pd-head {
   display: flex;

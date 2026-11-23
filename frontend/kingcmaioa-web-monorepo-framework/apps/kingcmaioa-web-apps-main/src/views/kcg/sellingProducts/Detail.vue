@@ -6,6 +6,7 @@ import { computed, ref } from 'vue';
 import { PlusOutlined } from '@ant-design/icons-vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { getInfo, getSupplierQuotes } from '#/api/kcg/productCenter';
 import {
   BRAND_OPTIONS,
@@ -26,6 +27,7 @@ function onPopupOpenChange(open: boolean) {
 }
 
 const { createMessage } = useMessage();
+const { t, locale } = useI18n();
 
 const info = ref<Recordable>({});
 const suppliers = ref<any[]>([]);
@@ -33,13 +35,22 @@ const images = ref<any[]>([]);
 const packageImages = ref<any[]>([]);
 const previewOpen = ref(false);
 const previewList = ref<string[]>([]);
-const previewTitle = ref('');
+const previewKind = ref<'main' | 'pack' | null>(null);
 
 const productCode = computed(
   () => info.value.kcgId || info.value.skuCode || pickId(info.value) || '-',
 );
-const title = computed(() => `需求商品详情 · ${productCode.value}`);
-const unit = computed(() => info.value.salesUnit || '盒');
+const title = computed(() => `${t('kcg.sellingProducts.detailTitle')} · ${productCode.value}`);
+const previewTitle = computed(() => {
+  if (!previewKind.value) return '';
+  return previewKind.value === 'main'
+    ? t('kcg.sellingProducts.mainImage')
+    : t('kcg.sellingProducts.packageImage');
+});
+const unit = computed(() => info.value.salesUnit || t('kcg.sellingProducts.unitFallback'));
+const displayName = computed(() =>
+  info.value.productName || '-',
+);
 const brandText = computed(() => labelOf(BRAND_OPTIONS, info.value.brand) || info.value.brand || '-');
 const specText = computed(() => {
   const content = info.value.netContent || info.value.specModel;
@@ -50,7 +61,9 @@ const specText = computed(() => {
 const packSpec = computed(() => packText(info.value) || '-');
 const mainThumb = computed(() => firstImageUrl(info.value.productImages || info.value.mainImage));
 const detailParams = computed(() => {
-  const gw = info.value.grossWeight != null ? `毛重 ${info.value.grossWeight}kg` : '';
+  const gw = info.value.grossWeight != null
+    ? `${t('kcg.sellingProducts.grossWeight')} ${info.value.grossWeight}kg`
+    : '';
   const size =
     info.value.lengthCm != null || info.value.widthCm != null || info.value.heightCm != null
       ? `${info.value.lengthCm ?? '-'}×${info.value.widthCm ?? '-'}×${info.value.heightCm ?? '-'}cm`
@@ -58,15 +71,15 @@ const detailParams = computed(() => {
   return [gw, size].filter(Boolean).join(' · ') || '-';
 });
 
-const supplierColumns = [
-  { title: '供应商', key: 'supplier', dataIndex: 'supplierName' },
-  { title: '国家/地区', key: 'region', width: 140 },
-  { title: '参考采购价', key: 'price', width: 160 },
-  { title: '起订量', key: 'moq', width: 100 },
-  { title: '效期要求', key: 'shelf', width: 120 },
-  { title: '资料状态', key: 'doc', width: 100 },
-  { title: '默认', key: 'def', width: 80, align: 'center' as const },
-];
+const supplierColumns = computed(() => [
+  { title: t('kcg.sellingProducts.supplier'), key: 'supplier', dataIndex: 'supplierName' },
+  { title: t('kcg.sellingProducts.supplierRegion'), key: 'region', width: 140 },
+  { title: t('kcg.sellingProducts.referencePrice'), key: 'price', width: 160 },
+  { title: t('kcg.sellingProducts.minimumOrder'), key: 'moq', width: 100 },
+  { title: t('kcg.sellingProducts.shelfLifeRequirement'), key: 'shelf', width: 120 },
+  { title: t('kcg.sellingProducts.documentStatus'), key: 'doc', width: 100 },
+  { title: t('kcg.sellingProducts.default'), key: 'def', width: 80, align: 'center' as const },
+]);
 
 function pickId(d: Recordable = {}) {
   return String(d.id || d.f_id || d.F_ID || '').trim();
@@ -92,17 +105,35 @@ function moqOf(s: any) {
 }
 
 function shelfOf(s: any) {
-  if (s.shelfLifeMonths != null && s.shelfLifeMonths !== '') return `≥${s.shelfLifeMonths}个月`;
-  if (s.remainMonths != null && s.remainMonths !== '') return `剩余 ≥ ${s.remainMonths} 月`;
+  if (s.shelfLifeMonths != null && s.shelfLifeMonths !== '') {
+    return t('kcg.sellingProducts.shelfLifeMonths', { months: s.shelfLifeMonths });
+  }
+  if (s.remainMonths != null && s.remainMonths !== '') {
+    return t('kcg.sellingProducts.remainingShelfLifeMonths', { months: s.remainMonths });
+  }
   if (info.value.shelfLifePromise) return String(info.value.shelfLifePromise);
-  if (info.value.shelfLifeDays != null) return `≥${Math.round(Number(info.value.shelfLifeDays) / 30)}个月`;
+  if (info.value.shelfLifeDays != null) {
+    return t('kcg.sellingProducts.shelfLifeMonths', {
+      months: Math.round(Number(info.value.shelfLifeDays) / 30),
+    });
+  }
   return '-';
 }
 
 function docStatusOf(s: any) {
   const v = s.verifyStatus || s.docStatus;
-  if (!v) return '待核验';
-  if (v === 'passed' || v === 'consistent' || v === 'verified') return '已核验';
+  if (!v) return t('kcg.sellingProducts.pendingVerification');
+  if (v === 'passed' || v === 'consistent' || v === 'verified') {
+    return t('kcg.sellingProducts.verified');
+  }
+  const statusKey: Record<string, string> = {
+    pending: 'statusPending',
+    auditing: 'statusAuditing',
+    us_label: 'statusLabelVerified',
+    mismatch: 'statusMismatch',
+    rejected: 'statusRejected',
+  };
+  if (statusKey[v]) return t(`kcg.sellingProducts.${statusKey[v]}`);
   return VERIFY_STATUS_LABELS[v] || v;
 }
 
@@ -114,16 +145,16 @@ function openPreview(kind: 'main' | 'pack') {
   const list = kind === 'main' ? images.value : packageImages.value;
   const urls = imgUrls(list);
   if (!urls.length) {
-    createMessage.info('暂无图片');
+    createMessage.info(t('kcg.sellingProducts.noImages'));
     return;
   }
-  previewTitle.value = kind === 'main' ? '商品主图' : '外包装图';
+  previewKind.value = kind;
   previewList.value = urls;
   previewOpen.value = true;
 }
 
 function onIngredientLink() {
-  createMessage.info('请前往供应链商品库查看完整配料表与资料');
+  createMessage.info(t('kcg.sellingProducts.viewIngredientInfo'));
 }
 
 function onAdd() {
@@ -174,52 +205,50 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
     destroy-on-close
   >
     <div class="cd-page">
-      <div class="cd-crumb">采购管理 / 需求商品池 / {{ productCode }}</div>
+      <div class="cd-crumb">{{ t('kcg.sellingProducts.breadcrumb') }} / {{ productCode }}</div>
 
       <div class="cd-head">
         <div class="cd-head-left">
           <h1 class="cd-title">{{ title }}</h1>
-          <p class="cd-desc">
-            给美国销售查看可采集的主数据与参考报价；目标门店、库存、头程成本不在此页。
-          </p>
+          <p class="cd-desc">{{ t('kcg.sellingProducts.detailDescription') }}</p>
         </div>
         <a-button type="primary" class="cd-add-btn" @click="onAdd">
           <PlusOutlined />
-          加入需求单
+          {{ t('kcg.directPurchase.createDemandOrder') }}
         </a-button>
       </div>
 
       <!-- 商品信息 -->
       <section class="cd-card">
-        <div class="cd-sec-title">商品信息</div>
+        <div class="cd-sec-title">{{ t('kcg.sellingProducts.productInformation') }}</div>
         <div class="cd-product">
           <div class="cd-thumb">
             <img v-if="mainThumb" :src="mainThumb" alt="" />
-            <span v-else>商品图片</span>
+            <span v-else>{{ t('kcg.sellingProducts.productImage') }}</span>
           </div>
           <div class="cd-fields">
             <div class="cd-field">
-              <span class="cd-label">中文名称</span>
-              <span class="cd-value">{{ info.productName || '-' }}</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.productName') }}</span>
+              <span class="cd-value">{{ displayName }}</span>
             </div>
             <div class="cd-field">
-              <span class="cd-label">商品 ID</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.productId') }}</span>
               <span class="cd-value">{{ productCode }}</span>
             </div>
             <div class="cd-field">
-              <span class="cd-label">条码</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.barcode') }}</span>
               <span class="cd-value">{{ info.barcode || '-' }}</span>
             </div>
             <div class="cd-field">
-              <span class="cd-label">品牌</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.brand') }}</span>
               <span class="cd-value">{{ brandText }}</span>
             </div>
             <div class="cd-field">
-              <span class="cd-label">规格</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.specification') }}</span>
               <span class="cd-value">{{ specText }}</span>
             </div>
             <div class="cd-field">
-              <span class="cd-label">箱规</span>
+              <span class="cd-label">{{ t('kcg.sellingProducts.casePack') }}</span>
               <span class="cd-value">{{ packSpec }}</span>
             </div>
           </div>
@@ -228,7 +257,7 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
 
       <!-- 合规供货候选 -->
       <section class="cd-card">
-        <div class="cd-sec-title">合规供货候选</div>
+        <div class="cd-sec-title">{{ t('kcg.sellingProducts.qualifiedSuppliers') }}</div>
         <a-table
           size="middle"
           :columns="supplierColumns"
@@ -248,40 +277,38 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
             <template v-else-if="column.key === 'shelf'">{{ shelfOf(record) }}</template>
             <template v-else-if="column.key === 'doc'">{{ docStatusOf(record) }}</template>
             <template v-else-if="column.key === 'def'">
-              <span v-if="Number(record.isDefaultSupplier) === 1" class="cd-default">默认</span>
+              <span v-if="Number(record.isDefaultSupplier) === 1" class="cd-default">{{ t('kcg.sellingProducts.default') }}</span>
               <span v-else class="cd-muted">—</span>
             </template>
           </template>
         </a-table>
-        <div v-if="!suppliers.length" class="cd-empty">暂无供应商报价</div>
+        <div v-if="!suppliers.length" class="cd-empty">{{ t('kcg.sellingProducts.noSupplierQuotes') }}</div>
       </section>
 
       <!-- 商品资料 -->
       <section class="cd-card">
-        <div class="cd-sec-title">商品资料</div>
+        <div class="cd-sec-title">{{ t('kcg.sellingProducts.productDocuments') }}</div>
         <div class="cd-docs">
           <div class="cd-field">
-            <span class="cd-label">商品主图</span>
-            <a class="cd-link" @click="openPreview('main')">{{ images.length }} 张 · 预览</a>
+            <span class="cd-label">{{ t('kcg.sellingProducts.mainImage') }}</span>
+            <a class="cd-link" @click="openPreview('main')">{{ t('kcg.sellingProducts.imageCountPreview', { count: images.length }) }}</a>
           </div>
           <div class="cd-field">
-            <span class="cd-label">外包装图</span>
-            <a class="cd-link" @click="openPreview('pack')">{{ packageImages.length }} 张 · 预览</a>
+            <span class="cd-label">{{ t('kcg.sellingProducts.packageImage') }}</span>
+            <a class="cd-link" @click="openPreview('pack')">{{ t('kcg.sellingProducts.imageCountPreview', { count: packageImages.length }) }}</a>
           </div>
           <div class="cd-field">
-            <span class="cd-label">供应商配料表</span>
-            <a class="cd-link" @click="onIngredientLink">进入供应链商品详情查看</a>
+            <span class="cd-label">{{ t('kcg.sellingProducts.supplierIngredients') }}</span>
+            <a class="cd-link" @click="onIngredientLink">{{ t('kcg.sellingProducts.viewProductDetails') }}</a>
           </div>
           <div class="cd-field">
-            <span class="cd-label">详细参数</span>
+            <span class="cd-label">{{ t('kcg.sellingProducts.detailedParameters') }}</span>
             <span class="cd-value">{{ detailParams }}</span>
           </div>
         </div>
       </section>
 
-      <div class="cd-tip">
-        参考采购价仅作内部调研参考。国内采购专员在正式采购单确认供应商、币种及成交单价。
-      </div>
+      <div class="cd-tip">{{ t('kcg.sellingProducts.purchasePriceNotice') }}</div>
     </div>
 
     <a-modal

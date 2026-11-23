@@ -24,7 +24,16 @@ const list = ref<Recordable[]>([]);
 const selectedRowKeys = ref<string[]>([]);
 
 const total = ref(0);
-const detail = reactive<Recordable>({ invoice: {}, lines: [], company: {}, store: {}, so: {}, salesRep: '' });
+const detail = reactive<Recordable>({
+  invoice: {},
+  lines: [],
+  company: {},
+  store: {},
+  so: {},
+  salesRep: '',
+  delivery: {},
+  shipDate: '',
+});
 const payAmount = ref<number>(0);
 const payDate = ref<string>(dayjs().format('YYYY-MM-DD'));
 const [registerDetail, { openModal }] = useModal();
@@ -51,7 +60,7 @@ const columns = [
   { title: '金额', key: 'totalAmount', width: 120 },
   { title: '到期日', key: 'dueDate', width: 120 },
   { title: '收款状态', key: 'paymentStatus', width: 100 },
-  { title: '操作', key: 'action', width: 160, fixed: 'right' },
+  { title: '操作', key: 'action', width: 200, fixed: 'right' },
 ];
 
 function unwrap(res: any) {
@@ -98,6 +107,8 @@ async function loadDetail(id: string) {
   detail.store = data.store || {};
   detail.so = data.so || {};
   detail.salesRep = data.salesRep || data.so?.ordererName || '';
+  detail.delivery = data.delivery || {};
+  detail.shipDate = data.shipDate || data.delivery?.shipDate || '';
   payAmount.value = Number(detail.invoice.totalAmount || 0);
   payDate.value = dayjs().format('YYYY-MM-DD');
 }
@@ -115,6 +126,8 @@ function invoicePrintPayload() {
     store: detail.store,
     so: detail.so,
     salesRep: detail.salesRep,
+    delivery: detail.delivery,
+    shipDate: detail.shipDate,
   };
 }
 
@@ -127,6 +140,22 @@ function exportInvoiceDoc() {
   if (!detail.invoice?.invoiceNo) return;
   exportInvoicePdf(invoicePrintPayload());
   createMessage.info('已打开打印窗口，选择「另存为 PDF」即可导出');
+}
+
+/** 列表操作：加载发票详情后下载（导出 PDF） */
+async function downloadInvoice(row: Recordable) {
+  if (!row?.id) return;
+  try {
+    await loadDetail(row.id);
+    if (!detail.invoice?.invoiceNo) {
+      createMessage.warning('发票数据不完整，无法下载');
+      return;
+    }
+    exportInvoicePdf(invoicePrintPayload());
+    createMessage.info('已打开打印窗口，选择「另存为 PDF」即可下载');
+  } catch (e: any) {
+    createMessage.error(e?.message || '加载发票失败');
+  }
 }
 
 function doPay() {
@@ -318,7 +347,8 @@ onActivated(() => {
           <template v-else-if="column.key === 'action'">
             <div class="kcg-ops">
               <a @click.prevent="showDetail(record)">详情</a>
-            <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
+              <a style="margin-left:8px" @click.prevent="downloadInvoice(record)">下载发票</a>
+              <a v-if="btn('btn_remove')" class="kcg-danger" style="color:#dc2626;margin-left:8px" @click.prevent="onDelete(record)">删除</a>
             </div>
           </template>
         </template>

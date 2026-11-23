@@ -73,7 +73,7 @@ function transformComponent(component: VNode, route: RouteLocationNormalizedLoad
 </script>
 
 <template>
-  <div :class="b()" class="relative h-full overflow-hidden p-[10px]">
+  <div :class="b()" class="relative flex h-full min-h-0 flex-col overflow-hidden p-[10px]">
     <div class="app-main">
       <IFrameRouterView />
       <RouterView v-slot="{ Component, route }">
@@ -89,6 +89,7 @@ function transformComponent(component: VNode, route: RouteLocationNormalizedLoad
 </template>
 <style scoped>
 .app-main {
-  @apply relative h-full overflow-y-auto overflow-x-hidden;
+  /* flex:1 + min-height:0 才能在定高父级里真正出现纵向滚动条 */
+  @apply relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden;
 }
 </style>

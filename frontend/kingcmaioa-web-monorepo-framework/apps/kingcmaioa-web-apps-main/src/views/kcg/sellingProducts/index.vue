@@ -14,7 +14,10 @@ import {
 import { Spin as ASpin } from 'ant-design-vue';
 import { useGo, useMessage } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
+import { useI18n } from '@vben/locales';
 import { getList as getProductList } from '#/api/kcg/productCenter';
+import { createFromCart } from '#/api/kcg/purchaseCenter';
+import { getList as getSupplierList } from '#/api/kcg/supplierCenter';
 import {
   BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
@@ -32,14 +35,20 @@ import {
   packText,
   refPurchasePrice,
 } from './helper/utils';
+import { canCreateDirectPurchase, commonDefaultSupplierId } from './helper/directPurchase';
 import Detail from './Detail.vue';
 import KcgListPager from '../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgSellingProducts' });
 
 const { createMessage } = useMessage();
+const { t, locale } = useI18n();
 const go = useGo();
 const submitting = ref(false);
+const supplierSelectionOpen = ref(false);
+const supplierLoading = ref(false);
+const selectedSupplierId = ref<string>();
+const supplierOptions = ref<Array<{ id: string; name: string; code?: string }>>([]);
 const [registerDetail, { openPopup: openDetailPopup }] = usePopup();
 const detailOpen = ref(false);
 const popupOpen = computed(() => detailOpen.value);
@@ -91,29 +100,29 @@ const query = reactive({
   pageSize: 10,
 });
 
-const stockStatusOptions = [
-  { label: '有货', value: 'in' },
-  { label: '低库存', value: 'low' },
-  { label: '无货', value: 'out' },
-];
+const stockStatusOptions = computed(() => [
+  { label: t('kcg.sellingProducts.stockIn'), value: 'in' },
+  { label: t('kcg.sellingProducts.stockLow'), value: 'low' },
+  { label: t('kcg.sellingProducts.stockOut'), value: 'out' },
+]);
 
-const purchaseRecordOptions = [
-  { label: '不限', value: '' },
-  { label: '常购商品', value: 'regular' },
-  { label: '曾经采购', value: 'bought' },
-  { label: '从未采购', value: 'never' },
-];
+const purchaseRecordOptions = computed(() => [
+  { label: t('kcg.sellingProducts.purchaseAny'), value: '' },
+  { label: t('kcg.sellingProducts.purchaseRegular'), value: 'regular' },
+  { label: t('kcg.sellingProducts.purchaseBought'), value: 'bought' },
+  { label: t('kcg.sellingProducts.purchaseNever'), value: 'never' },
+]);
 
-const sortOptions = [
-  { label: '综合排序', value: 'default' },
-  { label: '价格从低到高', value: 'priceAsc' },
-  { label: '价格从高到低', value: 'priceDesc' },
-  { label: '库存从高到低', value: 'stockDesc' },
-  { label: '最新上架', value: 'newest' },
-];
+const sortOptions = computed(() => [
+  { label: t('kcg.sellingProducts.sortDefault'), value: 'default' },
+  { label: t('kcg.sellingProducts.sortPriceAsc'), value: 'priceAsc' },
+  { label: t('kcg.sellingProducts.sortPriceDesc'), value: 'priceDesc' },
+  { label: t('kcg.sellingProducts.sortStockDesc'), value: 'stockDesc' },
+  { label: t('kcg.sellingProducts.sortNewest'), value: 'newest' },
+]);
 
 const categorySidebar = computed(() => {
-  const all = [{ value: '', label: '全部分类', count: total.value }];
+  const all = [{ value: '', label: t('kcg.sellingProducts.allCategories'), count: total.value }];
   return all.concat(
     categoryOptions.value.map((c) => ({
       value: c.value,
@@ -127,6 +136,7 @@ const CART_PREVIEW_LIMIT = 6;
 const cartExpanded = ref(false);
 
 const cartSkuCount = computed(() => cart.value.length);
+const directPurchaseReady = computed(() => canCreateDirectPurchase(cart.value));
 /**
  * 需求池跨商品汇总不能统一标“箱”：各商品基本单位不同（盒/包/瓶），
  * 按单位分组累加后再拼接，避免把 2 盒显示成 2 箱。
@@ -134,7 +144,7 @@ const cartSkuCount = computed(() => cart.value.length);
 const cartUnitSummary = computed(() => {
   const buckets = new Map<string, number>();
   for (const it of cart.value) {
-    const unit = String(it.salesUnit || '件');
+    const unit = String(it.salesUnit || t('kcg.sellingProducts.unitFallback'));
     buckets.set(unit, (buckets.get(unit) || 0) + Number(it.qty || 0));
   }
   return [...buckets.entries()].map(([unit, qty]) => `${qty}${unit}`).join(' / ');
@@ -180,11 +190,20 @@ function supplierLabel(row: Recordable) {
   return row.defaultSupplierName || row.supplierName || '-';
 }
 
+function displayProductName(row: Recordable) {
+  return row.productName || '-';
+}
+
+function displayCartProductName(item: CartItem) {
+  return item.productName || '-';
+}
+
 function priceLine(row: Recordable) {
   const p = refPurchasePrice(row);
   const pack = packText(row);
   const pricePart = p != null ? `¥${money(p)}` : '¥-';
-  return pack ? `参考采购 ${pricePart} · ${pack}` : `参考采购 ${pricePart}`;
+  const reference = t('kcg.sellingProducts.referencePurchase');
+  return pack ? `${reference} ${pricePart} · ${pack}` : `${reference} ${pricePart}`;
 }
 
 async function loadDicts() {
@@ -300,13 +319,13 @@ function addToCart(row: Recordable, qty = 1) {
       salePrice: price,
       qty: addQty,
       image: thumb(row),
-      salesUnit: row.salesUnit || '盒',
+      salesUnit: row.salesUnit,
       supplierId: row.defaultSupplierId,
       supplierName: row.defaultSupplierName,
       currency: row.currency || 'CNY',
     });
   }
-  createMessage.success('已加入当前订单');
+  createMessage.success(t('kcg.sellingProducts.addedToOrder'));
 }
 
 function onViewDetail(row: Recordable) {
@@ -345,12 +364,88 @@ function setCartQty(id: string, raw: string | number, el?: HTMLInputElement) {
 
 function createClueOrder() {
   if (!cart.value.length) {
-    createMessage.warning('请先选择商品加入订单');
+    createMessage.warning(t('kcg.sellingProducts.selectProductsForDemand'));
     return;
   }
   sessionStorage.setItem(CLUE_CART_KEY, JSON.stringify(cart.value));
   sessionStorage.setItem('kcg_clue_auto_create', '1');
   go(resolveClueCreatePath());
+}
+
+async function openDirectPurchaseDialog() {
+  if (!cart.value.length) {
+    createMessage.warning(t('kcg.directPurchase.selectProducts'));
+    return;
+  }
+
+  supplierSelectionOpen.value = true;
+  await loadSupplierOptions();
+}
+
+async function loadSupplierOptions() {
+  if (supplierLoading.value) return;
+  supplierLoading.value = true;
+  supplierOptions.value = [];
+  selectedSupplierId.value = undefined;
+  try {
+    const res = await getSupplierList({
+      currentPage: 1,
+      pageSize: 500,
+      supplierStatus: '合作中',
+    });
+    const payload = res?.data || res || {};
+    const rows = Array.isArray(payload.list) ? payload.list : [];
+    supplierOptions.value = rows
+      .map((row: Recordable) => ({
+        id: String(row.id || row.f_id || row.fId || '').trim(),
+        name: String(row.supplierName || row.name || '').trim(),
+        code: String(row.supplierCode || '').trim() || undefined,
+      }))
+      .filter((supplier) => supplier.id && supplier.name);
+
+    const defaultSupplierId = commonDefaultSupplierId(cart.value) || '';
+    selectedSupplierId.value = supplierOptions.value.some((supplier) => supplier.id === defaultSupplierId)
+      ? defaultSupplierId
+      : undefined;
+  } catch (e: any) {
+    createMessage.error(e?.message || t('kcg.directPurchase.loadSuppliersFailed'));
+  } finally {
+    supplierLoading.value = false;
+  }
+}
+
+async function createDirectPurchaseOrder() {
+  if (!cart.value.length) {
+    createMessage.warning(t('kcg.directPurchase.selectProducts'));
+    return;
+  }
+  if (!selectedSupplierId.value) {
+    createMessage.warning(t('kcg.directPurchase.supplierRequired'));
+    return;
+  }
+
+  submitting.value = true;
+  try {
+    const res = await createFromCart({
+      supplierId: selectedSupplierId.value,
+      items: cart.value.map((item) => ({
+        productId: item.id,
+        qty: item.qty,
+        salePrice: item.salePrice,
+      })),
+    });
+    const data = res?.data || res || {};
+    cart.value = [];
+    supplierSelectionOpen.value = false;
+    createMessage.success(t('kcg.directPurchase.created', { poNo: data.poNo || '' }));
+    go(data.poNo
+      ? `/kcg/purchaseCenter/index?poNo=${encodeURIComponent(data.poNo)}`
+      : '/kcg/purchaseCenter/index');
+  } catch (e: any) {
+    createMessage.error(e?.message || t('kcg.directPurchase.createFailed'));
+  } finally {
+    submitting.value = false;
+  }
 }
 
 onMounted(async () => {
@@ -362,46 +457,47 @@ onMounted(async () => {
 <template>
   <div class="sp-page" :class="{ 'kcg-has-popup': popupOpen }">
     <div v-show="!popupOpen" class="kcg-list-layer">
+    <div class="sp-page-title">{{ t('kcg.replenishmentCatalog.title') }}</div>
     <!-- 筛选 + 快捷操作 -->
     <div class="sp-filter-bar">
       <div class="sp-filters">
         <a-input
           v-model:value="query.keyword"
           allow-clear
-          placeholder="名称 / SKU / UPC / 品牌"
+          :placeholder="t('kcg.sellingProducts.keywordPlaceholder')"
           style="width: 180px"
           @press-enter="onSearch"
         />
         <a-select
           v-model:value="query.brand"
           allow-clear
-          placeholder="品牌"
+          :placeholder="t('kcg.sellingProducts.brand')"
           style="width: 110px"
           :options="brandOptions.map((o) => ({ value: o.value, label: o.label }))"
         />
         <a-select
           v-model:value="query.stockStatus"
           allow-clear
-          placeholder="库存"
+          :placeholder="t('kcg.sellingProducts.stock')"
           style="width: 100px"
           :options="stockStatusOptions"
         />
         <a-select
           v-model:value="query.purchaseRecord"
           allow-clear
-          placeholder="采购记录"
+          :placeholder="t('kcg.sellingProducts.purchaseRecord')"
           style="width: 110px"
           :options="purchaseRecordOptions.filter((o) => o.value)"
         />
         <div class="sp-price-range">
-          <span>价¥</span>
-          <a-input-number v-model:value="query.priceMin" :min="0" :controls="false" placeholder="低" />
+          <span>{{ t('kcg.sellingProducts.pricePrefix') }}</span>
+          <a-input-number v-model:value="query.priceMin" :min="0" :controls="false" :placeholder="t('kcg.sellingProducts.priceLow')" />
           <span>-</span>
-          <a-input-number v-model:value="query.priceMax" :min="0" :controls="false" placeholder="高" />
+          <a-input-number v-model:value="query.priceMax" :min="0" :controls="false" :placeholder="t('kcg.sellingProducts.priceHigh')" />
         </div>
         <a-select v-model:value="query.sort" style="width: 120px" :options="sortOptions" />
-        <a-button @click="onReset">重置</a-button>
-        <a-button type="primary" @click="onSearch">查询</a-button>
+        <a-button @click="onReset">{{ t('kcg.sellingProducts.reset') }}</a-button>
+        <a-button type="primary" @click="onSearch">{{ t('kcg.sellingProducts.search') }}</a-button>
       </div>
     </div>
 
@@ -422,14 +518,14 @@ onMounted(async () => {
 
       <section class="sp-main">
         <div class="sp-toolbar">
-          <div class="sp-toolbar-left">共 <b>{{ total }}</b> 个商品</div>
+          <div class="sp-toolbar-left">{{ t('kcg.sellingProducts.productCount', { count: total }) }}</div>
           <div class="sp-toolbar-right">
-            <a-checkbox v-model:checked="onlyInStock">仅显示有库存</a-checkbox>
+            <a-checkbox v-model:checked="onlyInStock">{{ t('kcg.sellingProducts.onlyInStock') }}</a-checkbox>
             <div class="sp-view-toggle">
-              <button type="button" :class="{ active: viewMode === 'grid' }" title="卡片视图" @click="viewMode = 'grid'">
+              <button type="button" :class="{ active: viewMode === 'grid' }" :title="t('kcg.sellingProducts.gridView')" @click="viewMode = 'grid'">
                 <AppstoreOutlined />
               </button>
-              <button type="button" :class="{ active: viewMode === 'list' }" title="列表视图" @click="viewMode = 'list'">
+              <button type="button" :class="{ active: viewMode === 'list' }" :title="t('kcg.sellingProducts.listView')" @click="viewMode = 'list'">
                 <UnorderedListOutlined />
               </button>
             </div>
@@ -437,24 +533,24 @@ onMounted(async () => {
         </div>
 
         <ASpin :spinning="loading">
-          <div v-if="!displayList.length" class="sp-empty">暂无商品，请调整筛选条件</div>
+          <div v-if="!displayList.length" class="sp-empty">{{ t('kcg.sellingProducts.emptyProducts') }}</div>
           <div v-else :class="viewMode === 'grid' ? 'sp-grid' : 'sp-list'">
             <div v-for="row in displayList" :key="row.id" class="sp-card">
               <div class="sp-card-media">
                 <img v-if="thumb(row)" :src="thumb(row)" alt="" />
-                <div v-else class="sp-card-ph">商品图片</div>
+                <div v-else class="sp-card-ph">{{ t('kcg.sellingProducts.productImage') }}</div>
               </div>
 
               <div class="sp-card-body">
-                <div class="sp-name" :title="row.productName">{{ row.productName || '-' }}</div>
-                <div class="sp-line">品牌 {{ brandLabel(row) }}</div>
-                <div class="sp-line" :title="supplierLabel(row)">供应商 {{ supplierLabel(row) }}</div>
+                <div class="sp-name" :title="displayProductName(row)">{{ displayProductName(row) }}</div>
+                <div class="sp-line">{{ t('kcg.sellingProducts.brand') }} {{ brandLabel(row) }}</div>
+                <div class="sp-line" :title="supplierLabel(row)">{{ t('kcg.sellingProducts.supplier') }} {{ supplierLabel(row) }}</div>
                 <div class="sp-ref-price">{{ priceLine(row) }}</div>
               </div>
 
               <div class="sp-card-foot">
-                <a class="sp-detail-link" @click="onViewDetail(row)">详情</a>
-                <button type="button" class="sp-plus-btn" title="加入订单" @click="addToCart(row, 1)">
+                <a class="sp-detail-link" @click="onViewDetail(row)">{{ t('kcg.sellingProducts.details') }}</a>
+                <button type="button" class="sp-plus-btn" :title="t('kcg.sellingProducts.addToOrder')" @click="addToCart(row, 1)">
                   <PlusOutlined />
                 </button>
               </div>
@@ -473,13 +569,13 @@ onMounted(async () => {
       <aside class="sp-cart">
         <div class="sp-cart-head">
           <span class="sp-cart-icon"><ShoppingCartOutlined /></span>
-          <span>当前订单</span>
+          <span>{{ t('kcg.sellingProducts.currentOrder') }}</span>
         </div>
 
         <div class="sp-cart-stats">
-          <div class="sp-cart-stat">已选 {{ cartSkuCount }}种 / {{ cartUnitSummary }}</div>
+          <div class="sp-cart-stat">{{ t('kcg.sellingProducts.selectedSummary', { count: cartSkuCount, units: cartUnitSummary }) }}</div>
           <div class="sp-cart-kv">
-            <span class="sp-cart-kv-label">商品金额</span>
+            <span class="sp-cart-kv-label">{{ t('kcg.sellingProducts.goodsAmount') }}</span>
             <span class="sp-cart-kv-value">¥{{ money(cartAmount) }}</span>
           </div>
         </div>
@@ -487,8 +583,8 @@ onMounted(async () => {
         <div class="sp-cart-list">
           <div v-if="!cart.length" class="sp-cart-empty">
             <ShoppingCartOutlined class="sp-cart-empty-icon" />
-            <div>暂未添加商品</div>
-            <div class="sp-cart-empty-tip">从左侧选择商品加入订单</div>
+            <div>{{ t('kcg.sellingProducts.cartEmpty') }}</div>
+            <div class="sp-cart-empty-tip">{{ t('kcg.sellingProducts.cartEmptyHint') }}</div>
           </div>
           <div v-for="item in cartPreview" :key="item.id" class="sp-cart-item">
             <div class="sp-cart-thumb">
@@ -496,8 +592,8 @@ onMounted(async () => {
               <span v-else>{{ item.productName.slice(0, 1) }}</span>
             </div>
             <div class="sp-cart-info">
-              <div class="sp-cart-name" :title="item.productName">{{ item.productName }}</div>
-              <div class="sp-cart-meta">¥{{ money(item.salePrice) }} / {{ item.salesUnit || '箱' }}</div>
+              <div class="sp-cart-name" :title="displayCartProductName(item)">{{ displayCartProductName(item) }}</div>
+              <div class="sp-cart-meta">¥{{ money(item.salePrice) }} / {{ item.salesUnit || t('kcg.sellingProducts.unitFallback') }}</div>
             </div>
             <div class="sp-cart-right">
               <div class="sp-cart-stepper">
@@ -522,14 +618,63 @@ onMounted(async () => {
             class="sp-cart-more"
             @click.prevent="cartExpanded = !cartExpanded"
           >
-            {{ cartExpanded ? '收起' : `查看更多（还有 ${cartSkuCount - CART_PREVIEW_LIMIT} 种）` }}
+            {{ cartExpanded ? t('kcg.sellingProducts.collapse') : t('kcg.sellingProducts.showMore', { count: cartSkuCount - CART_PREVIEW_LIMIT }) }}
           </a>
         </div>
 
         <div class="sp-cart-actions">
-          <a-button type="primary" block class="sp-cart-submit" :loading="submitting" @click="createClueOrder">
-            下一步：创建需求单
+          <a-button block class="sp-cart-submit" :disabled="!cart.length || submitting" @click="createClueOrder">
+            {{ t('kcg.directPurchase.createDemandOrder') }}
           </a-button>
+          <a-button
+            type="primary"
+            block
+            class="sp-cart-submit"
+            :disabled="!directPurchaseReady || submitting"
+            :loading="submitting"
+            @click="openDirectPurchaseDialog"
+          >
+            {{ t('kcg.directPurchase.createPurchaseOrder') }}
+          </a-button>
+          <div v-if="supplierSelectionOpen" class="sp-direct-supplier">
+            <div class="sp-direct-supplier-title">
+              {{ t('kcg.directPurchase.selectSupplierTitle') }}
+            </div>
+            <a-alert
+              type="info"
+              show-icon
+              :message="t('kcg.directPurchase.supplierSelectionHint')"
+            />
+            <a-spin :spinning="supplierLoading">
+              <a-select
+                v-model:value="selectedSupplierId"
+                class="sp-direct-supplier-select"
+                show-search
+                option-filter-prop="label"
+                :placeholder="t('kcg.directPurchase.supplierPlaceholder')"
+                :options="supplierOptions.map((supplier) => ({
+                  value: supplier.id,
+                  label: supplier.code ? `${supplier.name} (${supplier.code})` : supplier.name,
+                }))"
+              />
+              <div v-if="!supplierLoading && !supplierOptions.length" class="sp-direct-supplier-empty">
+                <span>{{ t('kcg.directPurchase.noSuppliers') }}</span>
+                <a-button type="link" @click="go('/kcg/supplierCenter/index')">
+                  {{ t('kcg.directPurchase.manageSuppliers') }}
+                </a-button>
+              </div>
+            </a-spin>
+            <a-button
+              type="primary"
+              block
+              class="sp-cart-submit"
+              :disabled="!cart.length || !selectedSupplierId || submitting || supplierLoading"
+              :loading="submitting"
+              @click="createDirectPurchaseOrder"
+            >
+              {{ t('kcg.directPurchase.nextCreatePurchaseOrder') }}
+            </a-button>
+          </div>
         </div>
       </aside>
     </div>
@@ -559,6 +704,12 @@ onMounted(async () => {
   max-height: 100%;
   overflow: hidden;
   padding: 0;
+}
+.sp-page-title {
+  margin: 0 0 12px;
+  color: #2f3542;
+  font-size: 21px;
+  font-weight: 700;
 }
 .kcg-list-layer { min-height: 100%; }
 
@@ -1257,6 +1408,36 @@ onMounted(async () => {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid #eef1f6;
+}
+.sp-direct-hint {
+  color: #b45309;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sp-direct-supplier {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d7e1ff;
+  border-radius: 10px;
+  background: #f8faff;
+}
+.sp-direct-supplier-title {
+  color: #1e3a5f;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sp-direct-supplier-select {
+  width: 100%;
+}
+.sp-direct-supplier-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #8b5a12;
+  font-size: 12px;
 }
 .sp-cart-draft {
   height: 36px !important;
