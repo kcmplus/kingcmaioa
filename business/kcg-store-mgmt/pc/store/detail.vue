@@ -2,10 +2,14 @@
 import { computed, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
-import { getCreditList, getOnboardList, getStoreInfo } from '#/api/kcg/storeMgmt';
-import { accountMap, applyStatusMap, creditMap, lb, storePhotoSrc, tradeMap } from '../helper/labels';
+import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
+import { getStoreInfo, transferStoreOwner } from '#/api/kcg/storeMgmt';
+import { lb, storePhotoSrc, tradeMap } from '../helper/labels';
 
 defineOptions({ name: 'KcgStoreProfileDetail' });
+
+/** 开户 / 授信归属客户公司：$5000 / 门店，不在门店侧办理 */
+const CREDIT_PER_STORE = 5000;
 
 const route = useRoute();
 const router = useRouter();
@@ -13,13 +17,15 @@ const { createMessage } = useMessage();
 const loading = ref(false);
 const tab = ref('basic');
 const store = ref<any>({});
-const onboardList = ref<any[]>([]);
-const creditList = ref<any[]>([]);
+const transferSaving = ref(false);
+const transferOwnerId = ref<string | undefined>(undefined);
+const [registerTransferModal, { openModal: openTransferModal, closeModal: closeTransferModal }] = useModal();
 
 const id = computed(() => String(route.query.id || ''));
 
 const bizStatusMap: Record<string, string> = {
   operating: '营业中',
+  open: '营业中',
   closed: '停业',
   preparing: '筹备中',
 };
@@ -39,14 +45,6 @@ async function load() {
       return;
     }
     store.value = row;
-    const [onb, cr] = await Promise.all([
-      getOnboardList({ storeId: id.value, currentPage: 1, pageSize: 20 }).catch(() => null),
-      getCreditList({ storeId: id.value, currentPage: 1, pageSize: 20 }).catch(() => null),
-    ]);
-    const onbList = (onb?.data || onb || {}).list || [];
-    const crList = (cr?.data || cr || {}).list || [];
-    onboardList.value = onbList.map((r: any) => ({ ...r, id: r.id || r.f_id }));
-    creditList.value = crList.map((r: any) => ({ ...r, id: r.id || r.f_id }));
   } catch {
     createMessage.error('加载门店详情失败');
   } finally {
@@ -72,63 +70,63 @@ const allPhotos = computed(() =>
   (store.value.photos || []).filter((p: any) => (p.photoType || '').toLowerCase() !== 'file' && p.fileUrl),
 );
 
-/** 状态 → 徽标配色（统一语义：绿=完成、橙=进行中、灰=未开始、红=异常） */
-function tone(value?: string): { bg: string; fg: string } {
-  if (value === 'opened' || value === 'approved') return { bg: '#e7f7ee', fg: '#1f9d57' };
-  if (value === 'auditing' || value === 'pending') return { bg: '#fff4e5', fg: '#d48806' };
-  if (value === 'rejected') return { bg: '#ffecec', fg: '#cf1322' };
-  if (value === 'returned') return { bg: '#fff1f0', fg: '#d46b08' };
-  if (value === 'draft' || value === 'profile' || value === 'none') return { bg: '#f2f3f7', fg: '#6b7280' };
-  return { bg: '#ede9fe', fg: '#6d5ae6' };
-}
-
-const accountTone = computed(() => tone(store.value.accountStatus));
-const creditTone = computed(() => tone(store.value.creditStatus));
 const bizTone = computed(() => (store.value.bizStatus === 'closed'
   ? { bg: '#ffecec', fg: '#cf1322' }
   : store.value.bizStatus === 'preparing'
     ? { bg: '#fff4e5', fg: '#d48806' }
     : { bg: '#e7f7ee', fg: '#1f9d57' }));
 
-/** 门店流程进度：建档 → 开户 → 授信 → 可交易 */
+/** 门店进度：建档 → 关联客户 → 可交易（开户/授信在客户公司） */
 const steps = computed(() => {
-  const a = store.value.accountStatus || 'profile';
-  const c = store.value.creditStatus || 'none';
+  const hasCustomer = !!store.value.customerId;
   const trade = store.value.tradeMethod;
+  const accountOpened = store.value.accountStatus === 'opened';
+  const creditApproved = store.value.creditStatus === 'approved';
   const s1 = { t: '门店建档', d: '门店档案已创建', done: true };
-  const s2 = a === 'opened'
-    ? { t: '开户完成', d: '账户已开立', done: true }
-    : a === 'auditing'
-      ? { t: '开户审核中', d: '资料已提交，待审核', done: false, active: true }
-      : a === 'rejected'
-        ? { t: '开户被拒', d: '需重新提交资料', done: false, active: true, err: true }
-        : { t: '待开户', d: '仅建档，尚未提交开户资料', done: false };
-  const s3 = c === 'approved'
-    ? { t: '授信通过', d: trade === 'credit' ? '可账期下单' : '额度已生效', done: true }
-    : c === 'pending'
-      ? { t: '授信审核中', d: '额度申请待审核', done: false, active: true }
-      : c === 'rejected'
-        ? { t: '授信被拒', d: '可继续预付款下单', done: false, active: true, err: true }
-        : { t: '未申请授信', d: '预付款即可下单', done: false };
-  const s4 = trade === 'cannot_order'
-    ? { t: '暂不可下单', d: '开户与授信均未完成', done: false }
+  const s2 = hasCustomer
+    ? { t: '已关联客户', d: store.value.customerLegalName || store.value.companyName || '客户公司已绑定', done: true }
+    : { t: '待关联客户', d: '请先关联客户公司档案', done: false, active: true };
+  const s3 = accountOpened || creditApproved
+    ? {
+        t: '开户 / 授信',
+        d: creditApproved
+          ? `客户公司已授信 · 份额约 $${CREDIT_PER_STORE.toLocaleString()}/门店`
+          : '客户公司已开户（授信可按 $5,000/门店申请）',
+        done: true,
+      }
+    : {
+        t: '开户 / 授信',
+        d: `请在客户公司办理 · $${CREDIT_PER_STORE.toLocaleString()}/门店`,
+        done: false,
+        active: hasCustomer,
+      };
+  const s4 = trade === 'cannot_order' || !hasCustomer
+    ? { t: '暂不可下单', d: '请先在客户公司完成开户授信', done: false }
     : { t: '可交易', d: trade === 'credit' ? '支持额度账期下单' : '支持预付款下单', done: true };
   return [s1, s2, s3, s4];
 });
 
-/** 概览指标卡 */
+/** 概览指标卡：门店侧不展示开户/授信办理态 */
 const metrics = computed(() => [
-  { l: '开户状态', v: lb(accountMap, store.value.accountStatus), s: tone(store.value.accountStatus) },
-  { l: '授信状态', v: lb(creditMap, store.value.creditStatus), s: creditTone.value },
+  { l: '经营状态', v: lb(bizStatusMap, store.value.bizStatus) || '—', s: bizTone.value },
+  { l: '归属客户', v: store.value.customerLegalName || store.value.companyName || '未关联', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
   {
-    l: '授信额度',
-    v: store.value.creditLimit ? `$${Number(store.value.creditLimit).toLocaleString()}` : '—',
+    l: '参考授信份额',
+    v: `$${CREDIT_PER_STORE.toLocaleString()}`,
     s: { bg: '#ede9fe', fg: '#6d5ae6' },
   },
   { l: '账期', v: store.value.paymentTerm || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
   { l: '交易方式', v: lb(tradeMap, store.value.tradeMethod), s: { bg: '#ede9fe', fg: '#6d5ae6' } },
   { l: '累计订单', v: `${store.value.orderCount ?? 0} 笔`, s: { bg: '#ede9fe', fg: '#6d5ae6' } },
 ]);
+
+function goCustomer() {
+  if (!store.value.customerId) {
+    createMessage.warning('该门店尚未关联客户，请先编辑门店并选择客户');
+    return;
+  }
+  router.push(`/kcg/customerCenter?openId=${store.value.customerId}`);
+}
 
 /** 基本信息分组，按语义分区展示，避免长列表堆砌 */
 const basicGroups = computed(() => [
@@ -170,96 +168,44 @@ const basicGroups = computed(() => [
       { l: '客户账户', v: store.value.accountNo, mono: true },
       { l: '客户档案', v: store.value.customerId ? (store.value.customerLegalName || store.value.customerApplyNo || '已关联') : '未关联', link: !!store.value.customerId },
       { l: '订单数', v: `${store.value.orderCount ?? 0} 笔` },
+      { l: '负责人', v: store.value.creatorUserId, user: true },
     ],
   },
 ]);
+
+function openTransfer() {
+  transferOwnerId.value = undefined;
+  openTransferModal(true);
+}
+
+async function submitTransfer() {
+  const ownerId = String(transferOwnerId.value || '').trim();
+  if (!id.value) return;
+  if (!ownerId) {
+    createMessage.error('请选择新的负责人');
+    return;
+  }
+  if (ownerId === String(store.value.creatorUserId || '')) {
+    createMessage.warning('新负责人与当前负责人相同');
+    return;
+  }
+  transferSaving.value = true;
+  try {
+    await transferStoreOwner(id.value, ownerId);
+    createMessage.success('负责人及该门店关联订单/发票等已一并转让');
+    closeTransferModal();
+    await load();
+  } catch (e: any) {
+    createMessage.error(e?.message || e?.msg || '转让失败');
+  } finally {
+    transferSaving.value = false;
+  }
+}
 
 function fmt(v: any) {
   if (v === undefined || v === null || v === '') return '-';
   return v;
 }
-
-const onboardColumns = [
-  { title: '申请编号', dataIndex: 'applyNo', key: 'applyNo', width: 160 },
-  { title: '法定公司名称', dataIndex: 'legalName' },
-  { title: '申请人', dataIndex: 'applicant', width: 120 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 110 },
-  { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime', width: 170 },
-  { title: '操作', key: 'op', width: 110, fixed: 'right' as const },
-];
-const creditColumns = [
-  { title: '申请编号', dataIndex: 'applyNo', key: 'applyNo', width: 160 },
-  { title: '申请额度', dataIndex: 'applyLimit', key: 'applyLimit', width: 130, align: 'right' as const },
-  { title: '批准额度', dataIndex: 'approvedLimit', width: 130, align: 'right' as const },
-  { title: '账期', dataIndex: 'approvedTerm', width: 100 },
-  { title: '状态', dataIndex: 'status', key: 'status', width: 110 },
-  { title: '申请时间', dataIndex: 'applyTime', key: 'applyTime', width: 170 },
-  { title: '操作', key: 'op', width: 110, fixed: 'right' as const },
-];
-
-function goApply(row: any, kind: 'onboard' | 'credit') {
-  const base = kind === 'onboard' ? '/kcg/storeMgmt/onboard' : '/kcg/storeMgmt/credit';
-  if (!row?.id) {
-    createMessage.warning('缺少申请ID');
-    return;
-  }
-  if (row.status === 'pending') return router.push(`${base}/audit?id=${row.id}`);
-  if (['draft', 'returned', 'rejected'].includes(String(row.status || ''))) {
-    return router.push(`${base}/form?id=${row.id}`);
-  }
-  return router.push(`${base}/detail?id=${row.id}`);
-}
-
-function actionOf(row: any) {
-  if (row.status === 'pending') return '去审核';
-  if (['draft', 'returned', 'rejected'].includes(String(row.status || ''))) return '编辑';
-  return '详情';
-}
-
-/** 顶部主操作：已开户 / 已授信不再重复申请，已审核中则跳转对应记录查看进度 */
-const accountAction = computed(() => {
-  const a = store.value.accountStatus || 'profile';
-  if (a === 'opened') {
-    return {
-      text: '查看开户资料',
-      type: 'default' as const,
-      path: `/kcg/storeMgmt/onboard/index?keyword=${encodeURIComponent(store.value.storeNo || '')}`,
-    };
-  }
-  if (a === 'auditing') {
-    return {
-      text: '开户审核中',
-      type: 'default' as const,
-      path: `/kcg/storeMgmt/onboard/index?keyword=${encodeURIComponent(store.value.storeNo || '')}`,
-    };
-  }
-  if (a === 'rejected') {
-    return { text: '重新提交开户', type: 'primary' as const, path: `/kcg/storeMgmt/onboard/form?storeId=${id.value}` };
-  }
-  return { text: '开户申请', type: 'default' as const, path: `/kcg/storeMgmt/onboard/form?storeId=${id.value}` };
-});
-
-const creditAction = computed(() => {
-  const c = store.value.creditStatus || 'none';
-  if (c === 'approved') {
-    return {
-      text: '查看授信记录',
-      type: 'default' as const,
-      path: `/kcg/storeMgmt/credit/index?keyword=${encodeURIComponent(store.value.storeNo || '')}`,
-    };
-  }
-  if (c === 'pending') {
-    return {
-      text: '授信审核中',
-      type: 'default' as const,
-      path: `/kcg/storeMgmt/credit/index?keyword=${encodeURIComponent(store.value.storeNo || '')}`,
-    };
-  }
-  if (c === 'rejected') {
-    return { text: '重新申请授信', type: 'primary' as const, path: `/kcg/storeMgmt/credit/form?storeId=${id.value}` };
-  }
-  return { text: '授信申请', type: 'primary' as const, path: `/kcg/storeMgmt/credit/form?storeId=${id.value}` };
-});
 
 onMounted(load);
 </script>
@@ -271,13 +217,9 @@ onMounted(load);
       <div class="sd-hero-top">
         <a class="sd-back" @click="router.push('/kcg/storeMgmt/store/index')">← 返回门店列表</a>
         <div class="sd-hero-actions">
+          <a-button @click="openTransfer">转让负责人</a-button>
           <a-button @click="router.push(`/kcg/storeMgmt/store/form?id=${id}`)">编辑门店</a-button>
-          <a-button :type="accountAction.type" @click="router.push(accountAction.path)">
-            {{ accountAction.text }}
-          </a-button>
-          <a-button :type="creditAction.type" @click="router.push(creditAction.path)">
-            {{ creditAction.text }}
-          </a-button>
+          <a-button type="primary" @click="goCustomer">客户开户 / 授信</a-button>
         </div>
       </div>
 
@@ -293,16 +235,11 @@ onMounted(load);
             <span class="sd-no">{{ store.storeNo || '—' }}</span>
           </h1>
           <div class="sd-meta">
-            <span class="sd-chip" :style="{ background: accountTone.bg, color: accountTone.fg }">
-              开户：{{ lb(accountMap, store.accountStatus) }}
-            </span>
-            <span class="sd-chip" :style="{ background: creditTone.bg, color: creditTone.fg }">
-              授信：{{ lb(creditMap, store.creditStatus) }}
-            </span>
             <span class="sd-chip" :style="{ background: bizTone.bg, color: bizTone.fg }">
-              {{ lb(bizStatusMap, store.bizStatus) }}
+              {{ lb(bizStatusMap, store.bizStatus) || '—' }}
             </span>
             <span class="sd-chip plain">{{ store.storeType || '未分类' }}</span>
+            <span class="sd-chip plain">开户授信走客户公司</span>
           </div>
           <div class="sd-sub">
             {{ [store.companyName, store.city, store.state, store.country].filter(Boolean).join(' · ') || '暂无归属信息' }}
@@ -323,7 +260,7 @@ onMounted(load);
     <div class="sd-card">
       <div class="sd-card-head">
         <div class="sd-card-title">合作进度</div>
-        <div class="sd-card-sub">按建档 → 开户 → 授信 → 可交易顺序推进</div>
+        <div class="sd-card-sub">门店建档 → 关联客户 → 客户公司开户授信（$5,000/门店）→ 可交易</div>
       </div>
       <div class="sd-steps">
         <div
@@ -363,6 +300,8 @@ onMounted(load);
                       class="sd-link"
                       @click="router.push(`/kcg/customerCenter?openId=${store.customerId}`)"
                     >{{ it.v }}</a>
+                    <kingcmaioa-user-select v-else-if="it.user && it.v" :value="it.v" disabled />
+                    <span v-else-if="it.user" class="sd-muted">未设置</span>
                     <span v-else :class="{ mono: it.mono }">{{ fmt(it.v) }}</span>
                   </div>
                 </div>
@@ -414,88 +353,6 @@ onMounted(load);
           </div>
         </a-tab-pane>
 
-        <!-- 开户资料 -->
-        <a-tab-pane key="onboard" tab="开户资料">
-          <div class="sd-toolbar">
-            <div class="sd-toolbar-title">开户申请记录（{{ onboardList.length }}）</div>
-            <a-button size="small" type="primary" ghost @click="router.push(`/kcg/storeMgmt/onboard/form?storeId=${id}`)">
-              发起开户申请
-            </a-button>
-          </div>
-          <a-empty v-if="!onboardList.length" description="尚未提交开户申请" />
-          <a-table
-            v-else
-            row-key="id"
-            size="small"
-            :pagination="false"
-            :columns="onboardColumns"
-            :data-source="onboardList"
-            :scroll="{ x: 900 }"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'applyNo'">
-                <a class="sd-link mono" @click="goApply(record, 'onboard')">{{ record.applyNo || '-' }}</a>
-              </template>
-              <template v-else-if="column.key === 'status'">
-                <span class="sd-chip" :style="{ background: tone(record.status).bg, color: tone(record.status).fg }">
-                  {{ lb(applyStatusMap, record.status) }}
-                </span>
-              </template>
-              <template v-else-if="column.key === 'applyTime'">
-                {{ record.applyTime || '-' }}
-              </template>
-              <template v-else-if="column.key === 'op'">
-                <a class="sd-link" @click="goApply(record, 'onboard')">{{ actionOf(record) }}</a>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-
-        <!-- 信用额度 -->
-        <a-tab-pane key="credit" tab="信用额度">
-          <div class="sd-toolbar">
-            <div class="sd-toolbar-title">授信申请记录（{{ creditList.length }}）</div>
-            <a-button size="small" type="primary" ghost @click="router.push(`/kcg/storeMgmt/credit/form?storeId=${id}`)">
-              发起授信申请
-            </a-button>
-          </div>
-          <a-empty v-if="!creditList.length" description="尚未提交信用申请" />
-          <a-table
-            v-else
-            row-key="id"
-            size="small"
-            :pagination="false"
-            :columns="creditColumns"
-            :data-source="creditList"
-            :scroll="{ x: 900 }"
-          >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'applyNo'">
-                <a class="sd-link mono" @click="goApply(record, 'credit')">{{ record.applyNo || '-' }}</a>
-              </template>
-              <template v-else-if="column.key === 'applyLimit'">
-                <span v-if="record.applyLimit != null">${{ Number(record.applyLimit).toLocaleString() }}</span>
-                <span v-else>-</span>
-              </template>
-              <template v-else-if="column.key === 'approvedLimit'">
-                <b v-if="record.approvedLimit != null">${{ Number(record.approvedLimit).toLocaleString() }}</b>
-                <span v-else>-</span>
-              </template>
-              <template v-else-if="column.key === 'status'">
-                <span class="sd-chip" :style="{ background: tone(record.status).bg, color: tone(record.status).fg }">
-                  {{ lb(applyStatusMap, record.status) }}
-                </span>
-              </template>
-              <template v-else-if="column.key === 'applyTime'">
-                {{ record.applyTime || '-' }}
-              </template>
-              <template v-else-if="column.key === 'op'">
-                <a class="sd-link" @click="goApply(record, 'credit')">{{ actionOf(record) }}</a>
-              </template>
-            </template>
-          </a-table>
-        </a-tab-pane>
-
         <!-- 订单 -->
         <a-tab-pane key="orders" tab="门店订单">
           <div class="sd-orders">
@@ -509,14 +366,45 @@ onMounted(load);
               <ul>
                 <li>列表页「订单数」与本页数值实时一致，取自订单库汇总。</li>
                 <li>订单明细请前往对应业务模块（销售出库 / 门店订单）按门店筛选查看。</li>
-                <li>若订单数为 0，请先完成开户与授信，门店方可下单。</li>
+                <li>开户与授信在客户公司办理（额度按 $5,000/门店）；门店本身不单独开户授信。</li>
               </ul>
               <a class="sd-link" @click="router.push('/kcg/storeMgmt/storeOrder/index')">前往门店订单 →</a>
+              <a class="sd-link" style="margin-left: 12px" @click="goCustomer">去客户公司办理 →</a>
             </div>
           </div>
         </a-tab-pane>
       </a-tabs>
     </div>
+
+    <BasicModal
+      @register="registerTransferModal"
+      title="转让门店负责人"
+      :width="480"
+      :centered="true"
+      :mask-closable="false"
+      :destroy-on-close="true"
+      :confirm-loading="transferSaving"
+      show-ok-btn
+      ok-text="确认转让"
+      @ok="submitTransfer"
+    >
+      <div class="sd-transfer-tip">
+        转让后，该门店将归属新负责人；原负责人在「门店订单」中将不再看到此店，新负责人可对其下单。
+      </div>
+      <a-form layout="vertical">
+        <a-form-item label="当前门店">
+          <b>{{ store.storeName || '—' }}</b>
+          <span class="sd-muted" style="margin-left: 8px">{{ store.storeNo || '' }}</span>
+        </a-form-item>
+        <a-form-item label="当前负责人">
+          <kingcmaioa-user-select v-if="store.creatorUserId" :value="store.creatorUserId" disabled />
+          <span v-else class="sd-muted">未设置</span>
+        </a-form-item>
+        <a-form-item label="新负责人" required>
+          <kingcmaioa-user-select v-model:value="transferOwnerId" placeholder="请选择新的负责人" />
+        </a-form-item>
+      </a-form>
+    </BasicModal>
   </div>
 </template>
 
@@ -525,10 +413,15 @@ onMounted(load);
   --sd-primary: #8b7cf6;
   --sd-primary-dark: #6d5ae6;
   --sd-border: #e8e0ff;
-  min-height: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  box-sizing: border-box;
   padding: 18px 20px 28px;
   background: linear-gradient(180deg, #f7f5ff 0%, #faf8ff 100%);
   color: #4b4664;
+  -webkit-overflow-scrolling: touch;
 }
 
 /* ---------- Hero ---------- */
@@ -805,6 +698,17 @@ onMounted(load);
 
 .sd-link { color: var(--sd-primary-dark); cursor: pointer; font-weight: 600; }
 .sd-link:hover { text-decoration: underline; }
+.sd-muted { color: #9a95b0; }
+.sd-transfer-tip {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #f7f5ff;
+  border: 1px solid var(--sd-border);
+  color: #6b6688;
+  font-size: 13px;
+  line-height: 1.5;
+}
 
 /* ---------- 响应式 ---------- */
 @media (max-width: 1400px) {

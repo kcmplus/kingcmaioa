@@ -777,12 +777,8 @@ async function handleSubmit(submitAudit = false) {
 <style scoped lang="scss">
 @import './helper/vx-select.scss';
 
-.kcg-form { background: #f3f7fc; padding: 14px 20px 12px; max-height: calc(100vh - 130px); overflow-y: auto; overflow-x: hidden; }
-:deep(.kingcmaioa-popup__body),
-:deep(.ant-modal-body),
-:deep(.ant-modal-content) { max-height: calc(100vh - 60px); overflow: hidden; display: flex; flex-direction: column; }
-:deep(.kingcmaioa-popup__body) > div,
-:deep(.ant-modal-body) > div { min-height: 0; }
+/* 交给 full-popup 的 ScrollContainer 滚动，避免 max-height 再套一层裁切 */
+.kcg-form { background: #f3f7fc; padding: 14px 20px 28px; overflow: visible; }
 .kcg-form-head { position: sticky; top: 0; z-index: 20; background: #f3f7fc; padding: 4px 0 12px; display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
 .kcg-form-head h1 { font-size: 22px; margin: 0; }
 .kcg-form-head-actions { margin-left: auto; display: flex; gap: 9px; align-items: center; }

@@ -11,6 +11,7 @@ import {
 import { Pagination } from 'ant-design-vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import { usePopup } from '@kingcmaioa/ui/popup';
 import { batchDelete, del, getList } from '#/api/kcg/customerCenter';
@@ -33,6 +34,7 @@ defineOptions({ name: 'KcgCustomerCenter' });
 
 const route = useRoute();
 const router = useRouter();
+const { t } = useI18n();
 const { createMessage, createConfirm } = useMessage();
 const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 
@@ -66,20 +68,20 @@ type ColDef = {
   defaultVisible?: boolean;
 };
 
-const allColumnDefs = ref<ColDef[]>([
-  { key: 'customer', title: '客户', width: 220, sortKey: 'legalName', hideable: false, defaultVisible: true },
-  { key: 'accountNo', title: '客户账户', dataIndex: 'accountNo', width: 120, hideable: true, defaultVisible: true },
-  { key: 'companyName', title: '公司账户名', dataIndex: 'companyName', width: 160, hideable: true, defaultVisible: false },
-  { key: 'storeCount', title: '门店数', dataIndex: 'storeCount', width: 90, hideable: true, defaultVisible: true },
-  { key: 'applyNo', title: '申请编号', dataIndex: 'applyNo', width: 140, sortKey: 'applyNo', hideable: true, defaultVisible: true },
-  { key: 'customerSource', title: '来源', width: 100, sortKey: 'customerSource', hideable: true, defaultVisible: true },
-  { key: 'bizRegion', title: '区域', width: 90, sortKey: 'bizRegion', hideable: true, defaultVisible: true },
-  { key: 'salesOwnerName', title: '负责销售', dataIndex: 'salesOwnerName', width: 110, sortKey: 'salesOwnerName', hideable: true, defaultVisible: true },
+const allColumnDefs = computed<ColDef[]>(() => [
+  { key: 'customer', title: t('kcg.customerCenter.list.columnCustomer'), width: 220, sortKey: 'legalName', hideable: false, defaultVisible: true },
+  { key: 'accountNo', title: t('kcg.customerCenter.list.columnAccountNo'), dataIndex: 'accountNo', width: 120, hideable: true, defaultVisible: true },
+  { key: 'companyName', title: t('kcg.customerCenter.list.columnCompanyName'), dataIndex: 'companyName', width: 160, hideable: true, defaultVisible: false },
+  { key: 'storeCount', title: t('kcg.customerCenter.list.columnStoreCount'), dataIndex: 'storeCount', width: 90, hideable: true, defaultVisible: true },
+  { key: 'applyNo', title: t('kcg.customerCenter.list.columnApplyNo'), dataIndex: 'applyNo', width: 140, sortKey: 'applyNo', hideable: true, defaultVisible: true },
+  { key: 'customerSource', title: t('kcg.customerCenter.list.columnSource'), width: 100, sortKey: 'customerSource', hideable: true, defaultVisible: true },
+  { key: 'bizRegion', title: t('kcg.customerCenter.list.columnRegion'), width: 90, sortKey: 'bizRegion', hideable: true, defaultVisible: true },
+  { key: 'salesOwnerName', title: t('kcg.customerCenter.list.columnSalesOwner'), dataIndex: 'salesOwnerName', width: 110, sortKey: 'salesOwnerName', hideable: true, defaultVisible: true },
   { key: 'federalTaxId', title: 'EIN', dataIndex: 'federalTaxId', width: 120, hideable: true, defaultVisible: false },
-  { key: 'customerStatus', title: '状态', width: 100, sortKey: 'customerStatus', hideable: true, defaultVisible: true },
-  { key: 'applyDate', title: '申请日期', width: 110, sortKey: 'applyDate', hideable: true, defaultVisible: true },
-  { key: 'creatorTime', title: '创建时间', dataIndex: 'creatorTime', width: 140, sortKey: 'creatorTime', hideable: true, defaultVisible: false },
-  { key: 'action', title: '操作', width: 220, fixed: 'right', hideable: false, defaultVisible: true },
+  { key: 'customerStatus', title: t('kcg.customerCenter.list.columnStatus'), width: 100, sortKey: 'customerStatus', hideable: true, defaultVisible: true },
+  { key: 'applyDate', title: t('kcg.customerCenter.list.columnApplyDate'), width: 110, sortKey: 'applyDate', hideable: true, defaultVisible: true },
+  { key: 'creatorTime', title: t('kcg.customerCenter.list.columnCreatedAt'), dataIndex: 'creatorTime', width: 140, sortKey: 'creatorTime', hideable: true, defaultVisible: false },
+  { key: 'action', title: t('kcg.customerCenter.list.columnActions'), width: 220, fixed: 'right', hideable: false, defaultVisible: true },
 ]);
 
 const visibleColKeys = ref<string[]>(
@@ -214,14 +216,14 @@ const tableScrollX = computed(() =>
 );
 
 const rangeText = computed(() => {
-  if (!total.value) return '显示 0 条';
+  if (!total.value) return t('kcg.customerCenter.list.rangeEmpty');
   const start = (query.currentPage - 1) * query.pageSize + 1;
   const end = Math.min(query.currentPage * query.pageSize, total.value);
-  return `显示 ${start} 至 ${end} 条（共 ${total.value} 条条目）`;
+  return t('kcg.customerCenter.list.range', { start, end, total: total.value });
 });
 
-function showTotalText(t: number) {
-  return `共 ${t} 条`;
+function showTotalText(totalCount: number) {
+  return t('kcg.customerCenter.list.total', { total: totalCount });
 }
 
 function pickId(row: Recordable = {}) {
@@ -336,38 +338,31 @@ function onDetail(record: Recordable) {
 function goStores(record: Recordable) {
   const id = pickId(record);
   if (!id) {
-    createMessage.warning('缺少客户ID');
+    createMessage.warning(t('kcg.customerCenter.list.customerIdMissing'));
     return;
   }
   const companyId = record.smCompanyId || record.companyId;
   const q = companyId ? `customerId=${id}&companyId=${companyId}` : `customerId=${id}`;
   router.push(`/kcg/storeMgmt/store/index?${q}`);
 }
+/** 开户/授信在客户公司表单办理，不再跳转到门店开户/授信模块 */
 function goOnboard(record: Recordable) {
   const id = pickId(record);
   if (!id) {
-    createMessage.warning('缺少客户ID');
+    createMessage.warning(t('kcg.customerCenter.list.customerIdMissing'));
     return;
   }
-  router.push(`/kcg/storeMgmt/onboard/index?customerId=${encodeURIComponent(id)}`);
-}
-function goCredit(record: Recordable) {
-  const id = pickId(record);
-  if (!id) {
-    createMessage.warning('缺少客户ID');
-    return;
-  }
-  router.push(`/kcg/storeMgmt/credit/index?customerId=${encodeURIComponent(id)}`);
+  openFormPopup(true, { id, tab: 'bank' });
 }
 
 function onDelete(record: Recordable) {
   createConfirm({
     iconType: 'warning',
-    title: '确认删除',
-    content: `确定删除客户「${record.legalName || record.dbaName || ''}」吗？`,
+    title: t('kcg.customerCenter.list.deleteTitle'),
+    content: t('kcg.customerCenter.list.deleteConfirm', { name: record.legalName || record.dbaName || '' }),
     onOk: async () => {
       await del(pickId(record));
-      createMessage.success('删除成功');
+      createMessage.success(t('kcg.customerCenter.list.deleteSuccess'));
       loadData();
     },
   });
@@ -377,12 +372,12 @@ function onBatchDelete() {
   if (!selectedRowKeys.value.length) return;
   createConfirm({
     iconType: 'warning',
-    title: '批量删除',
-    content: `确定删除选中的 ${selectedRowKeys.value.length} 条记录吗？`,
+    title: t('kcg.customerCenter.list.batchDeleteTitle'),
+    content: t('kcg.customerCenter.list.batchDeleteConfirm', { count: selectedRowKeys.value.length }),
     onOk: async () => {
       await batchDelete(selectedRowKeys.value);
       selectedRowKeys.value = [];
-      createMessage.success('删除成功');
+      createMessage.success(t('kcg.customerCenter.list.deleteSuccess'));
       loadData();
     },
   });
@@ -409,7 +404,7 @@ onMounted(async () => {
             v-model:value="query.keyword"
             class="vx-search"
             allow-clear
-            placeholder="申请号 / 法律名 / DBA / EIN / 销售"
+            :placeholder="t('kcg.customerCenter.list.keywordPlaceholder')"
             @press-enter="onSearch"
           >
             <template #prefix><SearchOutlined /></template>
@@ -418,7 +413,7 @@ onMounted(async () => {
             v-model="query.customerSource"
             class="vx-filter"
             :options="customerSourceOptions"
-            placeholder="客户来源"
+            :placeholder="t('kcg.customerCenter.list.sourcePlaceholder')"
             allow-clear
             @change="onSearch"
           />
@@ -426,7 +421,7 @@ onMounted(async () => {
             v-model="query.bizRegion"
             class="vx-filter"
             :options="bizRegionOptions"
-            placeholder="所属区域"
+            :placeholder="t('kcg.customerCenter.list.regionPlaceholder')"
             allow-clear
             @change="onSearch"
           />
@@ -434,27 +429,27 @@ onMounted(async () => {
             v-model="query.customerStatus"
             class="vx-filter"
             :options="customerStatusOptions"
-            placeholder="客户状态"
+            :placeholder="t('kcg.customerCenter.list.statusPlaceholder')"
             allow-clear
             @change="onSearch"
           />
-          <a-button @click="onSearch"><SearchOutlined /> 查询</a-button>
-          <a-button @click="onReset"><ReloadOutlined /> 重置</a-button>
+          <a-button @click="onSearch"><SearchOutlined /> {{ t('kcg.customerCenter.list.search') }}</a-button>
+          <a-button @click="onReset"><ReloadOutlined /> {{ t('kcg.customerCenter.list.reset') }}</a-button>
         </div>
         <div class="vx-toolbar-right">
           <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">
-            <DeleteOutlined /> 批量删除
+            <DeleteOutlined /> {{ t('kcg.customerCenter.list.batchDelete') }}
           </a-button>
           <a-button type="primary" class="vx-btn-primary" @click="onAdd">
-            <PlusOutlined /> 新增客户
+            <PlusOutlined /> {{ t('kcg.customerCenter.list.addCustomer') }}
           </a-button>
           <a-dropdown :trigger="['click']" placement="bottomRight">
-            <a-tooltip title="列设置">
+            <a-tooltip :title="t('kcg.customerCenter.list.columnSettings')">
               <a-button type="text" class="vx-col-setting-btn"><SettingOutlined /></a-button>
             </a-tooltip>
             <template #overlay>
               <div class="vx-col-setting" @click.stop>
-                <div class="vx-col-setting-title">显示列</div>
+                <div class="vx-col-setting-title">{{ t('kcg.customerCenter.list.showColumns') }}</div>
                 <a-checkbox-group :value="visibleColKeys" class="vx-col-setting-group" @change="onVisibleColsChange">
                   <a-checkbox
                     v-for="col in settingCols"
@@ -487,11 +482,11 @@ onMounted(async () => {
             <template #bodyCell="{ column, record }">
               <div v-if="column.key === 'customer'" class="vx-name-cell" @click.stop="onDetail(record)">
                 <div class="vx-name">{{ record.legalName || '-' }}</div>
-                <div class="vx-sub">{{ record.dbaName || '无DBA' }}</div>
+                <div class="vx-sub">{{ record.dbaName || t('kcg.customerCenter.list.noDba') }}</div>
               </div>
               <a v-else-if="column.key === 'accountNo'" class="vx-link" @click.stop="goStores(record)">{{ record.accountNo || '-' }}</a>
               <a v-else-if="column.key === 'companyName'" class="vx-link" @click.stop="onDetail(record)">{{ record.companyName || '-' }}</a>
-              <a v-else-if="column.key === 'storeCount'" class="vx-link" @click.stop="goStores(record)">{{ record.storeCount ?? 0 }} 家</a>
+              <a v-else-if="column.key === 'storeCount'" class="vx-link" @click.stop="goStores(record)">{{ t('kcg.customerCenter.list.storeCountUnit', { count: record.storeCount ?? 0 }) }}</a>
               <span v-else-if="column.key === 'customerSource'" class="vx-chip" :style="chipStyle(customerSourceOptions, record.customerSource)">
                 <span class="vx-chip-dot" :style="{ background: optionStyleOf(customerSourceOptions, record.customerSource).color }" />
                 {{ labelOf(customerSourceOptions, record.customerSource) }}
@@ -510,16 +505,15 @@ onMounted(async () => {
               <span v-else-if="column.key === 'applyDate'" class="vx-muted-num">{{ formatDate(record.applyDate) }}</span>
               <span v-else-if="column.key === 'creatorTime'" class="vx-muted-num">{{ formatTime(record.creatorTime) }}</span>
               <a-space v-else-if="column.key === 'action'" :size="8">
-                <a class="vx-link" @click.stop="onDetail(record)">详情</a>
-                <a class="vx-link" @click.stop="onEdit(record)">编辑</a>
-                <a v-if="btn('btn_remove')" class="vx-link vx-danger" @click.stop="onDelete(record)">删除</a>
+                <a class="vx-link" @click.stop="onDetail(record)">{{ t('kcg.customerCenter.list.details') }}</a>
+                <a class="vx-link" @click.stop="onEdit(record)">{{ t('kcg.customerCenter.list.edit') }}</a>
+                <a v-if="btn('btn_remove')" class="vx-link vx-danger" @click.stop="onDelete(record)">{{ t('kcg.customerCenter.list.delete') }}</a>
                 <a-dropdown>
-                  <a class="vx-link" @click.stop>更多</a>
+                  <a class="vx-link" @click.stop>{{ t('kcg.customerCenter.list.more') }}</a>
                   <template #overlay>
                     <a-menu>
-                      <a-menu-item @click="goStores(record)">查看门店</a-menu-item>
-                      <a-menu-item @click="goOnboard(record)">开户申请</a-menu-item>
-                      <a-menu-item @click="goCredit(record)">信用申请</a-menu-item>
+                      <a-menu-item @click="goStores(record)">{{ t('kcg.customerCenter.list.viewStores') }}</a-menu-item>
+                      <a-menu-item @click="goOnboard(record)">{{ t('kcg.customerCenter.list.onboardCredit') }}</a-menu-item>
                     </a-menu>
                   </template>
                 </a-dropdown>

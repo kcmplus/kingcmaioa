@@ -11,6 +11,7 @@ import {
   BIZ_REGION_OPTIONS,
   BUSINESS_TYPE_OPTIONS,
   COOP_YEARS_OPTIONS,
+  CREDIT_PER_STORE_USD,
   CUSTOMER_SOURCE_OPTIONS,
   CUSTOMER_STATUS_OPTIONS,
   EMPLOYEE_OPTIONS,
@@ -152,6 +153,13 @@ const rules: Recordable = {
 
 const title = computed(() => (isEdit.value ? '编辑客户' : '新增客户'));
 
+/** 授信按门店数：$5,000 × 关联门店（至少按 1 家估算） */
+const storeCountForCredit = computed(() => Math.max(tableStore.value?.length || 0, 1));
+const suggestedCredit = computed(() => storeCountForCredit.value * CREDIT_PER_STORE_USD);
+function applySuggestedCredit() {
+  form.applyCreditLimit = suggestedCredit.value;
+}
+
 function toJson(list: any[]) {
   return list?.length ? JSON.stringify(list) : undefined;
 }
@@ -230,6 +238,10 @@ function assignAttach(info: Recordable) {
 const [registerPopup, { closePopup, changeLoading, changeOkLoading }] = usePopupInner(async (data) => {
   resetForm();
   isEdit.value = !!data?.id;
+  const openTab = String(data?.tab || '').trim();
+  if (openTab && FORM_TABS.some((t) => t.key === openTab)) {
+    activeTab.value = openTab;
+  }
   if (!data?.id) return;
   loadingDetail.value = true;
   try {
@@ -249,6 +261,10 @@ const [registerPopup, { closePopup, changeLoading, changeOkLoading }] = usePopup
     // 保留已有门店子表，避免编辑保存时被后端清空；表单内不再编辑门店
     tableStore.value = Array.isArray(info.tableStore) ? info.tableStore : [];
     assignAttach(info);
+    // 载入后若未填额度，按门店数自动建议 $5,000/店
+    if (form.applyCreditLimit == null || form.applyCreditLimit === '') {
+      form.applyCreditLimit = suggestedCredit.value;
+    }
   } finally {
     loadingDetail.value = false;
   }
@@ -806,7 +822,8 @@ onMounted(() => {
 
               <div class="vx-panel-head" style="margin-top: 12px">
                 <span class="vx-panel-bar" />
-                <span>信用申请</span>
+                <span>信用申请（公司开户授信）</span>
+                <span class="vx-panel-hint">开户/授信挂在客户公司；额度默认 $5,000 × 门店数</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="24">
@@ -819,6 +836,11 @@ onMounted(() => {
                 <a-col :span="12">
                   <a-form-item label="申请信用额度" name="applyCreditLimit">
                     <a-input-number v-model:value="form.applyCreditLimit" :min="0" :precision="2" style="width: 100%" addon-before="$" />
+                    <div class="vx-credit-tip">
+                      建议额度 ${{ suggestedCredit.toLocaleString() }}
+                      （{{ storeCountForCredit }} 家门店 × $5,000）
+                      <a class="vx-link" @click="applySuggestedCredit">一键填入</a>
+                    </div>
                   </a-form-item>
                 </a-col>
                 <a-col :span="24">
@@ -1130,6 +1152,12 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 400;
   color: #a5a3ae;
+}
+.vx-credit-tip {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6f6b7d;
+  line-height: 1.45;
 }
 .vx-sub-title {
   display: flex;

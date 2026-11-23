@@ -105,9 +105,16 @@ onMounted(load);
       <div class="vx-actions">
         <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
         <a-button @click="router.push('/kcg/storeMgmt/store/index')">门店管理</a-button>
-        <a-button type="primary" class="vx-primary" @click="router.push('/kcg/storeMgmt/credit/form')">+ 新建信用申请</a-button>
+        <a-button type="primary" class="vx-primary" @click="router.push('/kcg/customerCenter')">去客户公司授信</a-button>
       </div>
     </div>
+    <a-alert
+      type="info"
+      show-icon
+      style="margin-bottom: 12px"
+      message="授信已改到客户公司办理（$5,000 / 门店）"
+      description="门店不再单独申请授信。请到「客户管理」编辑客户档案 →「银行与信用」，额度按门店数 × $5,000。本页仅保留历史授信记录查询。"
+    />
     <div class="vx-card">
       <a-table :data-source="list" :loading="loading" row-key="id" :pagination="false" :row-selection="{ selectedRowKeys, onChange: (keys: string[]) => (selectedRowKeys = keys) }">
         <a-table-column title="申请编号" data-index="applyNo" :width="150" />

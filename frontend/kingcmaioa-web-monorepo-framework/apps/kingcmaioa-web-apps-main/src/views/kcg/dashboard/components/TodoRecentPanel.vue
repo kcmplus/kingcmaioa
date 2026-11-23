@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import type { RecentDoc, TodoItem } from '../helper/types';
+import { systemLabel, todoTitle } from '../helper/presentation';
 
 defineProps<{
   todos: TodoItem[];
@@ -32,8 +33,8 @@ const recentColumns = [
               :key="item.id"
               class="todo-item"
               @click="item.path && emit('todo', item)">
-              <a-tag color="purple">{{ item.tag }}</a-tag>
-              <div class="todo-item__title">{{ item.title }}</div>
+              <a-tag color="purple">{{ systemLabel(item.tag) }}</a-tag>
+              <div class="todo-item__title">{{ todoTitle(item) }}</div>
               <i class="icon-ym icon-ym-right" />
             </div>
           </div>
@@ -55,7 +56,11 @@ const recentColumns = [
               onClick: () => record.path && emit('doc', record),
               style: record.path ? { cursor: 'pointer' } : undefined,
             })
-          " />
+          ">
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'type'">{{ systemLabel(record.type) }}</template>
+          </template>
+        </a-table>
       </a-card>
     </a-col>
   </a-row>

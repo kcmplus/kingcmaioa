@@ -132,7 +132,12 @@ public class FileDownloadUtil {
     public static void setFlushHeader(HttpServletResponse response, String fileName) {
         //设置文件类型
         if (fileName != null && MediaTypeFactory.getMediaType(fileName).isPresent()) {
-            response.setContentType(MediaTypeFactory.getMediaType(fileName).orElse(MediaType.ALL).toString());
+            MediaType mediaType = MediaTypeFactory.getMediaType(fileName).orElse(MediaType.ALL);
+            response.setContentType(mediaType.toString());
+            // 图片允许浏览器缓存，降低重复打开列表/详情时的出口带宽占用
+            if (mediaType.getType() != null && "image".equalsIgnoreCase(mediaType.getType())) {
+                response.setHeader("Cache-Control", "private, max-age=86400");
+            }
         }
         response.setCharacterEncoding("UTF-8");
     }

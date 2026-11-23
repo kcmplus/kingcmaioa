@@ -18,6 +18,11 @@ export function createSo(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/so/create`, data });
 }
 
+/** 修改门店订单下单日期 */
+export function updateSoOrderDate(id: string, data: Recordable) {
+  return defHttp.post({ url: `${Prefix}/so/${id}/orderDate`, data });
+}
+
 export function getSoList(data: Recordable) {
   return defHttp.post({ url: `${Prefix}/so/getList`, data });
 }

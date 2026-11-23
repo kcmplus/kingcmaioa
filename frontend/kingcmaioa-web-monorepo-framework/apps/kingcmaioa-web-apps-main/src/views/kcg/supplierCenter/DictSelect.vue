@@ -4,6 +4,7 @@
  * 点齿轮跳到 KCG 基础数据页并定位到对应编码的分类，没有该分类时自动弹出“新增分类”且编码已填好。
  */
 import { useRouter } from 'vue-router';
+import { kcgUi } from '#/locales/kcg-ui';
 import { SettingOutlined } from '@ant-design/icons-vue';
 import VxSelect from './VxSelect.vue';
 
@@ -20,7 +21,7 @@ const props = withDefaults(
     /** 字典中文名，用于跳转提示 */
     dictName?: string;
   }>(),
-  { placeholder: '请选择', allowClear: true, disabled: false },
+  { placeholder: '', allowClear: true, disabled: false },
 );
 
 const model = defineModel<any>({ default: undefined });
@@ -40,12 +41,12 @@ function gotoDict() {
     <VxSelect
       v-model="model"
       :options="options"
-      :placeholder="placeholder"
+      :placeholder="placeholder || kcgUi('请选择')"
       :allow-clear="allowClear"
       :disabled="disabled"
       v-bind="$attrs"
     />
-    <a-tooltip v-if="code" :title="`维护${dictName || '字典'}：跳转基础数据`">
+    <a-tooltip v-if="code" :title="`维护${kcgUi(dictName || '字典')}：跳转基础数据`">
       <a-button type="text" size="small" class="dict-gear" @click="gotoDict">
         <SettingOutlined />
       </a-button>

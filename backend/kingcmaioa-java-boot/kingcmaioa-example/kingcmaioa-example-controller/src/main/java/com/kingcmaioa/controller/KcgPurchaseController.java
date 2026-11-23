@@ -53,7 +53,7 @@ public class KcgPurchaseController {
         return ActionResult.success(kcgPurchaseService.kpi());
     }
 
-    @Operation(summary = "选品购物车创建采购草稿")
+    @Operation(summary = "直接选商品创建采购草稿")
     @PostMapping("/createFromCart")
     public ActionResult<Map<String, Object>> createFromCart(@RequestBody KcgPurchaseCartForm form) {
         try {

@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import { getAuthMediaUrl } from '#/utils/kingcmaioa';
+import KcgLazyImg from '../../_shared/KcgLazyImg.vue';
 
 import type { HotProduct } from '../helper/types';
 
@@ -9,7 +10,7 @@ const emit = defineEmits<{ (e: 'click', item: HotProduct): void }>();
 function imgSrc(url?: string) {
   if (!url) return '';
   try {
-    return getAuthMediaUrl(url) || url;
+    return getAuthMediaUrl(url, false) || url;
   } catch {
     return url;
   }
@@ -32,7 +33,7 @@ function money(v?: number) {
           class="wall-item"
           @click="emit('click', item)">
           <div class="wall-item__cover">
-            <img v-if="imgSrc(item.image)" :src="imgSrc(item.image)" :alt="item.name || ''" />
+            <KcgLazyImg v-if="imgSrc(item.image)" :src="imgSrc(item.image)" :alt="item.name || ''" />
             <div v-else class="wall-item__placeholder">暂无图</div>
           </div>
           <div class="wall-item__body">

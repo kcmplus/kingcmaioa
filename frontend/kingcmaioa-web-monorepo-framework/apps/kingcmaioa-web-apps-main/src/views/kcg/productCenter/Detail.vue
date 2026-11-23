@@ -1,16 +1,21 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref } from 'vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
+import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
+import { createImgPreview } from '@kingcmaioa/ui';
 import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
 import { useMessage } from '@kingcmaioa/hooks';
 import {
+  audit,
   getClueOrders,
   getInfo,
   getStoreOrders,
   getSupplierQuotes,
   setDefaultSupplier,
+  submitAudit,
   syncCluePool,
 } from '#/api/kcg/productCenter';
+import KcgLazyImg from '../_shared/KcgLazyImg.vue';
 import {
   BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
@@ -19,6 +24,7 @@ import {
   DETAIL_TABS,
   INGREDIENT_STATUS_OPTIONS,
   KCG_DICT_CODES,
+  PRODUCT_AUDIT_STATUS_OPTIONS,
   PRODUCT_STATUS_OPTIONS,
   PURCHASE_UNIT_OPTIONS,
   UNIT_OPTIONS,
@@ -30,6 +36,8 @@ import {
   optionStyleOf,
   parseImages,
   parseJsonList,
+  resolveMediaUrl,
+  resolveOriginalUrl,
   withStyleFallback,
 } from './helper/options';
 import type { DictOption } from './helper/options';
@@ -39,11 +47,17 @@ const categoryOptions = ref<DictOption[]>(withStyleFallback(CATEGORY1_OPTIONS));
 loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; });
 loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; });
 
-const emit = defineEmits(['register', 'edit', 'openChange']);
+const emit = defineEmits(['register', 'edit', 'openChange', 'audited']);
 function onPopupOpenChange(open: boolean) {
   emit('openChange', open);
 }
 const { createMessage } = useMessage();
+const [registerAuditModal, { openModal: openAuditModal, closeModal: closeAuditModal }] = useModal();
+const auditResult = ref<'pass' | 'reject'>('pass');
+const auditComment = ref('');
+const auditSubmitting = ref(false);
+/** internal=内部审核 supplier=供应商审核 */
+const auditType = ref<'internal' | 'supplier'>('internal');
 
 const info = ref<Recordable>({});
 const suppliers = ref<any[]>([]);
@@ -114,8 +128,29 @@ function findNestedLabel(options: any[], value: string): string {
   return '';
 }
 const statusTag = computed(() => tag(PRODUCT_STATUS_OPTIONS, info.value.productStatus || 'enabled'));
+const internalAuditTag = computed(() => tag(PRODUCT_AUDIT_STATUS_OPTIONS, info.value.productAuditStatus || 'draft'));
+const supplierAuditTag = computed(() => tag(PRODUCT_AUDIT_STATUS_OPTIONS, info.value.supplierAuditStatus || 'draft'));
 const ingredientTag = computed(() => tag(INGREDIENT_STATUS_OPTIONS, info.value.unifiedIngredientStatus || 'auditing'));
 const clueTag = computed(() => tag(CLUE_SYNC_OPTIONS, info.value.clueSyncStatus ? '1' : '0'));
+const internalAuditStatus = computed(() => info.value.productAuditStatus || 'draft');
+const supplierAuditStatus = computed(() => info.value.supplierAuditStatus || 'draft');
+const canSubmitInternal = computed(() => internalAuditStatus.value === 'draft' || internalAuditStatus.value === 'rejected');
+const canAuditInternal = computed(() => internalAuditStatus.value === 'auditing');
+const hasLinkedSupplier = computed(() =>
+  suppliers.value.some((s) => !!(s?.supplierId || s?.id || s?.f_id)),
+);
+const canSubmitSupplier = computed(
+  () =>
+    hasLinkedSupplier.value
+    && (supplierAuditStatus.value === 'draft' || supplierAuditStatus.value === 'rejected'),
+);
+const canAuditSupplier = computed(
+  () => hasLinkedSupplier.value && supplierAuditStatus.value === 'auditing',
+);
+const auditModalTitle = computed(() => (auditType.value === 'supplier' ? '供应商审核' : '内部审核'));
+const bothPassed = computed(
+  () => internalAuditStatus.value === 'passed' && supplierAuditStatus.value === 'passed',
+);
 
 function verifyLabel(v?: string) {
   if (!v) return '待审核';
@@ -179,6 +214,16 @@ async function loadRelated(id: string) {
   }
 }
 
+const coverThumbUrl = computed(() => firstImageUrl(info.value.productImages || info.value.mainImage));
+const mainImageThumbs = computed(() => images.value.map((img) => resolveMediaUrl(img)));
+const packageImageThumbs = computed(() => packageImages.value.map((img) => resolveMediaUrl(img)));
+
+function previewImages(list: any[], index = 0) {
+  const urls = (list || []).map((img) => resolveOriginalUrl(img)).filter(Boolean);
+  if (!urls.length) return;
+  createImgPreview({ imageList: urls, index: Math.min(Math.max(index, 0), urls.length - 1) });
+}
+
 async function init(data: { id?: string; record?: Recordable } = {}) {
   activeTab.value = 'basic';
   if (data.record && Object.keys(data.record).length) applyInfo(data.record);
@@ -190,12 +235,13 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
     const res = await getInfo(id);
     const detail = (res as any)?.data || res || {};
     if (detail && (pickId(detail) || detail.productName)) applyInfo(detail);
-    await loadRelated(id);
   } catch (e) {
     console.warn('[KcgProduct Detail] getInfo failed', e);
   } finally {
+    // 主档先出，关联报价/订单后台加载，避免整页长时间 Loading
     changeLoading(false);
   }
+  loadRelated(id);
 }
 
 function scrollTo(key: string) {
@@ -213,20 +259,77 @@ async function onSync() {
   try {
     const r: any = await syncCluePool([id]);
     const data = r?.data || r || {};
-    const msg = data.message || r?.msg || '已同步需求池';
+    const msg = data.message || r?.msg || '已同步补货商品库';
     if (data.pending || data.success === false) createMessage.info(msg);
     else {
       createMessage.success(msg);
       info.value.clueSyncStatus = 1;
     }
   } catch (e: any) {
-    createMessage.error(e?.message || '同步需求池失败');
+    createMessage.error(e?.message || '同步补货商品库失败');
   }
 }
 
 function onEdit() {
   emit('edit', pickId(info.value));
   closePopup();
+}
+
+async function onSubmitAudit(type: 'supplier' | 'internal') {
+  const id = pickId(info.value);
+  if (!id) return;
+  if (type === 'supplier' && !hasLinkedSupplier.value) {
+    createMessage.warning('请先关联供应商后再提交供应商审核');
+    return;
+  }
+  try {
+    await submitAudit(id, type);
+    createMessage.success(type === 'supplier' ? '已提交供应商审核' : '已提交内部审核');
+    if (type === 'supplier') info.value.supplierAuditStatus = 'auditing';
+    else info.value.productAuditStatus = 'auditing';
+    emit('audited');
+  } catch (e: any) {
+    createMessage.error(e?.message || '提交审核失败');
+  }
+}
+
+function onOpenAudit(type: 'supplier' | 'internal', result: 'pass' | 'reject' = 'pass') {
+  if (type === 'supplier' && !hasLinkedSupplier.value) {
+    createMessage.warning('请先关联供应商后再进行供应商审核');
+    return;
+  }
+  auditType.value = type;
+  auditResult.value = result;
+  auditComment.value = '';
+  openAuditModal(true);
+}
+
+async function confirmAudit() {
+  const id = pickId(info.value);
+  if (!id) {
+    closeAuditModal();
+    return;
+  }
+  auditSubmitting.value = true;
+  try {
+    const pass = auditResult.value === 'pass';
+    const type = auditType.value;
+    const res: any = await audit(id, { pass, comment: auditComment.value || undefined, type });
+    createMessage.success(res?.msg || res?.message || (pass ? '审核通过' : '已驳回'));
+    if (type === 'supplier') {
+      info.value.supplierAuditStatus = pass ? 'passed' : 'rejected';
+      info.value.supplierAuditComment = auditComment.value || '';
+    } else {
+      info.value.productAuditStatus = pass ? 'passed' : 'rejected';
+      info.value.auditComment = auditComment.value || '';
+    }
+    closeAuditModal();
+    emit('audited');
+  } catch (e: any) {
+    createMessage.error(e?.message || '审核失败');
+  } finally {
+    auditSubmitting.value = false;
+  }
 }
 
 async function onSetDefault(row: any) {
@@ -290,14 +393,14 @@ function regionOf(s: any) {
 function caseMoq(s: any) {
   const caseQty = s.supplierCaseQty ?? s.caseQty;
   const moq = s.moq;
-  const left = caseQty != null ? `装箱数 ${caseQty}` : '-';
-  const right = moq != null ? `MOQ ${moq} 箱` : '';
-  return right ? `${left} · ${right}` : left;
+  const leftText = caseQty != null ? `装箱数 ${caseQty}` : '-';
+  const rightText = moq != null ? `MOQ ${moq} 箱` : '';
+  return rightText ? `${leftText} · ${rightText}` : leftText;
 }
 function shelfOf(s: any) {
-  const a = s.shelfLifeMonths != null ? `保质期 ${s.shelfLifeMonths} 月` : '';
-  const b = s.remainMonths != null ? `剩余 ≥ ${s.remainMonths} 月` : '';
-  return [a, b].filter(Boolean).join(' · ') || '-';
+  const shelfText = s.shelfLifeMonths != null ? `保质期 ${s.shelfLifeMonths} 月` : '';
+  const remainingText = s.remainMonths != null ? `剩余 ≥ ${s.remainMonths} 月` : '';
+  return [shelfText, remainingText].filter(Boolean).join(' · ') || '-';
 }
 function priceOf(s: any) {
   if (s.supplierPurchasePrice == null) return '-';
@@ -326,6 +429,33 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
     destroy-on-close
   >
     <template #insertToolbar>
+      <a-button
+        v-if="canSubmitSupplier"
+        v-auth="'btn_submitSupplierAudit'"
+        class="ml-[10px]"
+        @click="onSubmitAudit('supplier')"
+      >提交供应商审核</a-button>
+      <a-button
+        v-if="canAuditSupplier"
+        v-auth="'btn_auditSupplier'"
+        type="primary"
+        ghost
+        class="ml-[10px]"
+        @click="onOpenAudit('supplier', 'pass')"
+      >供应商审核</a-button>
+      <a-button
+        v-if="canSubmitInternal"
+        v-auth="'btn_submitAudit'"
+        class="ml-[10px]"
+        @click="onSubmitAudit('internal')"
+      >提交内部审核</a-button>
+      <a-button
+        v-if="canAuditInternal"
+        v-auth="'btn_audit'"
+        type="primary"
+        class="ml-[10px]"
+        @click="onOpenAudit('internal', 'pass')"
+      >内部审核</a-button>
       <a-button @click="onSync">同步到需求商品池</a-button>
       <a-button type="primary" class="ml-[10px] kcg-primary-btn" @click="onEdit">编辑商品</a-button>
     </template>
@@ -354,8 +484,8 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div class="kcg-sec-hint">对应商品主档；包装与尺寸见下一分区，供应商报价与供货资料见后续分区</div>
             </div>
             <div class="prod-row">
-              <div class="prod-thumb">
-                <img v-if="firstImageUrl(info.productImages || info.mainImage)" :src="firstImageUrl(info.productImages || info.mainImage)" alt="" />
+              <div class="prod-thumb" :class="{ clickable: !!coverThumbUrl }" @click="coverThumbUrl && previewImages(images, 0)">
+                <KcgLazyImg v-if="coverThumbUrl" :src="coverThumbUrl" eager alt="" />
                 <i v-else>{{ initials }}</i>
               </div>
               <div>
@@ -366,8 +496,21 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 </div>
                 <div class="prod-badges">
                   <span class="kcg-tag" :style="statusTag">{{ labelOf(PRODUCT_STATUS_OPTIONS, info.productStatus || 'enabled') }}</span>
+                  <span class="kcg-tag" :style="supplierAuditTag">供应商审核 · {{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, info.supplierAuditStatus || 'draft') }}</span>
+                  <span class="kcg-tag" :style="internalAuditTag">内部审核 · {{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, info.productAuditStatus || 'draft') }}</span>
+                  <span v-if="bothPassed" class="kcg-tag" :style="{ color: '#15803d', background: 'rgba(40,199,111,0.14)' }">可入预合作池</span>
                   <span class="kcg-tag" :style="ingredientTag">{{ labelOf(INGREDIENT_STATUS_OPTIONS, info.unifiedIngredientStatus || 'auditing') }}</span>
-                  <span class="kcg-tag" :style="clueTag">{{ info.clueSyncStatus ? '已同步需求池' : '未同步需求池' }}</span>
+                  <span class="kcg-tag" :style="clueTag">{{ info.clueSyncStatus ? '已同步补货商品库' : '未同步补货商品库' }}</span>
+                </div>
+                <div class="prod-sub" style="margin-top: 8px">
+                  关联供应商 {{ suppliers.length }} 家
+                  · 双审核均通过后自动进入预合作商品
+                  <template v-if="!hasLinkedSupplier"> · 未关联供应商时不可提交供应商审核</template>
+                  <template v-if="info.supplierAuditComment"> · 供应商审核意见：{{ info.supplierAuditComment }}</template>
+                  <template v-if="info.auditComment"> · 内部审核意见：{{ info.auditComment }}</template>
+                </div>
+                <div v-if="!hasLinkedSupplier && (supplierAuditStatus === 'draft' || supplierAuditStatus === 'rejected' || supplierAuditStatus === 'auditing')" class="prod-sub" style="margin-top: 6px; color: #c07a1d">
+                  当前商品尚未关联供应商，请先编辑商品并添加供应商后再做供应商审核
                 </div>
               </div>
             </div>
@@ -387,8 +530,13 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 <a class="kcg-link" @click="onEdit">替换 / 添加图片</a>
               </div>
               <div v-if="images.length" class="kcg-imgs">
-                <div v-for="(img, i) in images" :key="i" class="kcg-img">
-                  <img v-if="firstImageUrl([img])" :src="firstImageUrl([img])" alt="" />
+                <div
+                  v-for="(img, i) in images"
+                  :key="i"
+                  class="kcg-img clickable"
+                  @click="previewImages(images, i)"
+                >
+                  <KcgLazyImg v-if="mainImageThumbs[i]" :src="mainImageThumbs[i]" :eager="i === 0" alt="" />
                 </div>
               </div>
               <div v-else class="kcg-empty">暂无主图 · <a class="kcg-link" @click="onEdit">添加图片</a></div>
@@ -425,8 +573,13 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 <a class="kcg-link" @click="onEdit">替换 / 添加图片</a>
               </div>
               <div v-if="packageImages.length" class="kcg-imgs">
-                <div v-for="(img, i) in packageImages" :key="i" class="kcg-img">
-                  <img v-if="firstImageUrl([img])" :src="firstImageUrl([img])" alt="" />
+                <div
+                  v-for="(img, i) in packageImages"
+                  :key="i"
+                  class="kcg-img clickable"
+                  @click="previewImages(packageImages, i)"
+                >
+                  <KcgLazyImg v-if="packageImageThumbs[i]" :src="packageImageThumbs[i]" alt="" />
                 </div>
                 <a class="kcg-link" style="align-self:center">已上传 {{ packageImages.length }} 张</a>
               </div>
@@ -542,6 +695,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 @click="curIdx = i"
               >
                 {{ s.supplierName || s.supplierCode || `供应商${i + 1}` }}
+                <span v-if="s.supplierStatus" class="sup-status">{{ s.supplierStatus }}</span>
                 <span v-if="Number(s.isDefaultSupplier) === 1" class="tag-blue">默认</span>
                 <span v-else class="tag">{{ (s.supplierRegion || '').includes('美') || (s.currency || '') === 'USD' ? '美国' : '中国' }}</span>
               </button>
@@ -551,7 +705,10 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div class="doc-head">
                 <div>
                   <div class="doc-name">{{ cur.supplierName || '-' }}</div>
-                  <div class="gray">{{ regionOf(cur) }} · {{ Number(cur.isDefaultSupplier) === 1 ? '默认供应商' : '关联供应商' }}</div>
+                  <div class="gray">
+                    {{ regionOf(cur) }} · {{ Number(cur.isDefaultSupplier) === 1 ? '默认供应商' : '关联供应商' }}
+                    <template v-if="cur.supplierStatus"> · {{ cur.supplierStatus }}</template>
+                  </div>
                 </div>
                 <span class="kcg-tag" :style="verifyTone(cur.verifyStatus)">{{ verifyLabel(cur.verifyStatus) }}</span>
               </div>
@@ -735,6 +892,36 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
       </div>
     </div>
     <Preview ref="filePreviewRef" :show-download="true" />
+
+    <BasicModal
+      @register="registerAuditModal"
+      :title="auditModalTitle"
+      :width="480"
+      :centered="true"
+      :mask-closable="false"
+      :destroy-on-close="true"
+      :confirm-loading="auditSubmitting"
+      show-ok-btn
+      ok-text="确认提交"
+      @ok="confirmAudit"
+    >
+      <div style="margin-bottom: 8px; color: #4c4763">
+        商品：{{ info.productName || '-' }}（{{ info.skuCode || '-' }}）
+      </div>
+      <a-radio-group v-model:value="auditResult" style="display: flex; gap: 24px">
+        <a-radio value="pass">通过</a-radio>
+        <a-radio value="reject">驳回</a-radio>
+      </a-radio-group>
+      <a-textarea
+        v-model:value="auditComment"
+        placeholder="审核意见（选填）"
+        :rows="3"
+        style="margin-top: 12px"
+      />
+      <div style="margin-top: 10px; font-size: 12px; color: #a5a3b8">
+        供应商审核与内部审核均通过后，关联供应商的商品将自动进入预合作商品池（不要求供应商已合作中）
+      </div>
+    </BasicModal>
   </BasicPopup>
 </template>
 
@@ -785,6 +972,7 @@ $bg: #f4f2fb;
   width: 72px; height: 72px; border-radius: 16px; overflow: hidden; flex-shrink: 0;
   background: linear-gradient(135deg, #7b6cf0, #a855f7); color: #fff; font-size: 22px; font-weight: 800;
   display: grid; place-items: center;
+  &.clickable { cursor: zoom-in; }
 }
 .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .prod-title { font-size: 20px; font-weight: 800; color: #2f2b3d; }
@@ -807,7 +995,10 @@ $bg: #f4f2fb;
 .sp-t { font-weight: 700; font-size: 13px; color: #2f2b3d; }
 .sp-d { font-size: 11.5px; color: #a5a3b8; margin-top: 5px; }
 .kcg-imgs { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; align-items: center; }
-.kcg-img { width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: $purple-soft; }
+.kcg-img {
+  width: 72px; height: 72px; border-radius: 10px; overflow: hidden; background: $purple-soft;
+  &.clickable { cursor: zoom-in; }
+}
 .kcg-img img { width: 100%; height: 100%; object-fit: cover; }
 .kcg-empty { padding: 20px; text-align: center; color: #a5a3b8; font-size: 13px; }
 .note-gray { margin-top: 12px; font-size: 11.5px; color: #a5a3b8; line-height: 1.5; }
@@ -851,6 +1042,10 @@ $bg: #f4f2fb;
   font-size: 12.5px; color: #52657d; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
 }
 .sup-tab.on { background: $purple-soft; border-color: #c8c6fb; color: $purple; font-weight: 600; }
+.sup-status {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 6px;
+  font-size: 11px; background: rgba(115, 103, 240, 0.12); color: #6d5ef0;
+}
 .tag-blue { font-size: 11px; color: $purple; background: #efeafb; padding: 1px 6px; border-radius: 4px; }
 .tag { font-size: 11px; color: #8d8aa3; background: #f0f2f5; padding: 1px 6px; border-radius: 4px; }
 

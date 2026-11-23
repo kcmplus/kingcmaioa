@@ -510,6 +510,19 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         String supplierId = null;
         String supplierCode = null;
         String supplierName = null;
+        KcgSupplierEntity selectedSupplier = null;
+        if (StringUtil.isNotEmpty(form.getSupplierId())) {
+            selectedSupplier = findSupplier(form.getSupplierId(), null);
+            if (selectedSupplier == null) {
+                throw new IllegalArgumentException("所选供应商不存在");
+            }
+            if (!"合作中".equals(selectedSupplier.getSupplierStatus())) {
+                throw new IllegalArgumentException("请选择合作中的供应商");
+            }
+            supplierId = selectedSupplier.getId();
+            supplierCode = selectedSupplier.getSupplierCode();
+            supplierName = selectedSupplier.getSupplierName();
+        }
         for (KcgPurchaseCartForm.CartItem cartItem : form.getItems()) {
             if (cartItem == null || StringUtil.isEmpty(cartItem.getProductId())) {
                 continue;
@@ -522,10 +535,15 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
             if (product == null) {
                 continue;
             }
-            if (supplierId == null && StringUtil.isNotEmpty(product.getDefaultSupplierId())) {
+            if (selectedSupplier == null && StringUtil.isEmpty(product.getDefaultSupplierId())) {
+                throw new IllegalArgumentException("商品“" + product.getProductName() + "”未维护默认供应商，请先补充商品供应商资料");
+            }
+            if (selectedSupplier == null && supplierId == null) {
                 supplierId = product.getDefaultSupplierId();
                 supplierCode = product.getDefaultSupplierCode();
                 supplierName = product.getDefaultSupplierName();
+            } else if (selectedSupplier == null && !supplierId.equals(product.getDefaultSupplierId())) {
+                throw new IllegalArgumentException("一张采购单只能包含同一供应商的商品，请按供应商分别创建");
             }
             BigDecimal price = product.getPurchasePrice();
             if (price == null && cartItem.getSalePrice() != null) {
@@ -570,7 +588,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         poForm.setPoType("normal");
         poForm.setPoScene("direct");
         poForm.setPurchaseType("domestic");
-        poForm.setSourceType("cart");
+        poForm.setSourceType("direct");
         poForm.setSupplierId(supplierId);
         poForm.setSupplierCode(supplierCode);
         poForm.setSupplierName(supplierName);
@@ -588,8 +606,12 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         // 默认交货日：+14 天；默认目标仓与选品页一致
         poForm.setExpectArriveDate(new Date(System.currentTimeMillis() + 14L * 24 * 60 * 60 * 1000));
         poForm.setWarehouse("美国新泽西仓");
-        poForm.setCurrency("CNY");
-        poForm.setPayMethod("月结30天");
+        if (StringUtil.isEmpty(poForm.getCurrency())) {
+            poForm.setCurrency("CNY");
+        }
+        if (StringUtil.isEmpty(poForm.getPayMethod())) {
+            poForm.setPayMethod("月结30天");
+        }
         poForm.setWarehouse("美国新泽西仓");
         poForm.setPoStatus("draft");
         poForm.setPoProgress("draft");
@@ -601,7 +623,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         poForm.setReceiveStatus("pending");
         poForm.setQcStatus("pending");
         poForm.setShipStatus("unshipped");
-        poForm.setRemark("选品购物车创建，待补齐客户门店与费用后提交审批");
+        poForm.setRemark("直接选品创建，待确认采购信息后提交审批");
         poForm.setTableItem(items);
 
         // 建单即回填缺失单价并汇总，生成后列表即可显示数量/金额
@@ -615,7 +637,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setCreatorUserId(currentUserId());
         this.save(entity);
         saveChildren(entity.getId(), poForm, false);
-        addLog(entity.getId(), "draft", "选品创建采购草稿", entity.getBuyerName());
+        addLog(entity.getId(), "draft", "直接选品创建采购草稿", entity.getBuyerName());
 
         Map<String, Object> result = new HashMap<>(4);
         result.put("id", entity.getId());

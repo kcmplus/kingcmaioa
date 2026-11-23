@@ -134,7 +134,7 @@ function loadCart() {
     lines.value = [];
   }
   if (!lines.value.length) {
-    createMessage.warning('未找到选品数据，请从需求池重新选择商品');
+     createMessage.warning('未找到选品数据，请从补货商品库重新选择商品');
   }
 }
 
@@ -312,7 +312,7 @@ onMounted(() => {
     </section>
 
     <div class="cl-banner">
-      待审批。审核通过后仅进入“可合并采购”的需求池，不自动生成采购任务。
+       待审批。审核通过后仅进入“可合并采购”的补货商品库，不自动生成采购任务。
     </div>
   </div>
 </template>
@@ -320,10 +320,15 @@ onMounted(() => {
 <style scoped>
 .cl-page {
   --p: #2f6bff;
+  /* 独立路由与内嵌均可：不锁 height:100%，交给外层 .app-main 纵向滚动 */
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 16px 20px 28px;
   background: #f5f7fb;
   color: #1e3a5f;
+  -webkit-overflow-scrolling: touch;
 }
 .cl-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 16px; }
 .cl-title { margin: 0; font-size: 22px; font-weight: 700; color: #1f2937; }

@@ -341,6 +341,61 @@ public class KcgProductEntity {
     @TableField(value = "attributeJson", updateStrategy = FieldStrategy.ALWAYS)
     private String attributeJson;
 
+    /** 系统展示用商品ID（如 kcg001） */
+    @TableField(value = "kcgId", updateStrategy = FieldStrategy.ALWAYS)
+    private String kcgId;
+
+    @TableField(value = "unifiedIngredientStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String unifiedIngredientStatus;
+
+    @TableField(value = "unifiedIngredientFile", updateStrategy = FieldStrategy.ALWAYS)
+    private String unifiedIngredientFile;
+
+    @TableField(value = "unifiedIngredientVer", updateStrategy = FieldStrategy.ALWAYS)
+    private String unifiedIngredientVer;
+
+    @TableField(value = "supplierDocStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierDocStatus;
+
+    @TableField(value = "supplierCount", updateStrategy = FieldStrategy.ALWAYS)
+    private Integer supplierCount;
+
+    @TableField(value = "priceRangeCny", updateStrategy = FieldStrategy.ALWAYS)
+    private String priceRangeCny;
+
+    @TableField(value = "priceRangeUsd", updateStrategy = FieldStrategy.ALWAYS)
+    private String priceRangeUsd;
+
+    @TableField(value = "shelfLifePromise", updateStrategy = FieldStrategy.ALWAYS)
+    private String shelfLifePromise;
+
+    @TableField(value = "remainShelfPromise", updateStrategy = FieldStrategy.ALWAYS)
+    private String remainShelfPromise;
+
+    @TableField(value = "domesticStock", updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal domesticStock;
+
+    @TableField(value = "transitStock", updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal transitStock;
+
+    @TableField(value = "usStock", updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal usStock;
+
+    @TableField(value = "clueOrderCount", updateStrategy = FieldStrategy.ALWAYS)
+    private Integer clueOrderCount;
+
+    @TableField(value = "clueOrderQty", updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal clueOrderQty;
+
+    @TableField(value = "storeOrderCount", updateStrategy = FieldStrategy.ALWAYS)
+    private Integer storeOrderCount;
+
+    @TableField(value = "storeOrderQty", updateStrategy = FieldStrategy.ALWAYS)
+    private BigDecimal storeOrderQty;
+
+    @TableField(value = "stockLocation", updateStrategy = FieldStrategy.ALWAYS)
+    private String stockLocation;
+
     /** 同步采购线索池：0未同步 1已同步（线索池仅展示已同步商品） */
     @TableField(value = "clueSyncStatus", updateStrategy = FieldStrategy.ALWAYS)
     private Integer clueSyncStatus;
@@ -348,42 +403,43 @@ public class KcgProductEntity {
     @TableField(value = "clueSyncTime", updateStrategy = FieldStrategy.ALWAYS)
     private Date clueSyncTime;
 
-    @TableField(value = "kcgId", updateStrategy = FieldStrategy.ALWAYS)
-    private String kcgId;
-    @TableField(value = "unifiedIngredientStatus", updateStrategy = FieldStrategy.ALWAYS)
-    private String unifiedIngredientStatus;
-    @TableField(value = "unifiedIngredientFile", updateStrategy = FieldStrategy.ALWAYS)
-    private String unifiedIngredientFile;
-    @TableField(value = "unifiedIngredientVer", updateStrategy = FieldStrategy.ALWAYS)
-    private String unifiedIngredientVer;
-    @TableField(value = "supplierDocStatus", updateStrategy = FieldStrategy.ALWAYS)
-    private String supplierDocStatus;
-    @TableField(value = "supplierCount", updateStrategy = FieldStrategy.ALWAYS)
-    private Integer supplierCount;
-    @TableField(value = "priceRangeCny", updateStrategy = FieldStrategy.ALWAYS)
-    private String priceRangeCny;
-    @TableField(value = "priceRangeUsd", updateStrategy = FieldStrategy.ALWAYS)
-    private String priceRangeUsd;
-    @TableField(value = "shelfLifePromise", updateStrategy = FieldStrategy.ALWAYS)
-    private String shelfLifePromise;
-    @TableField(value = "remainShelfPromise", updateStrategy = FieldStrategy.ALWAYS)
-    private String remainShelfPromise;
-    @TableField(value = "domesticStock", updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal domesticStock;
-    @TableField(value = "transitStock", updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal transitStock;
-    @TableField(value = "usStock", updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal usStock;
-    @TableField(value = "clueOrderCount", updateStrategy = FieldStrategy.ALWAYS)
-    private Integer clueOrderCount;
-    @TableField(value = "clueOrderQty", updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal clueOrderQty;
-    @TableField(value = "storeOrderCount", updateStrategy = FieldStrategy.ALWAYS)
-    private Integer storeOrderCount;
-    @TableField(value = "storeOrderQty", updateStrategy = FieldStrategy.ALWAYS)
-    private BigDecimal storeOrderQty;
-    @TableField(value = "stockLocation", updateStrategy = FieldStrategy.ALWAYS)
-    private String stockLocation;
+    /** 内部审核状态：draft/auditing/passed/rejected */
+    @TableField(value = "productAuditStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String productAuditStatus;
+
+    @TableField(value = "lastSubmitBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String lastSubmitBy;
+
+    @TableField(value = "lastSubmitAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date lastSubmitAt;
+
+    @TableField(value = "lastAuditBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String lastAuditBy;
+
+    @TableField(value = "lastAuditAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date lastAuditAt;
+
+    @TableField(value = "auditComment", updateStrategy = FieldStrategy.ALWAYS)
+    private String auditComment;
+
+    /** 供应商审核状态：draft/auditing/passed/rejected */
+    @TableField(value = "supplierAuditStatus", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierAuditStatus;
+
+    @TableField(value = "supplierLastSubmitBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierLastSubmitBy;
+
+    @TableField(value = "supplierLastSubmitAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date supplierLastSubmitAt;
+
+    @TableField(value = "supplierLastAuditBy", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierLastAuditBy;
+
+    @TableField(value = "supplierLastAuditAt", updateStrategy = FieldStrategy.ALWAYS)
+    private Date supplierLastAuditAt;
+
+    @TableField(value = "supplierAuditComment", updateStrategy = FieldStrategy.ALWAYS)
+    private String supplierAuditComment;
 
     @TableField(value = "f_tenant_id", fill = FieldFill.INSERT_UPDATE)
     private String tenantId;

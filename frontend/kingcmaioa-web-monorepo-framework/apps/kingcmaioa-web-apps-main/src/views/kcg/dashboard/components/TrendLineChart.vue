@@ -4,6 +4,8 @@ import type { EchartsUIType } from '@vben/plugins/echarts';
 import { onMounted, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
+import { i18n } from '@vben/locales';
+import { kcgUi } from '#/locales/kcg-ui';
 import * as echarts from 'echarts';
 
 const props = defineProps<{
@@ -21,12 +23,12 @@ function render() {
   renderEcharts({
     color: ['#7367F0', '#00CFE8', '#28C76F'],
     tooltip: { trigger: 'axis' },
-    legend: { data: ['采购单', '国内入库', '销售单'], top: 0 },
+    legend: { data: [kcgUi('采购单'), kcgUi('国内入库'), kcgUi('销售单')], top: 0 },
     grid: { left: 12, right: 12, top: 40, bottom: 8, containLabel: true },
     xAxis: {
       type: 'category',
       boundaryGap: false,
-      data: empty ? ['暂无'] : props.dates,
+      data: empty ? [kcgUi('暂无')] : props.dates,
       axisTick: { show: false },
     },
     yAxis: {
@@ -73,7 +75,7 @@ function render() {
 }
 
 onMounted(render);
-watch(() => [props.dates, props.purchase, props.inbound, props.sales], render, { deep: true });
+watch(() => [props.dates, props.purchase, props.inbound, props.sales, i18n.global.locale.value], render, { deep: true });
 </script>
 
 <template>

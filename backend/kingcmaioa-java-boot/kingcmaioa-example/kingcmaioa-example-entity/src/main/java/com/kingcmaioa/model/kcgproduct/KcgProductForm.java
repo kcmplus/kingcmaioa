@@ -117,6 +117,20 @@ public class KcgProductForm {
     private BigDecimal minReplenishQty;
     private Integer mixedStorageAllowed;
     private String productStatus;
+    /** 内部审核状态：draft/auditing/passed/rejected */
+    private String productAuditStatus;
+    /** 供应商审核状态：draft/auditing/passed/rejected */
+    private String supplierAuditStatus;
+    private String lastSubmitBy;
+    private java.util.Date lastSubmitAt;
+    private String lastAuditBy;
+    private java.util.Date lastAuditAt;
+    private String auditComment;
+    private String supplierLastSubmitBy;
+    private java.util.Date supplierLastSubmitAt;
+    private String supplierLastAuditBy;
+    private java.util.Date supplierLastAuditAt;
+    private String supplierAuditComment;
     private String purchaseStatus;
     private Integer allowNegativeStock;
     private Integer returnable;

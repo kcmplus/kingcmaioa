@@ -124,6 +124,8 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             m.put("tradeMethod", s.getTradeMethod());
             m.put("paymentTerm", s.getPaymentTerm());
             m.put("creditLimit", s.getCreditLimit());
+            m.put("ownerId", s.getCreatorUserId());
+            m.put("creatorUserId", s.getCreatorUserId());
             if (StringUtil.isNotEmpty(s.getCompanyId())) {
                 KcgSmCompanyEntity c = companyMapper.selectById(s.getCompanyId());
                 if (c != null) {
@@ -231,6 +233,13 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         }
 
         Date now = new Date();
+        Date orderDate = parseOrderDate(body.get("orderDate"));
+        if (orderDate == null) {
+            orderDate = parseOrderDate(body.get("creatorTime"));
+        }
+        if (orderDate == null) {
+            orderDate = now;
+        }
         String userId = UserProvider.getLoginUserId();
         String userName = resolveUserName(userId);
         String soNo = nextNo("SO-", soMapper.findMaxSoNoByPrefix("SO-" + new SimpleDateFormat("yyyyMM").format(now) + "-"));
@@ -253,7 +262,8 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         so.setOrdererId(userId);
         so.setOrdererName(userName);
         so.setRemark(str(body.get("remark")));
-        so.setCreatorTime(now);
+        // 下单日期为业务日期，允许自定义；系统创建时刻仍体现在 lastModifyTime
+        so.setCreatorTime(orderDate);
         so.setCreatorUserId(userId);
         so.setLastModifyTime(now);
         so.setLastModifyUserId(userId);
@@ -304,7 +314,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             line.setShippedQty(BigDecimal.ZERO);
             line.setReturnedQty(BigDecimal.ZERO);
             line.setAvailableQtySnapshot(stock.getAvailableQty());
-            line.setCreatorTime(now);
+            line.setCreatorTime(orderDate);
             lines.add(line);
             totalQty = totalQty.add(qty);
             totalAmount = totalAmount.add(amount);
@@ -341,6 +351,83 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         result.put("so", so);
         result.put("lines", lines);
         return result;
+    }
+
+    @Override
+    @DSTransactional
+    public void updateSoOrderDate(String id, Map<String, Object> body) {
+        KcgStoreSoEntity so = requireSo(id);
+        if ("cancelled".equals(so.getStatus())) {
+            throw new IllegalArgumentException("已取消订单不可修改下单日期");
+        }
+        Object raw = body != null ? body.get("orderDate") : null;
+        if (raw == null && body != null) {
+            raw = body.get("creatorTime");
+        }
+        Date orderDate = parseOrderDate(raw);
+        if (orderDate == null) {
+            throw new IllegalArgumentException("请选择有效的下单日期");
+        }
+        Date now = new Date();
+        String userId = UserProvider.getLoginUserId();
+        so.setCreatorTime(orderDate);
+        so.setLastModifyTime(now);
+        so.setLastModifyUserId(userId);
+        soMapper.updateById(so);
+
+        // 同步订单明细
+        UpdateWrapper<KcgStoreSoLineEntity> soLineUw = new UpdateWrapper<>();
+        soLineUw.eq("soId", so.getId()).set("f_creator_time", orderDate);
+        soLineMapper.update(null, soLineUw);
+
+        // 同步关联出库单（含已出库的出库日期）
+        QueryWrapper<KcgStoreOutEntity> outQw = new QueryWrapper<>();
+        outQw.eq("soId", so.getId()).ne("status", "cancelled");
+        List<KcgStoreOutEntity> outs = outMapper.selectList(outQw);
+        if (outs != null) {
+            for (KcgStoreOutEntity out : outs) {
+                if (out == null || StringUtil.isEmpty(out.getId())) {
+                    continue;
+                }
+                out.setCreatorTime(orderDate);
+                if (out.getShipDate() != null) {
+                    out.setShipDate(orderDate);
+                }
+                out.setLastModifyTime(now);
+                out.setLastModifyUserId(userId);
+                outMapper.updateById(out);
+
+                UpdateWrapper<KcgStoreOutLineEntity> olUw = new UpdateWrapper<>();
+                olUw.eq("outId", out.getId()).set("f_creator_time", orderDate);
+                outLineMapper.update(null, olUw);
+            }
+        }
+
+        // 同步关联送货单（含发货日期）
+        QueryWrapper<KcgStoreDeliveryEntity> dlQw = new QueryWrapper<>();
+        dlQw.eq("soId", so.getId()).ne("status", "cancelled");
+        List<KcgStoreDeliveryEntity> deliveries = deliveryMapper.selectList(dlQw);
+        if (deliveries != null) {
+            for (KcgStoreDeliveryEntity dl : deliveries) {
+                if (dl == null || StringUtil.isEmpty(dl.getId())) {
+                    continue;
+                }
+                dl.setCreatorTime(orderDate);
+                if (dl.getShipDate() != null) {
+                    dl.setShipDate(orderDate);
+                }
+                dl.setLastModifyTime(now);
+                dl.setLastModifyUserId(userId);
+                deliveryMapper.updateById(dl);
+
+                UpdateWrapper<KcgStoreDeliveryLineEntity> dllUw = new UpdateWrapper<>();
+                dllUw.eq("deliveryId", dl.getId()).set("f_creator_time", orderDate);
+                deliveryLineMapper.update(null, dllUw);
+            }
+        }
+
+        // 同步发票日期 / 到期日 / 结算明细行日期
+        financeService.syncOrderDateBySoId(so.getId(), orderDate);
     }
 
     @Override
@@ -383,9 +470,59 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
 
     private long countSo(String storeId, Boolean onlyMine, String ownerId, String status) {
         QueryWrapper<KcgStoreSoEntity> qw = new QueryWrapper<>();
-        if (StringUtil.isNotEmpty(storeId)) {
-            qw.eq("storeId", storeId);
+        applyStoreOwnerScope(qw, storeId, onlyMine, ownerId);
+        if (StringUtil.isNotEmpty(status)) {
+            qw.eq("status", status);
+        } else {
+            qw.ne("status", "cancelled");
         }
+        return soMapper.selectCount(qw);
+    }
+
+    /**
+     * 按「关联门店权限」收窄订单：
+     * - 有某门店权限（门店负责人在数据范围内 / 全部权限）→ 可看该店全部订单（不看谁下的单）
+     * - 已选 storeId：校验权限后只按门店取数
+     * - 未选 storeId：落在有权限的门店集合上；ownerId/onlyMine 仅用于可选缩小门店集合
+     */
+    private void applyStoreOwnerScope(QueryWrapper<KcgStoreSoEntity> qw, String storeId,
+                                      Boolean onlyMine, String ownerId) {
+        if (StringUtil.isNotEmpty(storeId)) {
+            String sid = storeId.trim();
+            if (!canAccessStore(sid)) {
+                qw.eq("storeId", "__none__");
+                return;
+            }
+            qw.eq("storeId", sid);
+            return;
+        }
+        List<String> ownedStoreIds = resolveOwnedStoreIds(onlyMine, ownerId);
+        if (ownedStoreIds != null) {
+            qw.in("storeId", ownedStoreIds);
+        }
+    }
+
+    /** 当前用户是否有该门店权限（按门店负责人 + 数据范围） */
+    private boolean canAccessStore(String storeId) {
+        if (StringUtil.isEmpty(storeId)) {
+            return false;
+        }
+        KcgSmStoreEntity store = storeMapper.selectById(storeId);
+        if (store == null || (store.getDisabledMark() != null && store.getDisabledMark() == 1)) {
+            return false;
+        }
+        List<String> visible = dataScopeService.visibleOwnerIds();
+        if (visible == null) {
+            return true;
+        }
+        String owner = store.getCreatorUserId();
+        return StringUtil.isNotEmpty(owner) && visible.contains(owner);
+    }
+
+    /**
+     * @return 有权限的门店 ID；null 表示不限制（全部数据权限且未指定负责人）
+     */
+    private List<String> resolveOwnedStoreIds(Boolean onlyMine, String ownerId) {
         List<String> visible = dataScopeService.visibleOwnerIds();
         String uid = UserProvider.getLoginUserId();
         String owner = StringUtil.isNotEmpty(ownerId) ? ownerId.trim() : null;
@@ -396,16 +533,33 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             if (visible != null && !visible.contains(owner)) {
                 owner = uid;
             }
-            qw.eq("f_creator_user_id", owner);
+        }
+        QueryWrapper<KcgSmStoreEntity> sq = new QueryWrapper<>();
+        sq.select("f_id");
+        sq.and(w -> w.isNull("disabledMark").or().eq("disabledMark", 0));
+        if (owner != null) {
+            sq.eq("f_creator_user_id", owner);
         } else if (visible != null) {
-            qw.in("f_creator_user_id", visible.isEmpty() ? Collections.singletonList("__none__") : visible);
-        }
-        if (StringUtil.isNotEmpty(status)) {
-            qw.eq("status", status);
+            if (visible.isEmpty()) {
+                return Collections.singletonList("__none__");
+            }
+            sq.in("f_creator_user_id", visible);
         } else {
-            qw.ne("status", "cancelled");
+            return null;
         }
-        return soMapper.selectCount(qw);
+        List<KcgSmStoreEntity> rows = storeMapper.selectList(sq);
+        List<String> ids = new ArrayList<>();
+        if (rows != null) {
+            for (KcgSmStoreEntity row : rows) {
+                if (row != null && StringUtil.isNotEmpty(row.getId())) {
+                    ids.add(row.getId());
+                }
+            }
+        }
+        if (ids.isEmpty()) {
+            ids.add("__none__");
+        }
+        return ids;
     }
 
     private String resolveUserName(String uid) {
@@ -426,6 +580,12 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
     @Override
     public Map<String, Object> soDetail(String id) {
         KcgStoreSoEntity so = requireSo(id);
+        // 详情也解析销售员真实姓名，避免页面/打印仍显示用户 ID
+        String ordererId = StringUtil.isNotEmpty(so.getOrdererId()) ? so.getOrdererId() : so.getCreatorUserId();
+        if (StringUtil.isNotEmpty(ordererId)
+                && (StringUtil.isEmpty(so.getOrdererName()) || so.getOrdererName().equals(ordererId))) {
+            so.setOrdererName(resolveUserName(ordererId));
+        }
         QueryWrapper<KcgStoreSoLineEntity> qw = new QueryWrapper<>();
         qw.eq("soId", id).orderByAsc("lineNo");
         List<KcgStoreSoLineEntity> lines = soLineMapper.selectList(qw);
@@ -649,6 +809,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             return m;
         }
         Date now = new Date();
+        Date bizDate = so.getCreatorTime() != null ? so.getCreatorTime() : now;
         String userId = UserProvider.getLoginUserId();
         String outNo = nextNo("OUT-", outMapper.findMaxOutNoByPrefix(
                 "OUT-" + new SimpleDateFormat("yyyyMM").format(now) + "-"));
@@ -668,7 +829,8 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         out.setTotalQty(so.getTotalQty());
         out.setSkuCount(so.getSkuCount());
         out.setBoxCount(0);
-        out.setCreatorTime(now);
+        // 业务日期跟随门店订单下单日期
+        out.setCreatorTime(bizDate);
         out.setCreatorUserId(userId);
         out.setLastModifyTime(now);
         out.setLastModifyUserId(userId);
@@ -692,7 +854,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             ol.setShipQty(sl.getOrderQty());
             ol.setUnitPrice(sl.getUnitPrice());
             ol.setAmount(sl.getAmount());
-            ol.setCreatorTime(now);
+            ol.setCreatorTime(bizDate);
             outLineMapper.insert(ol);
         }
 
@@ -740,6 +902,9 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             return exist;
         }
         Date now = new Date();
+        Date bizDate = so != null && so.getCreatorTime() != null
+                ? so.getCreatorTime()
+                : (out.getCreatorTime() != null ? out.getCreatorTime() : now);
         String userId = UserProvider.getLoginUserId();
         String plNo = nextNo("PL-", deliveryMapper.findMaxDeliveryNoByPrefix(
                 "PL-" + new SimpleDateFormat("yyyyMM").format(now) + "-"));
@@ -761,7 +926,8 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         pl.setBoxCount(0);
         pl.setTotalQty(so != null ? so.getTotalQty() : out.getTotalQty());
         pl.setTemplateCode("KCG-04");
-        pl.setCreatorTime(now);
+        // 业务日期跟随门店订单下单日期
+        pl.setCreatorTime(bizDate);
         pl.setCreatorUserId(userId);
         pl.setLastModifyTime(now);
         pl.setLastModifyUserId(userId);
@@ -784,7 +950,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             dl.setBoxCount(0);
             dl.setShipQty(ol.getOrderQty());
             dl.setUnitPrice(ol.getUnitPrice());
-            dl.setCreatorTime(now);
+            dl.setCreatorTime(bizDate);
             deliveryLineMapper.insert(dl);
         }
         return pl;
@@ -919,16 +1085,19 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         }
 
         // 送货单：审核通过时已生成草稿，确认出库时按实发数量更新并转待签收
+        KcgStoreSoEntity soForDate = soMapper.selectById(out.getSoId());
+        Date bizDate = soForDate != null && soForDate.getCreatorTime() != null
+                ? soForDate.getCreatorTime() : now;
         KcgStoreDeliveryEntity pl = findDeliveryByOutId(out.getId());
         if (pl == null) {
-            KcgStoreSoEntity draftSo = soMapper.selectById(out.getSoId());
-            pl = ensureDeliveryDraft(out, draftSo);
+            pl = ensureDeliveryDraft(out, soForDate);
         }
         String plNo = pl.getDeliveryNo();
         QueryWrapper<KcgStoreDeliveryLineEntity> dlDel = new QueryWrapper<>();
         dlDel.eq("deliveryId", pl.getId());
         deliveryLineMapper.delete(dlDel);
-        pl.setShipDate(now);
+        // 发货/出库业务日期跟随门店订单下单日期
+        pl.setShipDate(bizDate);
         pl.setStatus("pending_sign");
         pl.setBoxCount(boxCount);
         pl.setTotalQty(totalShip);
@@ -952,12 +1121,12 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
             dl.setBoxCount(0);
             dl.setShipQty(ol.getShipQty());
             dl.setUnitPrice(ol.getUnitPrice());
-            dl.setCreatorTime(now);
+            dl.setCreatorTime(bizDate);
             deliveryLineMapper.insert(dl);
         }
 
         out.setStatus("shipped");
-        out.setShipDate(now);
+        out.setShipDate(bizDate);
         out.setBoxCount(boxCount);
         out.setTotalQty(totalShip);
         out.setDeliveryId(pl.getId());
@@ -1296,23 +1465,7 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
         if (StringUtil.isNotEmpty(pagination.getCompanyId())) {
             qw.eq("companyId", pagination.getCompanyId().trim());
         }
-        if (StringUtil.isNotEmpty(pagination.getStoreId())) {
-            qw.eq("storeId", pagination.getStoreId().trim());
-        }
-        List<String> visible = dataScopeService.visibleOwnerIds();
-        String uid = UserProvider.getLoginUserId();
-        String owner = StringUtil.isNotEmpty(pagination.getOwnerId()) ? pagination.getOwnerId().trim() : null;
-        if (owner == null && Boolean.TRUE.equals(pagination.getOnlyMine())) {
-            owner = uid;
-        }
-        if (owner != null) {
-            if (visible != null && !visible.contains(owner)) {
-                owner = uid;
-            }
-            qw.eq("f_creator_user_id", owner);
-        } else if (visible != null) {
-            qw.in("f_creator_user_id", visible.isEmpty() ? Collections.singletonList("__none__") : visible);
-        }
+        applyStoreOwnerScope(qw, pagination.getStoreId(), pagination.getOnlyMine(), pagination.getOwnerId());
         return qw;
     }
 
@@ -1337,21 +1490,24 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
     }
 
     private String buildShipAddress(KcgSmStoreEntity store) {
-        StringBuilder sb = new StringBuilder();
-        if (StringUtil.isNotEmpty(store.getAddress())) {
-            sb.append(store.getAddress());
-        }
-        if (StringUtil.isNotEmpty(store.getCity())) {
+        // address 若已含 city/state（如 "478 Plainview Rd, Hicksville, NY 11801"），不再重复拼接
+        String base = StringUtil.isNotEmpty(store.getAddress()) ? store.getAddress().trim() : "";
+        String lower = base.toLowerCase();
+        StringBuilder sb = new StringBuilder(base);
+        if (StringUtil.isNotEmpty(store.getCity())
+                && (lower.isEmpty() || !lower.contains(store.getCity().trim().toLowerCase()))) {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append(store.getCity());
+            sb.append(store.getCity().trim());
+            lower = sb.toString().toLowerCase();
         }
-        if (StringUtil.isNotEmpty(store.getState())) {
+        if (StringUtil.isNotEmpty(store.getState())
+                && (lower.isEmpty() || !lower.contains(store.getState().trim().toLowerCase()))) {
             if (sb.length() > 0) {
                 sb.append(", ");
             }
-            sb.append(store.getState());
+            sb.append(store.getState().trim());
         }
         return sb.toString();
     }
@@ -1524,6 +1680,46 @@ public class KcgStoreSalesServiceImpl implements KcgStoreSalesService {
 
     private static String str(Object v) {
         return v == null ? null : String.valueOf(v).trim();
+    }
+
+    /** 解析业务下单日期；支持 Date / 毫秒时间戳 / yyyy-MM-dd[ HH:mm:ss] */
+    private static Date parseOrderDate(Object v) {
+        if (v == null) {
+            return null;
+        }
+        if (v instanceof Date) {
+            return (Date) v;
+        }
+        if (v instanceof Number) {
+            long n = ((Number) v).longValue();
+            // 秒级时间戳兼容
+            if (n > 0 && n < 100_000_000_000L) {
+                n = n * 1000L;
+            }
+            return n > 0 ? new Date(n) : null;
+        }
+        String s = String.valueOf(v).trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s)) {
+            return null;
+        }
+        try {
+            if (s.matches("^\\d{10,13}$")) {
+                long n = Long.parseLong(s);
+                if (n < 100_000_000_000L) {
+                    n = n * 1000L;
+                }
+                return new Date(n);
+            }
+            if (s.length() >= 19) {
+                return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").parse(s.substring(0, 19).replace('T', ' '));
+            }
+            if (s.length() >= 10) {
+                return new SimpleDateFormat("yyyy-MM-dd").parse(s.substring(0, 10));
+            }
+        } catch (Exception ignored) {
+            // ignore
+        }
+        return null;
     }
 
     /** 库存流水 bizId 短键，保证 ≤50 字符（BUG-L10） */

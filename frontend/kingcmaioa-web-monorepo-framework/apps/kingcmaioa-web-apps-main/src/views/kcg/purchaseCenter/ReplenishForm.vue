@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { getInfo, replenish } from '#/api/kcg/purchaseCenter';
+import { useI18n } from '@vben/locales';
 import { getSupplierOptions } from '#/api/kcg/productCenter';
 import {
   PAY_METHOD_OPTIONS,
@@ -15,6 +16,7 @@ import {
 
 const emit = defineEmits(['register', 'reload']);
 const { createMessage, createConfirm } = useMessage();
+const { t } = useI18n();
 
 const originId = ref('');
 const saving = ref(false);
@@ -44,6 +46,50 @@ const form = reactive<Recordable>({
 
 
 const tableItem = ref<Recordable[]>([]);
+
+const sceneKeys: Record<string, string> = {
+  clue: 'sceneClue',
+  safety: 'sceneSafety',
+  salesOos: 'sceneSalesOos',
+  newProduct: 'sceneNewProduct',
+  direct: 'sceneDirect',
+  regular: 'sceneRegular',
+};
+const purchaseTypeKeys: Record<string, string> = {
+  domestic: 'purchaseDomestic',
+  usLocal: 'purchaseUsLocal',
+};
+const payMethodKeys: Record<string, string> = {
+  '月结30天': 'payMonthly30',
+  '月结60天': 'payMonthly60',
+  '货到付款': 'payOnDelivery',
+  '预付全款': 'payPrepaid',
+};
+const sceneOptions = computed(() => PO_SCENE_OPTIONS.map((option) => ({
+  ...option,
+  label: sceneKeys[option.value] ? t(`kcg.purchaseCenter.list.${sceneKeys[option.value]}`) : option.label,
+})));
+const purchaseTypeOptions = computed(() => PURCHASE_TYPE_OPTIONS.map((option) => ({
+  ...option,
+  label: purchaseTypeKeys[option.value] ? t(`kcg.purchaseCenter.list.${purchaseTypeKeys[option.value]}`) : option.label,
+})));
+const payMethodOptions = computed(() => PAY_METHOD_OPTIONS.map((option) => ({
+  ...option,
+  label: payMethodKeys[option.value] ? t(`kcg.purchaseCenter.detail.${payMethodKeys[option.value]}`) : option.label,
+})));
+const replenishmentWarehouseOptions = WAREHOUSE_OPTIONS;
+const itemColumns = computed(() => [
+  { title: t('kcg.purchaseCenter.dialogs.replenish.product'), dataIndex: 'productName', width: 160 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.sku'), dataIndex: 'skuCode', width: 110 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.available'), dataIndex: 'availableQty', width: 90 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.originQty'), dataIndex: 'demandQty', width: 90 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.suggest'), dataIndex: 'suggestQty', width: 90 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.quantity'), dataIndex: 'qty', width: 110 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.unit'), dataIndex: 'baseUnit', width: 70 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.unitPrice'), dataIndex: 'unitPrice', width: 110 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.subtotal'), key: 'sub', width: 100 },
+  { title: t('kcg.purchaseCenter.dialogs.replenish.actions'), key: 'op', width: 70 },
+]);
 
 const goodsAmount = computed(() =>
   tableItem.value.reduce((s, r) => s + Number(r.qty || 0) * Number(r.unitPrice || 0), 0),
@@ -122,20 +168,20 @@ function buildPayload(submit: boolean) {
 
 async function doSave(submit: boolean) {
   if (!originId.value) {
-    createMessage.warning('缺少原采购单');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.replenish.missingOrigin'));
     return;
   }
   if (!form.supplierId) {
-    createMessage.warning('请选择供应商');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.replenish.selectSupplier'));
     return;
   }
   if (!form.warehouse) {
-    createMessage.warning('请选择目标仓库');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.replenish.selectWarehouse'));
     return;
   }
   const validItems = tableItem.value.filter((r) => Number(r.qty || 0) > 0);
   if (!validItems.length) {
-    createMessage.warning('请至少填写一行采购数量大于 0 的商品');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.replenish.enterQuantity'));
     return;
   }
   const missIng = validItems.filter((r: any) => {
@@ -148,7 +194,7 @@ async function doSave(submit: boolean) {
     } catch { return !f; }
   });
   if (missIng.length) {
-    createMessage.error(`有 ${missIng.length} 个商品缺商品统一配料表，请先到供应链商品库上传，否则不能创建采购单`);
+    createMessage.error(t('kcg.purchaseCenter.dialogs.replenish.missingIngredients', { count: missIng.length }));
     return;
   }
   const doRequest = async () => {
@@ -156,11 +202,14 @@ async function doSave(submit: boolean) {
     try {
       const res = await replenish(originId.value, buildPayload(submit));
       const data = res?.data || res || {};
-      createMessage.success(submit ? `已提交审批 ${data.poNo || ''}` : `已保存草稿 ${data.poNo || ''}`);
+      createMessage.success(t(
+        submit ? 'kcg.purchaseCenter.dialogs.replenish.submitted' : 'kcg.purchaseCenter.dialogs.replenish.saved',
+        { poNo: data.poNo || '' },
+      ));
       closePopup();
       emit('reload');
     } catch (e: any) {
-      createMessage.error(e?.message || '保存失败');
+      createMessage.error(e?.message || t('kcg.purchaseCenter.dialogs.replenish.saveFailed'));
       throw e;
     } finally {
       saving.value = false;
@@ -170,8 +219,8 @@ async function doSave(submit: boolean) {
   if (submit) {
     createConfirm({
       iconType: 'warning',
-      title: '确认并提交审批',
-      content: `将基于原单 ${form.originPoNo || ''} 生成新补货采购单并提交审批，原单不变。是否继续？`,
+      title: t('kcg.purchaseCenter.dialogs.replenish.confirmTitle'),
+      content: t('kcg.purchaseCenter.dialogs.replenish.confirmContent', { poNo: form.originPoNo || '' }),
       onOk: doRequest,
     });
   } else {
@@ -211,7 +260,7 @@ async function init(data: Recordable) {
       qty: r.qty,
     }));
   } catch (e: any) {
-    createMessage.error(e?.message || '加载原单失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.dialogs.replenish.loadFailed'));
   }
 }
 
@@ -221,34 +270,34 @@ const [registerPopup, { closePopup }] = usePopupInner(init);
 <template>
   <BasicPopup
     v-bind="$attrs"
-    :title="`发起补货采购`"
+    :title="t('kcg.purchaseCenter.dialogs.replenish.title')"
     :show-ok-btn="false"
     destroy-on-close
     width="1120px"
     @register="registerPopup"
   >
     <div class="rp-body">
-      <div class="rp-sub">基于历史采购单 {{ form.originPoNo || '—' }} 快速创建补货采购（原单不变）</div>
+      <div class="rp-sub">{{ t('kcg.purchaseCenter.dialogs.replenish.subtitle', { poNo: form.originPoNo || '—' }) }}</div>
 
       <div class="rp-section">
-        <div class="rp-section-title">采购信息</div>
+        <div class="rp-section-title">{{ t('kcg.purchaseCenter.dialogs.replenish.sectionPurchase') }}</div>
         <a-row :gutter="[16, 4]">
           <a-col :span="8">
-            <div class="rp-label">采购来源</div>
-            <a-select v-model:value="form.poScene" style="width: 100%" :options="PO_SCENE_OPTIONS" />
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.source') }}</div>
+            <a-select v-model:value="form.poScene" style="width: 100%" :options="sceneOptions" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">采购类型</div>
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.type') }}</div>
             <a-radio-group v-model:value="form.purchaseType">
-              <a-radio v-for="o in PURCHASE_TYPE_OPTIONS" :key="o.value" :value="o.value">{{ o.label }}</a-radio>
+              <a-radio v-for="o in purchaseTypeOptions" :key="o.value" :value="o.value">{{ o.label }}</a-radio>
             </a-radio-group>
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">采购专员</div>
-            <a-input v-model:value="form.buyerName" placeholder="请选择/输入采购专员" />
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.buyer') }}</div>
+            <a-input v-model:value="form.buyerName" :placeholder="t('kcg.purchaseCenter.dialogs.replenish.buyerPlaceholder')" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">供应商 <span class="req">*</span></div>
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.supplier') }} <span class="req">*</span></div>
             <a-select
               v-model:value="form.supplierId"
               show-search
@@ -256,41 +305,41 @@ const [registerPopup, { closePopup }] = usePopupInner(init);
               style="width: 100%"
               :options="supplierOptions"
               :filter-option="(input, opt) => String(opt?.label || '').includes(input)"
-              placeholder="请选择供应商"
+              :placeholder="t('kcg.purchaseCenter.dialogs.replenish.supplierPlaceholder')"
             />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">目标仓库 <span class="req">*</span></div>
-            <a-select v-model:value="form.warehouse" style="width: 100%" :options="WAREHOUSE_OPTIONS" />
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.warehouse') }} <span class="req">*</span></div>
+            <a-select v-model:value="form.warehouse" style="width: 100%" :options="replenishmentWarehouseOptions" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">计划到货日期</div>
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.arrivalDate') }}</div>
             <a-date-picker v-model:value="form.expectArriveDate" style="width: 100%" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">币种</div>
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.currency') }}</div>
             <a-input v-model:value="form.currency" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">结算方式</div>
-            <a-select v-model:value="form.payMethod" style="width: 100%" :options="PAY_METHOD_OPTIONS" />
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.paymentTerms') }}</div>
+            <a-select v-model:value="form.payMethod" style="width: 100%" :options="payMethodOptions" />
           </a-col>
           <a-col :span="8">
-            <div class="rp-label">关联原采购单</div>
+            <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.originOrder') }}</div>
             <a-input :value="form.originPoNo" disabled />
           </a-col>
         </a-row>
-        <div class="rp-hint">采购专员确认商品、数量和供应商后提交审批；系统不需要供应商在线确认。</div>
+        <div class="rp-hint">{{ t('kcg.purchaseCenter.dialogs.replenish.reviewHint') }}</div>
       </div>
 
       <div class="rp-section">
         <div class="rp-section-head">
           <div class="rp-section-title">
-            补货商品明细
-            <span class="rp-section-extra">调整采购数量后保存，即创建一笔新的采购单</span>
+            {{ t('kcg.purchaseCenter.dialogs.replenish.sectionItems') }}
+            <span class="rp-section-extra">{{ t('kcg.purchaseCenter.dialogs.replenish.quantityHint') }}</span>
           </div>
           <div class="rp-item-actions">
-            <a-button type="link" @click="fillBySuggest">按建议量填充</a-button>
+            <a-button type="link" @click="fillBySuggest">{{ t('kcg.purchaseCenter.dialogs.replenish.suggestedQty') }}</a-button>
           </div>
         </div>
         <a-table
@@ -298,18 +347,7 @@ const [registerPopup, { closePopup }] = usePopupInner(init);
           :pagination="false"
           :scroll="{ x: 980 }"
           :data-source="tableItem"
-          :columns="[
-            { title: '商品', dataIndex: 'productName', width: 160 },
-            { title: 'SKU', dataIndex: 'skuCode', width: 110 },
-            { title: '当前可用', dataIndex: 'availableQty', width: 90 },
-            { title: '原单数量', dataIndex: 'demandQty', width: 90 },
-            { title: '建议补货', dataIndex: 'suggestQty', width: 90 },
-            { title: '采购数量', dataIndex: 'qty', width: 110 },
-            { title: '单位', dataIndex: 'baseUnit', width: 70 },
-            { title: '单价', dataIndex: 'unitPrice', width: 110 },
-            { title: '小计', key: 'sub', width: 100 },
-            { title: '操作', key: 'op', width: 70 },
-          ]"
+          :columns="itemColumns"
         >
           <template #bodyCell="{ column, record, index }">
             <template v-if="column.dataIndex === 'qty'">
@@ -322,7 +360,7 @@ const [registerPopup, { closePopup }] = usePopupInner(init);
               {{ money(Number(record.qty || 0) * Number(record.unitPrice || 0)) }}
             </template>
             <template v-else-if="column.key === 'op'">
-              <a class="rp-del" @click.prevent="removeItem(index)">删除</a>
+              <a class="rp-del" @click.prevent="removeItem(index)">{{ t('kcg.purchaseCenter.dialogs.replenish.delete') }}</a>
             </template>
           </template>
         </a-table>
@@ -330,41 +368,41 @@ const [registerPopup, { closePopup }] = usePopupInner(init);
 
       <div class="rp-section rp-bottom-grid">
         <div class="rp-remark-block">
-          <div class="rp-section-title">采购备注</div>
-          <a-textarea v-model:value="form.remark" :rows="4" :maxlength="200" show-count placeholder="填写采购备注" />
+          <div class="rp-section-title">{{ t('kcg.purchaseCenter.dialogs.replenish.notes') }}</div>
+          <a-textarea v-model:value="form.remark" :rows="4" :maxlength="200" show-count :placeholder="t('kcg.purchaseCenter.dialogs.replenish.notesPlaceholder')" />
           <a-row :gutter="12" style="margin-top: 12px">
             <a-col :span="12">
-              <div class="rp-label">国内运费</div>
+              <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.domesticFreight') }}</div>
               <a-input-number v-model:value="form.domesticShipFee" :min="0" style="width: 100%" />
             </a-col>
             <a-col :span="12">
-              <div class="rp-label">预计头程费用</div>
+              <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.estimatedFreight') }}</div>
               <a-input-number v-model:value="form.firstLegFee" :min="0" style="width: 100%" />
             </a-col>
             <a-col :span="12">
-              <div class="rp-label">国内提货费</div>
+              <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.pickupFee') }}</div>
               <a-input-number v-model:value="form.domesticPickupFee" :min="0" style="width: 100%" />
             </a-col>
             <a-col :span="12">
-              <div class="rp-label">供应商折扣</div>
+              <div class="rp-label">{{ t('kcg.purchaseCenter.dialogs.replenish.discount') }}</div>
               <a-input-number v-model:value="form.supplierDiscount" :min="0" style="width: 100%" />
             </a-col>
           </a-row>
         </div>
         <div class="rp-cost-block">
-          <div class="rp-cost-row"><span>商品金额</span><b>{{ money(goodsAmount) }}</b></div>
-          <div class="rp-cost-row"><span>国内运费</span><b>{{ money(form.domesticShipFee) }}</b></div>
-          <div class="rp-cost-row"><span>预估头程</span><b>{{ money(form.firstLegFee) }}</b></div>
-          <div class="rp-cost-total"><span>预计总成本</span><b>{{ money(estimatedTotal) }}</b></div>
+          <div class="rp-cost-row"><span>{{ t('kcg.purchaseCenter.dialogs.replenish.goodsAmount') }}</span><b>{{ money(goodsAmount) }}</b></div>
+          <div class="rp-cost-row"><span>{{ t('kcg.purchaseCenter.dialogs.replenish.domesticFreight') }}</span><b>{{ money(form.domesticShipFee) }}</b></div>
+          <div class="rp-cost-row"><span>{{ t('kcg.purchaseCenter.dialogs.replenish.estimatedLeg') }}</span><b>{{ money(form.firstLegFee) }}</b></div>
+          <div class="rp-cost-total"><span>{{ t('kcg.purchaseCenter.dialogs.replenish.estimatedTotal') }}</span><b>{{ money(estimatedTotal) }}</b></div>
         </div>
       </div>
 
       <div class="rp-footer">
         <div />
         <div class="rp-btns">
-          <a-button @click="closePopup">取消</a-button>
-          <a-button :loading="saving" @click="doSave(false)">保存草稿</a-button>
-          <a-button type="primary" class="rp-primary" :loading="saving" @click="doSave(true)">确认并提交审批</a-button>
+          <a-button @click="closePopup">{{ t('kcg.purchaseCenter.dialogs.replenish.cancel') }}</a-button>
+          <a-button :loading="saving" @click="doSave(false)">{{ t('kcg.purchaseCenter.dialogs.replenish.saveDraft') }}</a-button>
+          <a-button type="primary" class="rp-primary" :loading="saving" @click="doSave(true)">{{ t('kcg.purchaseCenter.dialogs.replenish.submit') }}</a-button>
         </div>
       </div>
     </div>

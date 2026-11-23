@@ -37,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
@@ -64,6 +63,7 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
     private final KcgDataScopeService dataScopeService;
     private final AuthorizeService authorizeService;
     private final UserService userService;
+    private final com.kingcmaioa.service.KcgPreCoopProductService kcgPreCoopProductService;
 
     @Override
     public List<KcgSupplierEntity> getList(KcgSupplierPagination pagination) {
@@ -172,24 +172,12 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         }
     }
 
-    /** OBS-P05：草稿至少名称；提交审核需名称+联系人+联系方式 */
+    /** 新增/编辑/提审均不做必填校验，仅做经营范围字段归一 */
     private void assertRequiredFields(KcgSupplierForm form, boolean submitAudit) {
         if (form == null) {
             throw new IllegalArgumentException("参数为空");
         }
         normalizeBusinessScope(form);
-        if (StringUtil.isEmpty(form.getSupplierName())) {
-            throw new IllegalArgumentException("请填写供应商名称");
-        }
-        if (!submitAudit) {
-            return;
-        }
-        if (StringUtil.isEmpty(form.getContactName())) {
-            throw new IllegalArgumentException("提交审核前请填写联系人");
-        }
-        if (StringUtil.isEmpty(form.getContactPhone()) && StringUtil.isEmpty(form.getTelephone())) {
-            throw new IllegalArgumentException("提交审核前请填写联系方式");
-        }
     }
 
     private void normalizeBusinessScope(KcgSupplierForm form) {
@@ -206,6 +194,7 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
 
     /**
      * 供应商列表数据隔离：
+     * 0) 系统管理员 → 看全部（与详情 assertRecordAccessible 一致）
      * 1) 任一角色/组织/岗位绑了「全部数据」→ 不过滤（不受当前身份切换影响）
      * 2) 勾选「本人创建 / 本人及下属」→ 按 f_creator_user_id 过滤
      * 3) 传了 menuId 但未绑方案 → 无数据
@@ -214,11 +203,11 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
     private void applyDataPermission(QueryWrapper<KcgSupplierEntity> qw, String menuId) {
         UserInfo userInfo = UserProvider.getUser();
         String uid = userInfo != null ? userInfo.getUserId() : null;
+        // 系统管理员始终看全部，不受 menuId / 数据权限方案限制
+        if (userInfo != null && Boolean.TRUE.equals(userInfo.getIsAdministrator())) {
+            return;
+        }
         if (StringUtil.isEmpty(menuId)) {
-            // 未传菜单：管理员看全部；其他人走旧数据范围
-            if (userInfo != null && Boolean.TRUE.equals(userInfo.getIsAdministrator())) {
-                return;
-            }
             List<String> visible = dataScopeService.visibleOwnerIds();
             if (visible != null) {
                 qw.in("f_creator_user_id", visible.isEmpty() ? Collections.singletonList("__none__") : visible);
@@ -235,7 +224,7 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
                 return;
             }
             List<SuperJsonModel> schemes = authorizeService.getConditionSql(menuId, RequestContext.getAppCode());
-            // 平台对 isAdministrator 会直接返回空条件（视为全部）。若账号实际只绑了「本人」方案，这里再按绑定强制收紧。
+            // 平台偶发返回空条件；非管理员若无「全部数据」方案，按绑定方案收紧为本人，避免误放开
             boolean platformAllowsAll = schemes != null && schemes.stream()
                     .anyMatch(s -> s.getConditionList() == null || s.getConditionList().isEmpty());
             if (platformAllowsAll) {
@@ -248,9 +237,11 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
                     }
                     return;
                 }
-                // 无绑定方案但平台放行（真管理员）→ 仍限制本人，避免误放开
+                // 无绑定方案也不放开（非管理员）
                 if (StringUtil.isNotEmpty(uid)) {
                     qw.eq("f_creator_user_id", uid);
+                } else {
+                    qw.eq("f_id", "__no_data_permission__");
                 }
                 return;
             }
@@ -504,6 +495,9 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         entity.setId(RandomUtil.uuId());
         if (StringUtil.isEmpty(entity.getSupplierCode())) {
             entity.setSupplierCode(nextSupplierCode());
+        } else {
+            assertSupplierCodeUnique(entity.getSupplierCode().trim(), null);
+            entity.setSupplierCode(entity.getSupplierCode().trim());
         }
         if (StringUtil.isEmpty(entity.getCurrency())) {
             entity.setCurrency("CNY");
@@ -655,10 +649,46 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
         return result;
     }
 
+    @Override
+    public List<Map<String, Object>> listProducts(
+            String supplierId, com.kingcmaioa.model.kcgsupplier.KcgSupplierProductPagination pagination) {
+        return kcgPreCoopProductService.listProductsBySupplier(supplierId, pagination);
+    }
+
+    /**
+     * 供应商编码：英文字母前缀 + 4 位随机数（去掉日期），生成后查库校验唯一，冲突则重试。
+     * 格式示例：SUP4827
+     */
     private String nextSupplierCode() {
-        String day = new SimpleDateFormat("yyyyMMdd").format(new Date());
-        int rnd = ThreadLocalRandom.current().nextInt(1000, 9999);
-        return "SUP" + day + rnd;
+        final String prefix = "SUP";
+        final int maxRetry = 100;
+        for (int i = 0; i < maxRetry; i++) {
+            int rnd = ThreadLocalRandom.current().nextInt(10000);
+            String code = prefix + String.format("%04d", rnd);
+            if (!supplierCodeExists(code, null)) {
+                return code;
+            }
+        }
+        throw new IllegalStateException("无法生成唯一的供应商编码，请重试");
+    }
+
+    private boolean supplierCodeExists(String code, String excludeId) {
+        if (StringUtil.isEmpty(code)) {
+            return false;
+        }
+        QueryWrapper<KcgSupplierEntity> qw = new QueryWrapper<>();
+        qw.eq("supplierCode", code);
+        if (StringUtil.isNotEmpty(excludeId)) {
+            qw.ne("f_id", excludeId);
+        }
+        Long c = this.count(qw);
+        return c != null && c > 0;
+    }
+
+    private void assertSupplierCodeUnique(String supplierCode, String excludeId) {
+        if (supplierCodeExists(supplierCode, excludeId)) {
+            throw new IllegalArgumentException("供应商编码已存在：" + supplierCode);
+        }
     }
 
     @Override
@@ -709,6 +739,7 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
                 .set(KcgSupplierEntity::getLastModifyTime, new Date())
                 .set(KcgSupplierEntity::getLastModifyUserId, UserProvider.getLoginUserId());
         this.update(uw);
+        // 预合作入池改由商品「供应商审核 + 内部审核」双通过驱动，不再依赖供应商合作状态
     }
 
     @Override
@@ -734,18 +765,6 @@ public class KcgSupplierServiceImpl extends SuperServiceImpl<KcgSupplierMapper, 
             if (allowFrom != null && !allowFrom.isEmpty()
                     && (from == null || !allowFrom.contains(from))) {
                 continue;
-            }
-            // OBS-P05：批量提审同样要求名称与联系人
-            if ("合作审核中".equals(supplierStatus) && !"合作审核中".equals(from)) {
-                if (StringUtil.isEmpty(db.getSupplierName())) {
-                    throw new IllegalArgumentException("提交审核前请填写供应商名称");
-                }
-                if (StringUtil.isEmpty(db.getContactName())) {
-                    throw new IllegalArgumentException("提交审核前请填写联系人：" + db.getSupplierCode());
-                }
-                if (StringUtil.isEmpty(db.getContactPhone()) && StringUtil.isEmpty(db.getTelephone())) {
-                    throw new IllegalArgumentException("提交审核前请填写联系方式：" + db.getSupplierCode());
-                }
             }
             com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<KcgSupplierEntity> uw =
                     new com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper<>();

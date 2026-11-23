@@ -2,7 +2,8 @@
  * KCG 供应链单据打印
  * 使用隐藏 iframe 打印，不跳转页面、不依赖打印设计器。
  * 抬头 Logo 取自 /kcg/golden-treasure-logo.png（高玥貿易横幅终版）。
- * 销售发票 Invoice 与 Credit Memo 共用 BusinessDoc 版式；Rep = 门店销售员（订单 ordererName）。
+ * 销售发票按 PDF 英文模版（Bill to / Ship to / Account#·Terms·Due Date·Ship Via·Rep·Ship Date）；
+ * 表头标签全英文；顶部 Logo 用提供图片；Rep = 门店销售员真实姓名。
  */
 
 type Dict = Record<string, any>;
@@ -56,6 +57,46 @@ function shortDate(v: any): string {
   return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
 }
 
+/** 发票元数据日期：11-6-2026 */
+function shortDateDash(v: any): string {
+  if (!v) return '';
+  const d = new Date(v);
+  if (Number.isNaN(d.getTime())) return esc(String(v).slice(0, 10));
+  return `${d.getMonth() + 1}-${d.getDate()}-${d.getFullYear()}`;
+}
+
+/** INV-202611-0001 → 202611001（对齐纸质/Excel 发票号） */
+function displayInvoiceNo(no: any): string {
+  const raw = String(no || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/^INV-?(\d{6})-?0*(\d+)$/i);
+  if (m) return `${m[1]}${String(m[2]).padStart(3, '0')}`;
+  return raw.replace(/^INV-/i, '').replace(/-/g, '');
+}
+
+/** Net 45 → 45Days */
+function displayTerms(term: any): string {
+  const raw = String(term || '').trim();
+  if (!raw) return '';
+  const m = raw.match(/net\s*(\d+)/i);
+  if (m) return `${m[1]}Days`;
+  if (/^\d+\s*days?$/i.test(raw)) return raw.replace(/\s+/g, '');
+  return raw;
+}
+
+/** 中文名 + 英文名 + 规格*装箱，如：不等-香辣蟹黄面 Budeng – Spicy... 198g * 24pcs / box */
+function invoiceLineDescription(l: Dict): string {
+  const cn = String(l?.productName || '').trim();
+  const en = String(l?.productNameEn || '').trim();
+  const spec = String(l?.specModel || l?.spec || '').trim();
+  const pack = String(l?.packConvert || l?.packSpec || '').trim();
+  let packText = '';
+  if (spec && pack) packText = `${spec} * ${pack}`;
+  else if (spec) packText = spec;
+  else if (pack) packText = pack;
+  return [cn, en, packText].filter(Boolean).join(' ');
+}
+
 function usd(v: number): string {
   const n = Number(v || 0);
   return `${n < 0 ? '-$' : '$'}${Math.abs(n).toFixed(2)}`;
@@ -68,7 +109,37 @@ function rateText(v: number): string {
 }
 
 function addr(parts: any[]): string {
-  return parts.filter((x) => x !== null && x !== undefined && String(x).trim() !== '').join(', ');
+  // 去重：前一段已包含后一段时不再拼接（避免地址+城市州邮编重复）
+  const cleaned: string[] = [];
+  for (const raw of parts) {
+    if (raw === null || raw === undefined) continue;
+    const s = String(raw).trim().replace(/[,，\s]+$/g, '');
+    if (!s) continue;
+    const lower = s.toLowerCase();
+    if (cleaned.some((p) => p.toLowerCase().includes(lower) || lower.includes(p.toLowerCase()))) continue;
+    cleaned.push(s);
+  }
+  return cleaned.join(', ');
+}
+
+/** 清理地址串中重复的市州邮编片段 */
+function cleanAddress(v: any): string {
+  if (v === null || v === undefined) return '';
+  let s = String(v)
+    .replace(/\r?\n+/g, ', ')
+    .replace(/,\s*,+/g, ',')
+    .trim()
+    .replace(/[,，\s]+$/g, '');
+  if (!s) return '';
+  // "... Hicksville, NY 11801, Hicksville, NY 11801" → 去掉末尾重复
+  s = s.replace(
+    /,\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)\s*,\s*\1\s*,\s*\2\s+\3$/i,
+    ', $1, $2 $3',
+  );
+  s = s.replace(/,\s*([^,]+,\s*[A-Z]{2}\s+\d{5}(?:-\d{4})?)\s*,\s*\1$/i, ', $1');
+  // "... Hicksville, NY 11801, Hicksville, NY" → 去掉末尾重复的 City, ST（地址里已含市州邮编）
+  s = s.replace(/,\s*([^,]+),\s*([A-Z]{2})\s+(\d{5}(?:-\d{4})?)\s*,\s*\1\s*,\s*\2$/i, ', $1, $2 $3');
+  return s.replace(/,\s*,+/g, ',').replace(/[,，\s]+$/g, '').trim();
 }
 
 function blank(v: any): string {
@@ -102,7 +173,12 @@ function openHtmlPrint(title: string, body: string, css: string, page = 'letter'
   </style></head><body>${body}</body></html>`);
   doc.close();
   const win = iframe.contentWindow;
+  let printed = false;
+  let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
   const done = () => {
+    if (printed) return;
+    printed = true;
+    if (fallbackTimer != null) clearTimeout(fallbackTimer);
     try {
       win?.focus();
       win?.print();
@@ -112,7 +188,7 @@ function openHtmlPrint(title: string, body: string, css: string, page = 'letter'
       }, 60_000);
     }
   };
-  // 等 logo 图片加载后再打印，避免空白抬头
+  // 等 logo 图片加载后再打印，避免空白抬头；兜底只触发一次，防止取消后又弹第二次
   const imgs = [...doc.images];
   if (!imgs.length) {
     setTimeout(done, 160);
@@ -130,7 +206,7 @@ function openHtmlPrint(title: string, body: string, css: string, page = 'letter'
       img.addEventListener('error', tick);
     }
   });
-  setTimeout(done, 2500);
+  fallbackTimer = setTimeout(done, 2500);
 }
 
 function printCss(): string {
@@ -296,30 +372,51 @@ interface BusinessDocModel {
 }
 
 function businessDocCss(): string {
+  // 版式对齐发票：Letter 宽、浅蓝表头、单元格可换行，避免 SKU/长文溢出
   return `
-    .memo { width: 100%; max-width: 7.1in; margin: 0 auto; font-family: 'Microsoft YaHei', Arial, sans-serif; color: #000; font-size: 12px; }
+    @page { size: letter; margin: 0.4in; }
+    .memo { width: 100%; max-width: 7.5in; margin: 0 auto; font-family: Arial, 'Segoe UI', 'Microsoft YaHei', sans-serif; color: #111; font-size: 18px; font-weight: 400; }
     .memo table { border-collapse: collapse; }
-    .memo-top { width: 100%; }
-    .memo-top > tbody > tr > td { vertical-align: top; padding: 0; }
-    .memo-title { text-align: center; font-family: 'Segoe UI', Arial, sans-serif; font-size: 22px; font-weight: 800; line-height: 1.1; }
-    .memo-meta { margin: 5px auto 0; width: 2.2in; }
-    .memo-meta td { border: 1px solid #000; padding: 2px 4px; text-align: center; font-size: 11px; height: 20px; }
-    .memo-mid { width: 100%; margin-top: 10px; }
-    .memo-mid > tbody > tr > td { vertical-align: top; padding: 0; }
-    .memo-customer-label { display: inline-block; border: 1px solid #000; border-bottom: none; padding: 1px 8px; font-size: 11px; background: #fff; }
-    .memo-customer { width: 3.55in; min-height: 1.05in; border: 1px solid #000; padding: 5px 7px; line-height: 1.55; font-size: 12px; }
-    .memo-customer .name { font-weight: 700; }
-    .memo-rep { width: 2.75in; margin-left: auto; }
-    .memo-rep td { border: 1px solid #000; padding: 2px 4px; text-align: center; font-size: 11px; height: 20px; }
-    .memo-items { width: 100%; margin-top: 12px; table-layout: fixed; }
-    .memo-items th, .memo-items td { border: 1px solid #000; padding: 4px 5px; font-size: 12px; vertical-align: top; }
-    .memo-items th { text-align: center; font-weight: 700; height: 22px; }
+    .memo-top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; margin-bottom: 8px; }
+    .memo-logo { flex: 1; min-width: 0; }
+    .memo-logo img { max-width: 100%; height: auto; display: block; }
+    .memo-head { flex: 0 0 2.9in; text-align: right; }
+    .memo-title { font-family: Georgia, 'Times New Roman', serif; font-size: 28px; font-weight: 400; line-height: 1.1; letter-spacing: 1px; margin-bottom: 8px; }
+    .memo-meta { width: 100%; table-layout: fixed; }
+    .memo-meta th, .memo-meta td {
+      border: 1px solid #000; padding: 5px 6px; text-align: center; font-size: 15px; font-weight: 400;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .memo-meta th { background: #d9eaf7; white-space: nowrap; }
+    .memo-meta td { height: 28px; font-size: 16px; }
+    .memo-party { width: 100%; margin: 10px 0 8px; border-collapse: collapse; }
+    .memo-party > tbody > tr > td { width: 50%; vertical-align: top; padding: 0; }
+    .memo-party td + td { padding-left: 8px; }
+    .memo-party td:first-child { padding-right: 8px; }
+    .memo-party .box { border: 1px solid #000; }
+    .memo-party .hd { background: #d9eaf7; border-bottom: 1px solid #000; padding: 5px 8px; font-size: 16px; }
+    .memo-party .bd { padding: 8px; line-height: 1.5; min-height: 0.9in; font-size: 18px; word-break: break-word; overflow-wrap: anywhere; }
+    .memo-party .name { font-weight: 400; }
+    .memo-rep { width: 100%; table-layout: fixed; margin-top: 0; }
+    .memo-rep th, .memo-rep td {
+      border: 1px solid #000; padding: 5px 4px; text-align: center; font-size: 15px; font-weight: 400;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .memo-rep th { background: #d9eaf7; }
+    .memo-rep td { height: 30px; font-size: 16px; }
+    .memo-items { width: 100%; margin-top: 10px; table-layout: fixed; }
+    .memo-items th, .memo-items td {
+      border: 1px solid #000; padding: 5px 6px; font-size: 17px; vertical-align: top; font-weight: 400;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .memo-items th { text-align: center; background: #d9eaf7; font-size: 16px; height: 28px; white-space: nowrap; }
+    .memo-items td.item { text-align: center; word-break: break-all; overflow-wrap: anywhere; font-size: 15px; }
     .memo-items td.num { text-align: right; white-space: nowrap; font-family: 'Times New Roman', 'Microsoft YaHei', serif; }
-    .memo-foot td { border: 1px solid #000; padding: 3px 6px; }
-    .memo-foot .label { text-align: right; font-weight: 700; }
-    .memo-foot .value { text-align: right; font-family: 'Times New Roman', serif; white-space: nowrap; }
-    .memo-sign { display: flex; justify-content: flex-end; gap: 0.5in; margin-top: 0.45in; font-size: 11px; }
-    .memo-sign .line { width: 1.7in; padding-top: 2px; border-top: 1px solid #000; text-align: center; }
+    .memo-foot td { border: 1px solid #000; padding: 6px 8px; font-size: 18px; }
+    .memo-foot .label { text-align: right; font-weight: 400; padding-right: 12px; }
+    .memo-foot .value { text-align: right; font-family: 'Times New Roman', serif; white-space: nowrap; width: 18%; }
+    .memo-sign { display: flex; justify-content: flex-end; gap: 0.55in; margin-top: 0.55in; font-size: 16px; }
+    .memo-sign .line { width: 1.9in; padding-top: 4px; border-top: 1px solid #000; text-align: center; }
   `;
 }
 
@@ -329,7 +426,7 @@ function renderBusinessDoc(model: BusinessDocModel): string {
         .map(
           (l) => `
             <tr>
-              <td>${esc(l.item)}</td>
+              <td class="item">${esc(l.item)}</td>
               <td>${esc(l.description)}</td>
               <td class="num">${l.qty}</td>
               <td class="num">${rateText(l.rate)}</td>
@@ -337,43 +434,44 @@ function renderBusinessDoc(model: BusinessDocModel): string {
             </tr>`,
         )
         .join('')
-    : '<tr><td colspan="5" style="height: 1.6in"></td></tr>';
-  const foot = model.footer.map((f) => `<tr><td colspan="4" class="label">${esc(f.label)}</td><td class="value">${usd(f.value)}</td></tr>`).join('');
+    : '<tr><td colspan="5" style="height: 1.4in"></td></tr>';
+  const foot = model.footer
+    .map((f) => `<tr><td colspan="4" class="label">${esc(f.label)}</td><td class="value">${usd(f.value)}</td></tr>`)
+    .join('');
+  const customerHtml = model.customer
+    .filter((x) => String(x || '').trim())
+    .map((x, i) => `<div class="${i === 0 ? 'name' : ''}">${esc(x)}</div>`)
+    .join('');
   return `
     <div class="memo">
-      <table class="memo-top">
+      <div class="memo-top">
+        <div class="memo-logo">${logoBanner('100%')}</div>
+        <div class="memo-head">
+          <div class="memo-title">${esc(model.title)}</div>
+          <table class="memo-meta">
+            <thead><tr><th>Date</th><th>${esc(model.noLabel)}</th></tr></thead>
+            <tbody><tr><td>${esc(model.date)}</td><td>${esc(model.no)}</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <table class="memo-party">
         <tbody>
           <tr>
-            <td style="width: 58%">${logoBanner('3.9in')}</td>
-            <td style="width: 42%">
-              <div class="memo-title">${esc(model.title)}</div>
-              <table class="memo-meta">
-                <tbody>
-                  <tr><td>Date</td><td>${esc(model.noLabel)}</td></tr>
-                  <tr><td>${esc(model.date)}</td><td>${esc(model.no)}</td></tr>
-                </tbody>
-              </table>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-      <table class="memo-mid">
-        <tbody>
-          <tr>
-            <td style="width: 58%">
-              <div class="memo-customer-label">Customer</div>
-              <div class="memo-customer">
-                ${model.customer
-                  .filter((x) => String(x || '').trim())
-                  .map((x, i) => `<div class="${i === 0 ? 'name' : ''}">${esc(x)}</div>`)
-                  .join('')}
+            <td>
+              <div class="box">
+                <div class="hd">Customer</div>
+                <div class="bd">${customerHtml || '&nbsp;'}</div>
               </div>
             </td>
-            <td style="width: 42%">
+            <td>
               <table class="memo-rep">
+                <thead><tr><th>Rep</th><th>Account #</th><th>Project</th></tr></thead>
                 <tbody>
-                  <tr><td>Rep</td><td>Account #</td><td>Project</td></tr>
-                  <tr><td>${esc(model.rep)}</td><td>${esc(model.accountNo)}</td><td>${esc(model.project)}</td></tr>
+                  <tr>
+                    <td>${esc(model.rep)}</td>
+                    <td>${esc(model.accountNo)}</td>
+                    <td>${esc(model.project)}</td>
+                  </tr>
                 </tbody>
               </table>
             </td>
@@ -382,7 +480,7 @@ function renderBusinessDoc(model: BusinessDocModel): string {
       </table>
       <table class="memo-items">
         <colgroup>
-          <col style="width: 17%" /><col style="width: 43%" /><col style="width: 12%" /><col style="width: 12%" /><col style="width: 16%" />
+          <col style="width: 20%" /><col style="width: 38%" /><col style="width: 12%" /><col style="width: 14%" /><col style="width: 16%" />
         </colgroup>
         <thead><tr><th>Item</th><th>Description</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -477,23 +575,43 @@ export function exportCreditMemoWord(data: { cm?: Dict; company?: Dict; lines?: 
 }
 
 /* ===================== KCG-04 Packing List / 送货单 ===================== */
+/* 版式对齐 20261106 终版；抬头大字号，表格略收以避多列挤叠 */
 
 function packingCss(): string {
   return `
-    .pl { width: 100%; max-width: 10.5in; margin: 0 auto; font-size: 11px; }
-    .pl-title { text-align: center; font-size: 22px; font-weight: 800; letter-spacing: 6px; margin: 6px 0 0; }
-    .pl-sub { text-align: center; font-size: 13px; font-weight: 700; margin-bottom: 8px; }
-    .pl-meta { width: 100%; margin-bottom: 6px; }
-    .pl-meta td { padding: 2px 4px; vertical-align: top; }
-    .pl-meta .r { text-align: right; white-space: nowrap; }
+    @page { size: A4; margin: 10mm; }
+    .pl { width: 100%; max-width: 190mm; margin: 0 auto; color: #111; font-family: Arial, 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: 18px; font-weight: 400; }
+    .pl-title { text-align: center; font-size: 28px; font-weight: 400; letter-spacing: 6px; margin: 4px 0 0; }
+    .pl-sub { text-align: center; font-size: 16px; font-weight: 400; margin: 2px 0 10px; }
+    .pl-meta { width: 100%; margin-bottom: 10px; border-collapse: collapse; table-layout: fixed; }
+    .pl-meta td { padding: 3px 4px; vertical-align: top; font-size: 17px; font-weight: 400; line-height: 1.4; word-break: break-word; }
+    .pl-meta td.l { width: 56%; }
+    .pl-meta td.r { width: 44%; }
     .pl table.grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
-    .pl table.grid th, .pl table.grid td { border: 1px solid #000; padding: 3px 4px; vertical-align: middle; }
-    .pl table.grid th { text-align: center; font-weight: 700; background: #f5f5f5; font-size: 10px; }
-    .pl .num { text-align: right; }
+    .pl table.grid th, .pl table.grid td {
+      border: 1px solid #000; padding: 5px 3px; vertical-align: middle;
+      font-size: 16px; font-weight: 400; line-height: 1.3;
+      overflow-wrap: anywhere; word-break: break-word;
+    }
+    .pl table.grid th {
+      text-align: center; background: #f5f5f5; font-size: 12px; font-weight: 600;
+      white-space: normal; line-height: 1.2; padding: 4px 2px;
+    }
+    .pl table.grid td.sku { font-size: 14px; letter-spacing: -0.15px; word-break: break-all; }
+    .pl .num { text-align: right; white-space: nowrap; }
     .pl .c { text-align: center; }
-    .pl .sec { margin-top: 10px; font-weight: 800; border-bottom: 1px solid #000; padding-bottom: 2px; }
-    .pl .terms { margin-top: 8px; font-size: 9px; line-height: 1.45; color: #222; }
-    .pl .sign-box td { height: 42px; }
+    .pl .sec { margin-top: 10px; margin-bottom: 4px; font-weight: 600; font-size: 17px; border-bottom: 1px solid #000; padding-bottom: 3px; }
+    .pl .total-lbl { font-size: 16px; font-weight: 600; }
+    .pl .terms { margin-top: 8px; font-size: 14px; font-weight: 400; line-height: 1.5; color: #222; }
+    .pl table.rtn th { font-size: 11px; padding: 4px 2px; }
+    .pl table.rtn td { font-size: 15px; height: 34px; }
+    .pl .sign-box th {
+      width: auto; font-size: 12px; white-space: normal; line-height: 1.2; padding: 5px 3px;
+    }
+    .pl .sign-box td { font-size: 16px; padding: 5px 6px; min-height: 28px; }
+    .pl .sign-box .sign-area {
+      height: 70px; vertical-align: bottom; font-size: 15px; line-height: 1.4; padding: 8px 8px;
+    }
   `;
 }
 
@@ -503,7 +621,11 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
   const store = data.store || {};
   const lines = data.lines || [];
   const consignee = d.storeName || store.storeName || d.companyName || company.companyName || '';
-  const address = d.shipAddress || addr([store.address, store.city, store.state]) || company.shipAddress || '';
+  const address =
+    cleanAddress(d.shipAddress) ||
+    cleanAddress(addr([store.address, store.city, store.state, store.zip])) ||
+    cleanAddress(company.shipAddress) ||
+    '';
   const tel = store.storePhone || company.contactPhone || '';
   const email = store.email || company.email || '';
   const contact = store.contactName || company.contactName || d.signerName || '';
@@ -518,17 +640,17 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
       <tr>
         <td class="c">${lines.length ? i + 1 : ''}</td>
         <td>${blank(l.productName)}</td>
-        <td>${blank(l.skuCode)}</td>
+        <td class="c sku">${blank(l.skuCode)}</td>
         <td class="num">${lines.length ? qty(ctn) : ''}</td>
         <td class="num">${lines.length ? qty(q) : ''}</td>
-        <td>${blank(l.batchNo)}</td>
-        <td>${blank(l.expiryDate)}</td>
+        <td class="c">${blank(l.batchNo || l.lotNo || l.prodDate)}</td>
+        <td class="c">${blank(l.expiryDate || l.bestBefore)}</td>
         <td></td>
         <td></td>
       </tr>`;
   }).join('');
-  // 保底空行
-  const pad = Math.max(0, 8 - Math.max(lines.length, 1));
+  // 保底空行（终版约 4 行明细区）
+  const pad = Math.max(0, 4 - Math.max(lines.length, 1));
   const pads = Array.from({ length: pad })
     .map(
       () =>
@@ -542,26 +664,38 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
       <div class="pl-sub">DELIVERY NOTE / PACKING LIST</div>
       <table class="pl-meta">
         <tr>
-          <td style="width:58%">收貨方名稱 Consignee Name：<b>${esc(consignee)}</b></td>
-          <td class="r">採購訂單號 PO Number：<b>${esc(d.soNo || '')}</b></td>
+          <td class="l">收貨方名稱 Consignee Name：${esc(consignee)}</td>
+          <td class="r">送貨日期 Delivery Date：${esc(shortDate(d.shipDate || d.creatorTime))}</td>
         </tr>
         <tr>
-          <td>收貨地址 Delivery Address：${esc(address)}</td>
-          <td class="r">送貨日期 Delivery Date：<b>${esc(shortDate(d.shipDate || d.creatorTime))}</b></td>
+          <td class="l">收貨地址 Delivery Address：${esc(address)}</td>
+          <td class="r">送貨單號 Delivery No.：${esc(d.deliveryNo || '')}</td>
         </tr>
         <tr>
-          <td>聯繫人 Contact：${esc(contact)}　　聯繫電話 Tel：${esc(tel)}</td>
-          <td class="r">郵箱 Email：${esc(email)}</td>
+          <td class="l">聯繫人 Contact：${esc(contact)}</td>
+          <td class="r">採購訂單號 PO Number：${esc(d.soNo || '')}</td>
         </tr>
         <tr>
-          <td colspan="2">送貨單號 Delivery No.：<b>${esc(d.deliveryNo || '')}</b>　　來源倉：${esc(d.warehouseName || '')}</td>
+          <td class="l">聯繫電話 Tel：${esc(tel)}</td>
+          <td class="r">來源倉：${esc(d.warehouseName || '')}</td>
+        </tr>
+        <tr>
+          <td class="l">郵箱 Email：${esc(email)}</td>
+          <td class="r"></td>
         </tr>
       </table>
       <div class="sec">商品明細 Goods Details</div>
       <table class="grid">
         <colgroup>
-          <col style="width:4%" /><col style="width:22%" /><col style="width:12%" /><col style="width:7%" />
-          <col style="width:9%" /><col style="width:14%" /><col style="width:11%" /><col style="width:10%" /><col style="width:11%" />
+          <col style="width:5%" />
+          <col style="width:17%" />
+          <col style="width:17%" />
+          <col style="width:7%" />
+          <col style="width:8%" />
+          <col style="width:12%" />
+          <col style="width:11%" />
+          <col style="width:10%" />
+          <col style="width:13%" />
         </colgroup>
         <thead>
           <tr>
@@ -569,8 +703,8 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
             <th>品名<br/>Product</th>
             <th>商品編碼<br/>SKU</th>
             <th>箱數<br/>CTN</th>
-            <th>總數量<br/>Total Qty</th>
-            <th>批號/生產日期<br/>Lot / Prod. Date</th>
+            <th>總數量<br/>Qty</th>
+            <th>批號/生產日期<br/>Lot / Prod.</th>
             <th>保質期<br/>Best Before</th>
             <th>有效期<br/>Validity</th>
             <th>備註<br/>Remarks</th>
@@ -579,7 +713,7 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
         <tbody>
           ${rows}${pads}
           <tr>
-            <td colspan="3" style="font-weight:700">合計 Total</td>
+            <td colspan="3" class="total-lbl">合計 Total</td>
             <td class="num">${qty(totalCtn || d.boxCount || 0)}</td>
             <td class="num">${qty(totalQty || d.totalQty || 0)}</td>
             <td colspan="4"></td>
@@ -587,40 +721,55 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
         </tbody>
       </table>
       <div class="sec">退貨登記明細 Return Order Details</div>
-      <table class="grid">
+      <table class="grid rtn">
+        <colgroup>
+          <col style="width:14%" />
+          <col style="width:8%" />
+          <col style="width:12%" />
+          <col style="width:12%" />
+          <col style="width:12%" />
+          <col style="width:14%" />
+          <col style="width:10%" />
+          <col style="width:18%" />
+        </colgroup>
         <thead>
           <tr>
-            <th style="width:14%">退貨序號 RMA No.</th>
-            <th style="width:8%">箱數 CTN</th>
-            <th style="width:18%">異常狀態 Status</th>
-            <th style="width:12%">1、破損 Damaged</th>
-            <th style="width:12%">2、短缺 Shortage</th>
-            <th style="width:16%">3、有效期問題 Validity</th>
-            <th style="width:10%">4、其他 Other</th>
-            <th>備註 Remarks</th>
+            <th>退貨序號<br/>RMA No.</th>
+            <th>箱數<br/>CTN</th>
+            <th>異常狀態<br/>Status</th>
+            <th>1、破損<br/>Damaged</th>
+            <th>2、短缺<br/>Shortage</th>
+            <th>3、有效期問題<br/>Validity</th>
+            <th>4、其他<br/>Other</th>
+            <th>備註<br/>Remarks</th>
           </tr>
         </thead>
         <tbody>
-          <tr><td style="height:28px"></td><td></td><td></td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td></tr>
-          <tr><td style="height:28px"></td><td></td><td></td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td></tr>
+          <tr><td></td><td></td><td></td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td></tr>
+          <tr><td></td><td></td><td></td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td class="c">□</td><td></td></tr>
         </tbody>
       </table>
       <div class="sec">交付與簽收 Delivery & Signature</div>
       <table class="grid sign-box">
+        <colgroup>
+          <col style="width:14%" /><col style="width:12%" />
+          <col style="width:14%" /><col style="width:12%" />
+          <col style="width:14%" /><col style="width:34%" />
+        </colgroup>
         <tr>
-          <th style="width:20%">發貨日期 Ship Date</th>
-          <td style="width:13%">${blank(shortDate(d.shipDate))}</td>
-          <th style="width:20%">收貨日期 Receive Date</th>
-          <td style="width:13%">${blank(shortDate(d.signTime))}</td>
-          <th style="width:18%">簽收確認 Received</th>
+          <th>發貨日期<br/>Ship Date</th>
+          <td>${blank(shortDate(d.shipDate))}</td>
+          <th>收貨日期<br/>Receive Date</th>
+          <td>${blank(shortDate(d.signTime))}</td>
+          <th>簽收確認<br/>Received</th>
           <td>${blank(d.signerName)}</td>
         </tr>
         <tr>
-          <td colspan="3" style="height:56px;vertical-align:bottom">發貨人 Shipper：簽字/蓋章 Signature & Stamp<br/><br/>日期 Date：____________</td>
-          <td colspan="3" style="vertical-align:bottom">承運人 Carrier：簽字/蓋章 Signature & Stamp<br/><br/>日期 Date：____________</td>
+          <td colspan="3" class="sign-area">發貨人 Shipper：簽字/蓋章 Signature &amp; Stamp<br/><br/>日期 Date：____________</td>
+          <td colspan="3" class="sign-area">承運人 Carrier：簽字/蓋章 Signature &amp; Stamp<br/><br/>日期 Date：____________</td>
         </tr>
       </table>
-      <div class="sec">備註與條款 Notes & Terms</div>
+      <div class="sec">備註與條款 Notes &amp; Terms</div>
       <div class="terms">
         1、清點驗收：收貨方應在簽收時核對品名、數量與包裝，如有破損、短缺或差異，可在上述商品明細表更正，簽名確認無誤。
         Inventory check: The consignee shall check product name, quantity and packaging upon signing. Any damage/shortage may be corrected on this sheet.<br/>
@@ -631,10 +780,10 @@ function renderPackingList(data: { company?: Dict; delivery?: Dict; lines?: Dict
   `;
 }
 
-/** 送货单（KCG-04 Packing List）打印 */
+/** 送货单：A4 竖版（标准纸宽） */
 export function printDelivery(data: { company?: Dict; delivery: Dict; invoice?: Dict; lines: Dict[]; store?: Dict }, opts: PrintOpts = {}) {
   const title = opts.pdf ? `PackingList-${data.delivery?.deliveryNo || ''} PDF` : `送货单 ${data.delivery?.deliveryNo || ''}`;
-  openHtmlPrint(title, renderPackingList(data), packingCss(), 'letter landscape');
+  openHtmlPrint(title, renderPackingList(data), packingCss(), 'A4');
 }
 
 /** 送货单：导出 PDF（打印对话框选「另存为 PDF」） */
@@ -756,25 +905,51 @@ export function exportReturnPdf(data: { company?: Dict; lines: Dict[]; rtn: Dict
 /* ===================== KCG-03 Statement / 结算单 ===================== */
 
 function statementCss(): string {
+  // 版式对齐发票：Letter 宽、浅蓝表头、长标题换行，避免账龄/交易溢出
   return `
-    .st { width: 100%; max-width: 7.2in; margin: 0 auto; font-size: 12px; }
-    .st-head { width: 100%; }
-    .st-head td { vertical-align: top; }
-    .st-title { text-align: center; font-size: 20px; font-weight: 800; letter-spacing: 3px; }
-    .st-meta { margin-top: 8px; width: 100%; }
-    .st-meta td { border: 1px solid #000; padding: 4px 6px; }
-    .st-sec { margin-top: 12px; font-weight: 800; }
-    .st-box { border: 1px solid #000; min-height: 0.9in; padding: 6px 8px; line-height: 1.5; margin-top: 2px; }
-    .st-due { margin-top: 10px; text-align: right; }
-    .st-due .lab { font-weight: 800; margin-right: 12px; }
-    .st-due .val { display: inline-block; min-width: 1.6in; border: 1px solid #000; padding: 4px 8px; text-align: right; font-weight: 800; }
+    @page { size: letter; margin: 0.4in; }
+    .st { width: 100%; max-width: 7.5in; margin: 0 auto; color: #111; font-family: Arial, 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: 18px; font-weight: 400; }
+    .st-top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; margin-bottom: 8px; }
+    .st-logo { flex: 1; min-width: 0; }
+    .st-logo img { max-width: 100%; height: auto; display: block; }
+    .st-head { flex: 0 0 3.1in; text-align: right; }
+    .st-title { font-size: 26px; font-weight: 400; letter-spacing: 1px; font-family: Georgia, 'Times New Roman', serif; line-height: 1.15; margin-bottom: 8px; }
+    .st-meta { width: 100%; table-layout: fixed; border-collapse: collapse; }
+    .st-meta th, .st-meta td {
+      border: 1px solid #000; padding: 5px 6px; font-size: 14px; font-weight: 400; vertical-align: middle;
+      word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;
+    }
+    .st-meta th { background: #d9eaf7; text-align: left; width: 48%; }
+    .st-meta td { text-align: left; font-size: 15px; }
+    .st-party { width: 100%; margin: 10px 0 6px; border-collapse: collapse; }
+    .st-party > tbody > tr > td { width: 50%; vertical-align: top; padding: 0; }
+    .st-party td + td { padding-left: 8px; }
+    .st-party td:first-child { padding-right: 8px; }
+    .st-party .box { border: 1px solid #000; }
+    .st-party .hd { background: #d9eaf7; border-bottom: 1px solid #000; padding: 5px 8px; font-size: 16px; }
+    .st-party .bd { padding: 8px; line-height: 1.5; min-height: 0.9in; font-size: 17px; word-break: break-word; overflow-wrap: anywhere; }
+    .st-due { margin-top: 8px; text-align: right; font-size: 18px; }
+    .st-due .lab { font-weight: 400; margin-right: 10px; }
+    .st-due .val {
+      display: inline-block; min-width: 1.7in; border: 1px solid #000; padding: 6px 10px;
+      text-align: right; font-weight: 400; font-size: 20px; font-family: 'Times New Roman', serif;
+    }
     .st table.lines { width: 100%; border-collapse: collapse; margin-top: 8px; table-layout: fixed; }
-    .st table.lines th, .st table.lines td { border: 1px solid #000; padding: 4px 5px; }
-    .st table.lines th { background: #f5f5f5; text-align: center; }
-    .st .num { text-align: right; font-family: 'Times New Roman', serif; }
-    .st table.aging { width: 100%; border-collapse: collapse; margin-top: 12px; }
-    .st table.aging th, .st table.aging td { border: 1px solid #000; padding: 5px 4px; text-align: center; font-size: 10px; }
-    .st .hint { margin-top: 8px; font-size: 10px; color: #333; line-height: 1.45; }
+    .st table.lines th, .st table.lines td {
+      border: 1px solid #000; padding: 5px 6px; font-size: 17px; font-weight: 400; vertical-align: top;
+      word-break: break-word; overflow-wrap: anywhere;
+    }
+    .st table.lines th { background: #d9eaf7; text-align: center; font-size: 15px; white-space: nowrap; }
+    .st table.lines td.tx { word-break: break-all; overflow-wrap: anywhere; }
+    .st .num { text-align: right; white-space: nowrap; font-family: 'Times New Roman', serif; }
+    .st table.aging { width: 100%; border-collapse: collapse; margin-top: 12px; table-layout: fixed; }
+    .st table.aging th, .st table.aging td {
+      border: 1px solid #000; padding: 6px 3px; text-align: center; font-weight: 400;
+      word-break: break-word; overflow-wrap: anywhere; line-height: 1.25;
+    }
+    .st table.aging th { background: #d9eaf7; font-size: 11px; white-space: normal; }
+    .st table.aging td { font-size: 15px; font-family: 'Times New Roman', serif; white-space: nowrap; }
+    .st .hint { margin-top: 8px; font-size: 13px; color: #222; line-height: 1.5; word-break: break-word; }
   `;
 }
 
@@ -830,7 +1005,7 @@ function renderStatement(data: { statement?: Dict; lines?: Dict[]; company?: Dic
     return `
       <tr>
         <td>${l.lineDate ? esc(shortDate(l.lineDate)) : ''}</td>
-        <td>${blank(label)}</td>
+        <td class="tx">${blank(label)}</td>
         <td class="num">${l.docNo != null ? usd(amount) : ''}</td>
         <td class="num">${l.balance != null ? usd(Number(l.balance || 0)) : ''}</td>
       </tr>`;
@@ -845,39 +1020,45 @@ function renderStatement(data: { statement?: Dict; lines?: Dict[]; company?: Dic
     .join('');
   return `
     <div class="st">
-      <table class="st-head">
-        <tr>
-          <td style="width:62%">${logoBanner('4.2in')}</td>
-          <td style="width:38%">
-            <div class="st-title">結算單 STATEMENT</div>
-            <table class="st-meta">
-              <tr><td style="width:48%">帳單日期<br/>Statement Date</td><td><b>${esc(shortDate(st.statementDate || st.creatorTime))}</b></td></tr>
-              <tr><td>帳號 Account #</td><td><b>${esc(company.accountNo || st.companyId || '')}</b></td></tr>
-              <tr><td>結算單號</td><td><b>${esc(st.statementNo || '')}</b></td></tr>
-              <tr><td>帳期</td><td><b>${esc(st.billPeriod || '')}</b></td></tr>
-            </table>
-          </td>
-        </tr>
-      </table>
-      <div style="display:flex;gap:16px;margin-top:10px">
-        <div style="flex:1">
-          <div class="st-sec">客戶帳單 Bill To</div>
-          <div class="st-box">${billTo || '&nbsp;'}</div>
-        </div>
-        <div style="flex:1">
-          <div class="st-sec">匯款給 Remit Payment To</div>
-          <div class="st-box">
-            <div><b>${esc(GT.remit)}</b></div>
-            <div>${esc(GT.remitAddr)}</div>
-            <div>${esc(GT.tel)}</div>
-          </div>
+      <div class="st-top">
+        <div class="st-logo">${logoBanner('100%')}</div>
+        <div class="st-head">
+          <div class="st-title">結算單<br/>STATEMENT</div>
+          <table class="st-meta">
+            <tr><th>帳單日期 Statement Date</th><td>${esc(shortDate(st.statementDate || st.creatorTime))}</td></tr>
+            <tr><th>帳號 Account #</th><td>${esc(company.accountNo || st.companyId || '')}</td></tr>
+            <tr><th>結算單號 Statement #</th><td>${esc(st.statementNo || '')}</td></tr>
+            <tr><th>帳期 Period</th><td>${esc(st.billPeriod || '')}</td></tr>
+          </table>
         </div>
       </div>
-      <div class="hint">為確保順利入賬，請將本對帳單副本隨付款一併寄回至：To ensure proper credit, please return a copy of this statement with your payment to the remit address above.</div>
+      <table class="st-party">
+        <tbody>
+          <tr>
+            <td>
+              <div class="box">
+                <div class="hd">客戶帳單 Bill To</div>
+                <div class="bd">${billTo || '&nbsp;'}</div>
+              </div>
+            </td>
+            <td>
+              <div class="box">
+                <div class="hd">匯款給 Remit Payment To</div>
+                <div class="bd">
+                  <div>${esc(GT.remit)}</div>
+                  <div>${esc(GT.remitAddr)}</div>
+                  <div>${esc(GT.tel)}</div>
+                </div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="hint">為確保順利入賬，請將本對帳單副本隨付款一併寄回。To ensure proper credit, please return a copy of this statement with your payment to the remit address above.</div>
       <div class="st-due"><span class="lab">交易總額 Amount Due</span><span class="val">${usd(amountDue)}</span></div>
       <table class="lines">
         <colgroup>
-          <col style="width:16%" /><col style="width:44%" /><col style="width:20%" /><col style="width:20%" />
+          <col style="width:16%" /><col style="width:46%" /><col style="width:19%" /><col style="width:19%" />
         </colgroup>
         <thead>
           <tr>
@@ -890,13 +1071,17 @@ function renderStatement(data: { statement?: Dict; lines?: Dict[]; company?: Dic
         <tbody>${txRows.join('')}</tbody>
       </table>
       <table class="aging">
+        <colgroup>
+          <col style="width:16%" /><col style="width:16%" /><col style="width:16%" />
+          <col style="width:16%" /><col style="width:18%" /><col style="width:18%" />
+        </colgroup>
         <thead>
           <tr>
-            <th>未到期金額 CURRENT</th>
-            <th>1-30天逾期<br/>1-30 DAYS PAST DUE</th>
-            <th>31-60逾期<br/>31-60 DAYS PAST DUE</th>
-            <th>61-90逾期<br/>61-90 DAYS PAST DUE</th>
-            <th>超過90天逾期<br/>OVER 90 DAYS PAST DUE</th>
+            <th>未到期<br/>CURRENT</th>
+            <th>1-30天逾期<br/>1-30 DAYS</th>
+            <th>31-60天逾期<br/>31-60 DAYS</th>
+            <th>61-90天逾期<br/>61-90 DAYS</th>
+            <th>超過90天逾期<br/>OVER 90 DAYS</th>
             <th>交易總額<br/>Amount Due</th>
           </tr>
         </thead>
@@ -925,90 +1110,252 @@ export function exportStatementPdf(data: { statement: Dict; lines?: Dict[]; comp
   printStatement(data, { pdf: true });
 }
 
-/* ===================== 销售发票（KCG-01 Invoice，与 Credit Memo 同版式） ===================== */
+/* ===================== 销售发票（KCG-01：双语 Invoice 样板） ===================== */
 
-function buildInvoiceModel(data: {
+const INVOICE_DISCLAIMER_EN =
+  "PLEASE CHECK EVERY ITEM BEFORE SIGNING. GOLDEN TREASURE NY, INC. IS NOT RESPONSIBLE AFTER SIGNING. ALL CLAIMS MUST BE MADE WITHIN TWO DAYS OF GOODS. NO RETURNS WILL BE ACCEPTED WITHOUT THE SELLER'S WRITTEN AUTHORIZATION. NO RETURNS WILL BE ACCEPTED AFTER SEVEN DAYS.";
+
+/** 过滤掉像用户 ID 的值，避免 Rep 打印出 UUID/长数字 */
+function displaySalesRep(...candidates: any[]): string {
+  for (const c of candidates) {
+    const s = String(c || '').trim();
+    if (!s) continue;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s)) continue;
+    if (/^\d{10,}$/.test(s)) continue;
+    if (s.length >= 20 && /^[0-9a-zA-Z_-]+$/.test(s) && !/[\u4e00-\u9fff]/.test(s)) continue;
+    return s;
+  }
+  return '';
+}
+
+function invoiceCss(): string {
+  // 正文字号对齐送货单标题观感（约 22px），常规字重不加粗，方便年长客户阅读
+  return `
+    .inv { width: 100%; max-width: 7.5in; margin: 0 auto; color: #111; font-family: Arial, 'Segoe UI', 'Microsoft YaHei', sans-serif; font-size: 18px; font-weight: 400; }
+    .inv-top { display: flex; justify-content: space-between; align-items: stretch; gap: 12px; margin-bottom: 10px; }
+    .inv-logo { flex: 1; min-width: 0; }
+    .inv-logo img { max-width: 100%; height: auto; display: block; }
+    .inv-title { flex: 0 0 auto; text-align: right; align-self: center; padding-left: 8px; line-height: 1.05; }
+    .inv-title .en { font-size: 28px; font-weight: 400; font-family: Georgia, 'Times New Roman', serif; letter-spacing: 1px; }
+    .inv-no-date { width: 100%; margin-bottom: 8px; }
+    .inv-no-date td { padding: 2px 0; vertical-align: middle; font-size: 18px; font-weight: 400; }
+    .inv-no-date .lbl { color: #222; white-space: nowrap; padding-right: 8px; }
+    .inv-no-date .val { font-weight: 400; }
+    .inv-no-date .right { text-align: right; }
+    .inv-party { width: 100%; margin-bottom: 8px; border-collapse: collapse; }
+    .inv-party > tbody > tr > td { width: 50%; vertical-align: top; padding: 0; }
+    .inv-party td + td { padding-left: 8px; }
+    .inv-party td:first-child { padding-right: 8px; }
+    .inv-party .box { border: 1px solid #000; }
+    .inv-party .hd { background: #d9eaf7; border-bottom: 1px solid #000; padding: 5px 8px; font-weight: 400; font-size: 16px; }
+    .inv-party .bd { padding: 8px; line-height: 1.55; min-height: 0.72in; font-size: 18px; font-weight: 400; }
+    .inv-party .name { font-weight: 400; }
+    .inv-meta { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 0; }
+    .inv-meta th, .inv-meta td { border: 1px solid #000; padding: 6px 4px; text-align: center; font-size: 16px; font-weight: 400; vertical-align: middle; }
+    .inv-meta th { background: #d9eaf7; white-space: nowrap; }
+    .inv-meta td { height: 30px; }
+    .inv-items { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: -1px; }
+    .inv-items th, .inv-items td { border: 1px solid #000; padding: 5px 6px; font-size: 18px; font-weight: 400; vertical-align: top; }
+    .inv-items th { background: #d9eaf7; text-align: center; white-space: nowrap; font-size: 16px; }
+    .inv-items td.num { text-align: right; white-space: nowrap; font-family: 'Times New Roman', serif; }
+    .inv-items td.c { text-align: center; word-break: break-all; }
+    .inv-items td.item { text-align: center; word-break: break-all; overflow-wrap: anywhere; }
+    .inv-items .empty td { height: 22px; }
+    .inv-total { width: 100%; border-collapse: collapse; margin-top: -1px; }
+    .inv-total td { border: 1px solid #000; padding: 6px 8px; font-size: 20px; font-weight: 400; }
+    .inv-total .lbl { text-align: right; width: 82%; background: #fff; }
+    .inv-total .val { text-align: right; font-family: 'Times New Roman', serif; }
+    .inv-note { margin-top: 10px; border: 1px solid #000; padding: 8px 10px; font-size: 14px; font-weight: 400; line-height: 1.55; color: #222; }
+    .inv-note .en { margin-top: 6px; }
+  `;
+}
+
+function renderInvoiceDoc(data: {
   company?: Dict;
   invoice: Dict;
   lines: Dict[];
   store?: Dict;
   so?: Dict;
   salesRep?: string;
-}): BusinessDocModel {
+  delivery?: Dict;
+  shipDate?: any;
+}): string {
   const inv = data?.invoice || {};
   const lines = data?.lines || [];
   const company = data?.company || {};
   const store = data?.store || {};
   const so = data?.so || {};
-  const billAddr = company.billAddress || company.shipAddress || addr([store.address, store.city, store.state]);
-  const shipAddr = inv.shipAddress || addr([store.address, store.city, store.state]);
-  const customer = [
-    company.companyName || inv.companyName || store.storeName || inv.storeName,
-    billAddr,
-    store.storeName && store.storeName !== (company.companyName || inv.companyName)
-      ? `Ship To: ${store.storeName}${shipAddr ? ` / ${shipAddr}` : ''}`
-      : shipAddr && shipAddr !== billAddr
-        ? `Ship To: ${shipAddr}`
-        : '',
-    store.storePhone ? `Tel:${store.storePhone}` : company.contactPhone ? `Tel:${company.contactPhone}` : '',
-  ];
+  const delivery = data?.delivery || {};
+
+  // Bill to / Ship to：客户名（公司/档案）+ 地址 + 电话（对齐纸质模版两边同名）
+  const partyName =
+    company.legalName ||
+    company.companyName ||
+    company.dbaName ||
+    inv.companyName ||
+    store.storeName ||
+    inv.storeName ||
+    '';
+  const billAddr = cleanAddress(
+    company.regAddress ||
+      company.billAddress ||
+      addr([store.address, store.city, store.state]) ||
+      '',
+  );
+  const billPhone = company.companyPhone || company.contactPhone || store.storePhone || '';
+  const shipName = partyName;
+  const shipAddr = cleanAddress(
+    inv.shipAddress ||
+      delivery.shipAddress ||
+      addr([store.address, store.city, store.state]) ||
+      company.shipAddress ||
+      billAddr ||
+      '',
+  );
+  const shipPhone = store.storePhone || billPhone;
+
+  const billLines = [partyName, billAddr, billPhone ? `Tel: ${billPhone}` : ''].filter((x) => String(x || '').trim());
+  const shipLines = [shipName, shipAddr, shipPhone ? `Tel: ${shipPhone}` : ''].filter((x) => String(x || '').trim());
+
   let total = 0;
-  const docLines = lines.map((l) => {
+  const itemRows = lines.map((l) => {
     const qtyVal = Number(l.qty || 0);
     const rate = Number(l.unitPrice || 0);
     const amountVal = Number(l.amount != null ? l.amount : qtyVal * rate);
     total += amountVal;
-    const unit = l.baseUnit ? ` (${l.baseUnit})` : '';
-    return {
-      item: l.skuCode || l.productId || '—',
-      description: `${l.productName || '—'}${unit}`,
-      qty: qtyVal,
-      rate,
-      amount: amountVal,
-    };
+    const desc = invoiceLineDescription(l);
+    return `
+      <tr>
+        <td class="item">${blank(l.skuCode || l.productId)}</td>
+        <td class="c">${qty(qtyVal)}</td>
+        <td>${blank(desc)}</td>
+        <td class="num">${rateText(rate)}</td>
+        <td class="num">${money(amountVal)}</td>
+      </tr>`;
   });
-  if (!docLines.length && Number(inv.totalAmount || 0)) {
+  if (!itemRows.length && Number(inv.totalAmount || 0)) {
     total = Number(inv.totalAmount || 0);
   } else if (!total && Number(inv.totalAmount || 0)) {
     total = Number(inv.totalAmount || 0);
   }
-  const paidStatuses = new Set(['cleared', 'paid', 'settled', 'closed']);
-  const paid = paidStatuses.has(String(inv.paymentStatus || '').toLowerCase()) ? total : 0;
-  const balance = Number((total - paid).toFixed(2));
-  // Rep = 门店销售员（订单下单人 ordererName）
-  const rep =
-    data.salesRep ||
-    so.ordererName ||
-    inv.ordererName ||
-    inv.salesRep ||
-    store.salesName ||
-    '';
-  return {
-    title: 'Invoice',
-    noLabel: 'Invoice No.',
-    no: inv.invoiceNo || '—',
-    date: shortDate(inv.invoiceDate || inv.creatorTime),
-    customer,
-    rep,
-    accountNo: company.accountNo || store.accountNo || '',
-    project: inv.soNo || so.soNo || '',
-    lines: docLines,
-    footer: [
-      { label: 'Total', value: total },
-      { label: 'Payments/Credits', value: paid },
-      { label: 'Balance Due', value: balance },
-    ],
-  };
+
+  const rep = displaySalesRep(
+    data.salesRep,
+    so.ordererName,
+    inv.ordererName,
+    inv.salesRep,
+    store.salesName,
+  );
+  // Account# = 门店编号；Ship Via 默认 Delivery
+  const accountNo = store.storeNo || inv.storeNo || '';
+  const terms = displayTerms(inv.paymentTerm || so.paymentTerm || company.paymentTerm || store.paymentTerm || '');
+  const shipVia = inv.shipVia || delivery.shipVia || store.shipVia || 'Delivery';
+  const shipDateVal = data.shipDate || delivery.shipDate || inv.shipDate || '';
+  const invoiceNoShow = displayInvoiceNo(inv.invoiceNo);
+
+  return `
+    <div class="inv">
+      <div class="inv-top">
+        <div class="inv-logo">${logoBanner('100%')}</div>
+        <div class="inv-title"><div class="en">INVOICE</div></div>
+      </div>
+      <table class="inv-no-date">
+        <tbody>
+          <tr>
+            <td class="right" colspan="2">
+              <div><span class="lbl">Invoice Number</span> <span class="val">${blank(invoiceNoShow)}</span></div>
+              <div style="margin-top:2px"><span class="lbl">Date</span> <span class="val">${inv.invoiceDate || inv.creatorTime ? shortDate(inv.invoiceDate || inv.creatorTime) : ''}</span></div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="inv-party">
+        <tbody>
+          <tr>
+            <td>
+              <div class="box">
+                <div class="hd">Bill to</div>
+                <div class="bd">${billLines.map((x, i) => `<div class="${i === 0 ? 'name' : ''}">${esc(x)}</div>`).join('')}</div>
+              </div>
+            </td>
+            <td>
+              <div class="box">
+                <div class="hd">Ship to</div>
+                <div class="bd">${shipLines.map((x, i) => `<div class="${i === 0 ? 'name' : ''}">${esc(x)}</div>`).join('')}</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="inv-meta">
+        <thead>
+          <tr>
+            <th>Account#</th>
+            <th>Terms</th>
+            <th>Due Date</th>
+            <th>Ship Via</th>
+            <th>Rep</th>
+            <th>Ship Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>${blank(accountNo)}</td>
+            <td>${blank(terms)}</td>
+            <td>${inv.dueDate ? shortDateDash(inv.dueDate) : ''}</td>
+            <td>${blank(shipVia)}</td>
+            <td>${blank(rep)}</td>
+            <td>${shipDateVal ? shortDateDash(shipDateVal) : ''}</td>
+          </tr>
+        </tbody>
+      </table>
+      <table class="inv-items">
+        <colgroup>
+          <col style="width:20%" /><col style="width:10%" /><col style="width:40%" /><col style="width:14%" /><col style="width:16%" />
+        </colgroup>
+        <thead>
+          <tr>
+            <th>Item</th>
+            <th>Quantity</th>
+            <th>Description</th>
+            <th>Rate</th>
+            <th>Amount</th>
+          </tr>
+        </thead>
+        <tbody>${itemRows.join('')}</tbody>
+      </table>
+      <table class="inv-total">
+        <tbody>
+          <tr>
+            <td class="lbl">Total</td>
+            <td class="val">$${money(total)}</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="inv-note">
+        <div class="en">${esc(INVOICE_DISCLAIMER_EN)}</div>
+      </div>
+    </div>
+  `;
 }
 
 /** 销售发票打印（浏览器打印 / 另存为 PDF） */
 export function printInvoice(
-  data: { company?: Dict; invoice: Dict; lines: Dict[]; store?: Dict; so?: Dict; salesRep?: string },
+  data: {
+    company?: Dict;
+    invoice: Dict;
+    lines: Dict[];
+    store?: Dict;
+    so?: Dict;
+    salesRep?: string;
+    delivery?: Dict;
+    shipDate?: any;
+  },
   opts: PrintOpts = {},
 ) {
-  const model = buildInvoiceModel(data);
-  const title = opts.pdf ? `Invoice-${model.no} PDF` : `销售发票 ${model.no}`;
-  openBusinessPrint(title, model);
+  const no = data?.invoice?.invoiceNo || '';
+  const title = opts.pdf ? `Invoice-${no} PDF` : `销售发票 ${no}`;
+  openHtmlPrint(title, renderInvoiceDoc(data), invoiceCss(), 'letter');
 }
 
 export function exportInvoicePdf(data: {
@@ -1018,6 +1365,8 @@ export function exportInvoicePdf(data: {
   store?: Dict;
   so?: Dict;
   salesRep?: string;
+  delivery?: Dict;
+  shipDate?: any;
 }) {
   printInvoice(data, { pdf: true });
 }

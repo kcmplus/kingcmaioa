@@ -631,7 +631,15 @@ onMounted(() => init({ id: props.id, record: props.record || {} }));
 </style>
 
 <style scoped>
-.pc-subpage { background: #f5f5f9; min-height: 100%; padding: 16px; }
+.pc-subpage {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  background: #f5f5f9;
+  padding: 16px 16px 28px;
+  -webkit-overflow-scrolling: touch;
+}
 .pc-subpage-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .pc-subpage-title { font-size: 16px; font-weight: 600; }
 </style>

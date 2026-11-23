@@ -74,16 +74,11 @@ public class FileUploadUtils {
     
     private static final List<String> IMAGES_READER_SUFFIX;
     
-    private static final List<String> IMAGES_WRITER_SUFFIX;
-    
     static {
         FILE_STORAGE_SERVICE = SpringContext.getBean(FileStorageService.class);
         FILE_STORAGE_PROPERTIES = SpringContext.getBean(SpringFileStorageProperties.class);
         //获取支持读取的图片后缀
         IMAGES_READER_SUFFIX = Arrays.asList(ImageIO.getReaderFormatNames());
-        //获取支持写入的图片后缀
-        IMAGES_WRITER_SUFFIX = Arrays.asList(ImageIO.getWriterFormatNames());
-        
     }
     
     private FileUploadUtils() {
@@ -248,18 +243,14 @@ public class FileUploadUtils {
             String ext = FileNameUtil.getSuffix(
                     StringUtil.isNotEmpty(parameter.getLocalFileName()) ? parameter.getLocalFileName()
                             : parameter.getRemoteFileName());
-            if (IMAGES_READER_SUFFIX.contains(ext.toLowerCase())) {
-                if (!IMAGES_WRITER_SUFFIX.contains(ext.toLowerCase())) {
+            // 缩略图统一输出为 thumbnail-suffix（如 .thumb.jpg），只要原图可读就尝试生成，
+            // 避免因原图格式不可写而直接回退原图（列表会拉到数 MB 原图导致出口带宽打满）
+            if (CharSequenceUtil.isNotBlank(ext) && IMAGES_READER_SUFFIX.contains(ext.toLowerCase())) {
+                try {
+                    uploadPretreatment.thumbnail(240, 240);
+                } catch (Exception e) {
                     if (log.isDebugEnabled()) {
-                        log.debug("不支持当前配置的缩略图格式：{}", FILE_STORAGE_PROPERTIES.getThumbnailSuffix());
-                    }
-                } else {
-                    try {
-                        uploadPretreatment.thumbnail(120, 120);
-                    } catch (Exception e) {
-                        if (log.isDebugEnabled()) {
-                            log.debug("生成缩略图失败: {}", e.getMessage());
-                        }
+                        log.debug("生成缩略图失败: {}", e.getMessage());
                     }
                 }
             }

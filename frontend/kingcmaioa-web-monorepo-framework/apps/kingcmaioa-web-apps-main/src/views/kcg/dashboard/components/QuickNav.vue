@@ -14,7 +14,7 @@ const groups = [
   {
     name: '采购',
     items: [
-      { label: '采购需求池', path: '/kcg/sellingProducts/index', icon: 'icon-ym icon-ym-generator-todo' },
+      { label: '补货商品库', path: '/kcg/sellingProducts/index', icon: 'icon-ym icon-ym-generator-todo' },
       { label: '采购单', path: '/kcg/purchaseCenter/index', icon: 'icon-ym icon-ym-generator-order' },
       { label: '线索订单', path: '/kcg/clueOrder/index', icon: 'icon-ym icon-ym-wf-commissionCirculate' },
     ],
@@ -32,6 +32,7 @@ const groups = [
   {
     name: '销售 / 财务',
     items: [
+      { label: '商品流向看板', path: '/kcg/storeMgmt/salesFlow/index', icon: 'icon-ym icon-ym-generator-flow' },
       { label: '销售订单', path: '/kcg/salesOrder/index', icon: 'icon-ym icon-ym-generator-order' },
       { label: '财务单据', path: '/kcg/finance/index', icon: 'icon-ym icon-ym-generator-nature' },
     ],

@@ -9,20 +9,26 @@ import com.kingcmaioa.entity.KcgFirstMileEntity;
 import com.kingcmaioa.entity.KcgOverseasInboundEntity;
 import com.kingcmaioa.entity.KcgProductEntity;
 import com.kingcmaioa.entity.KcgPurchaseEntity;
-import com.kingcmaioa.entity.KcgSmStoreEntity;
 import com.kingcmaioa.entity.KcgStoreSoEntity;
+import com.kingcmaioa.entity.KcgSmStoreEntity;
 import com.kingcmaioa.entity.KcgSupplierEntity;
 import com.kingcmaioa.mapper.KcgCreditMemoMapper;
 import com.kingcmaioa.mapper.KcgDomesticInboundMapper;
 import com.kingcmaioa.mapper.KcgFirstMileMapper;
 import com.kingcmaioa.mapper.KcgOverseasInboundMapper;
 import com.kingcmaioa.mapper.KcgPortalMapper;
+import com.kingcmaioa.mapper.KcgSalesFlowMapper;
 import com.kingcmaioa.mapper.KcgProductMapper;
 import com.kingcmaioa.mapper.KcgPurchaseMapper;
 import com.kingcmaioa.mapper.KcgSmStoreMapper;
 import com.kingcmaioa.mapper.KcgStoreSoMapper;
 import com.kingcmaioa.mapper.KcgSupplierMapper;
 import com.kingcmaioa.service.KcgPortalService;
+import com.kingcmaioa.service.KcgDataScopeService;
+import com.kingcmaioa.model.kcgportal.KcgSalesFlowQuery;
+import com.kingcmaioa.permission.entity.UserEntity;
+import com.kingcmaioa.permission.service.UserService;
+import com.kingcmaioa.util.UserProvider;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -57,6 +63,9 @@ public class KcgPortalServiceImpl implements KcgPortalService {
     private final KcgStoreSoMapper storeSoMapper;
     private final KcgCreditMemoMapper creditMemoMapper;
     private final KcgPortalMapper portalMapper;
+    private final KcgSalesFlowMapper salesFlowMapper;
+    private final KcgDataScopeService dataScopeService;
+    private final UserService userService;
 
     @Override
     public Map<String, Object> overview(Long startMs, Long endMs, String view) {
@@ -79,6 +88,167 @@ public class KcgPortalServiceImpl implements KcgPortalService {
         result.put("todos", buildTodos(counts));
         result.put("recentDocs", buildRecentDocs(start, endExclusive));
         return result;
+    }
+
+    @Override
+    public Map<String, Object> salesFlow(KcgSalesFlowQuery request) {
+        KcgSalesFlowQuery filter = request == null ? new KcgSalesFlowQuery() : request;
+        Date[] range = resolveRange(filter.getStart(), filter.getEnd());
+        int currentPage = Math.max(1, filter.getCurrentPage() == null ? 1 : filter.getCurrentPage());
+        int pageSize = Math.max(1, Math.min(100, filter.getPageSize() == null ? 20 : filter.getPageSize()));
+        String tenantId = currentTenantId();
+        if (tenantId == null || tenantId.trim().isEmpty()) {
+            log.warn("[KcgPortal] sales flow skipped because tenant context is unavailable");
+            return emptySalesFlow(currentPage, pageSize);
+        }
+        Map<String, Object> query = new LinkedHashMap<>();
+        query.put("startDate", range[0]);
+        query.put("endExclusive", range[1]);
+        query.put("keyword", trimToNull(filter.getKeyword()));
+        query.put("salesId", trimToNull(filter.getSalesId()));
+        query.put("storeId", trimToNull(filter.getStoreId()));
+        query.put("invoiceStatus", allowed(filter.getInvoiceStatus(),
+                "not_invoiced", "partial", "invoiced"));
+        query.put("paymentStatus", allowed(filter.getPaymentStatus(),
+                "open", "not_due", "pending_clear", "cleared"));
+        query.put("pageSize", pageSize);
+        query.put("offset", (long) (currentPage - 1) * pageSize);
+
+        List<String> scopeStoreIds = visibleStoreIds(tenantId);
+        String requestedStoreId = (String) query.get("storeId");
+        if (requestedStoreId != null && scopeStoreIds != null
+                && !scopeStoreIds.contains(requestedStoreId)) {
+            return emptySalesFlow(currentPage, pageSize);
+        }
+
+        Map<String, Object> summary = salesFlowMapper.summary(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> currencies = salesFlowMapper.byCurrency(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> units = salesFlowMapper.byUnit(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> products = salesFlowMapper.byProduct(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> sellers = salesFlowMapper.bySales(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> stores = salesFlowMapper.byStore(query, scopeStoreIds, tenantId);
+        long total = salesFlowMapper.count(query, scopeStoreIds, tenantId);
+        List<Map<String, Object>> rows = salesFlowMapper.rows(query, scopeStoreIds, tenantId);
+        Map<String, String> salesNameCache = new HashMap<>();
+        for (Map<String, Object> row : rows) {
+            resolveFlowSalesName(row, salesNameCache);
+        }
+        for (Map<String, Object> row : sellers) {
+            resolveFlowSalesName(row, salesNameCache);
+        }
+
+        Map<String, Object> pagination = new LinkedHashMap<>();
+        pagination.put("currentPage", currentPage);
+        pagination.put("pageSize", pageSize);
+        pagination.put("total", total);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("start", range[0].getTime());
+        result.put("end", range[1].getTime() - 1);
+        result.put("summary", summary == null ? new LinkedHashMap<>() : summary);
+        result.put("currencies", currencies == null ? Collections.emptyList() : currencies);
+        result.put("units", units == null ? Collections.emptyList() : units);
+        result.put("products", products == null ? Collections.emptyList() : products);
+        result.put("sellers", sellers == null ? Collections.emptyList() : sellers);
+        result.put("stores", stores == null ? Collections.emptyList() : stores);
+        result.put("list", rows == null ? Collections.emptyList() : rows);
+        result.put("pagination", pagination);
+        return result;
+    }
+
+    private List<String> visibleStoreIds(String tenantId) {
+        List<String> visibleOwners = dataScopeService.visibleOwnerIds();
+        if (visibleOwners == null) {
+            return null;
+        }
+        if (visibleOwners.isEmpty()) {
+            return Collections.singletonList("__none__");
+        }
+        QueryWrapper<KcgSmStoreEntity> qw = new QueryWrapper<>();
+        qw.select("f_id");
+        qw.eq("f_tenant_id", tenantId);
+        qw.and(w -> w.isNull("disabledMark").or().eq("disabledMark", 0));
+        qw.in("f_creator_user_id", visibleOwners);
+        List<KcgSmStoreEntity> stores = storeMapper.selectList(qw);
+        List<String> ids = new ArrayList<>();
+        if (stores != null) {
+            for (KcgSmStoreEntity store : stores) {
+                if (store != null && store.getId() != null && !store.getId().trim().isEmpty()) {
+                    ids.add(store.getId());
+                }
+            }
+        }
+        return ids.isEmpty() ? Collections.singletonList("__none__") : ids;
+    }
+
+    private Map<String, Object> emptySalesFlow(int currentPage, int pageSize) {
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("productCount", 0);
+        summary.put("storeCount", 0);
+        summary.put("orderCount", 0);
+        summary.put("lineCount", 0);
+        Map<String, Object> pagination = new LinkedHashMap<>();
+        pagination.put("currentPage", currentPage);
+        pagination.put("pageSize", pageSize);
+        pagination.put("total", 0);
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("summary", summary);
+        result.put("currencies", Collections.emptyList());
+        result.put("units", Collections.emptyList());
+        result.put("products", Collections.emptyList());
+        result.put("sellers", Collections.emptyList());
+        result.put("stores", Collections.emptyList());
+        result.put("list", Collections.emptyList());
+        result.put("pagination", pagination);
+        return result;
+    }
+
+    private String currentTenantId() {
+        try {
+            return UserProvider.getUser() == null ? null : UserProvider.getUser().getTenantId();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String trimToNull(String value) {
+        return value == null || value.trim().isEmpty() ? null : value.trim();
+    }
+
+    private String allowed(String value, String... values) {
+        String text = trimToNull(value);
+        if (text == null) return null;
+        for (String candidate : values) {
+            if (candidate.equals(text)) return text;
+        }
+        return null;
+    }
+
+    private void resolveFlowSalesName(Map<String, Object> row, Map<String, String> cache) {
+        if (row == null) return;
+        Object idValue = row.get("salesId") == null ? row.get("id") : row.get("salesId");
+        if (idValue == null) return;
+        String id = String.valueOf(idValue);
+        Object nameValue = row.get("salesName") == null ? row.get("name") : row.get("salesName");
+        String name = nameValue == null ? "" : String.valueOf(nameValue).trim();
+        if (name.isEmpty() || name.equals(id)) {
+            if (!cache.containsKey(id)) {
+                String resolved = id;
+                try {
+                    UserEntity user = userService.getInfo(id);
+                    if (user != null && user.getRealName() != null && !user.getRealName().trim().isEmpty()) {
+                        resolved = user.getRealName().trim();
+                    }
+                } catch (Exception ignore) {
+                    // Retain the original owner identifier if the account is no longer available.
+                }
+                cache.put(id, resolved);
+            }
+            if (row.containsKey("salesId") || row.containsKey("salesName")) {
+                row.put("salesName", cache.get(id));
+            } else {
+                row.put("name", cache.get(id));
+            }
+        }
     }
 
     private Date[] resolveRange(Long startMs, Long endMs) {

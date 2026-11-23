@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { create, getInfo, update } from '#/api/kcg/customerCenter';
 import VxSelect from './VxSelect.vue';
@@ -11,10 +12,10 @@ import {
   BIZ_REGION_OPTIONS,
   BUSINESS_TYPE_OPTIONS,
   COOP_YEARS_OPTIONS,
+  CREDIT_PER_STORE_USD,
   CUSTOMER_SOURCE_OPTIONS,
   CUSTOMER_STATUS_OPTIONS,
   EMPLOYEE_OPTIONS,
-  FORM_TAB_HINTS,
   FORM_TABS,
   KCG_DICT_CODES,
   OWNER_TYPE_OPTIONS,
@@ -36,6 +37,7 @@ function onPopupOpenChange(open: boolean) {
   emit('openChange', open);
 }
 const { createMessage } = useMessage();
+const { t } = useI18n();
 const isEdit = ref(false);
 const formRef = ref();
 const activeTab = ref('profile');
@@ -150,7 +152,31 @@ const rules: Recordable = {
   // 客户资料和所属公司均可后续补充
 };
 
-const title = computed(() => (isEdit.value ? '编辑客户' : '新增客户'));
+const title = computed(() =>
+  t(isEdit.value ? 'kcg.customerCenter.form.titleEdit' : 'kcg.customerCenter.form.titleCreate'),
+);
+const formTabs = computed(() =>
+  FORM_TABS.map((tab) => ({
+    ...tab,
+    label: t(`kcg.customerCenter.form.tabs.${tab.key}`),
+  })),
+);
+function formHint(key: string) {
+  const hintKeys: Record<string, string> = {
+    business: 'kcg.customerCenter.form.hints.business',
+    ap: 'kcg.customerCenter.form.hints.ap',
+    bank: 'kcg.customerCenter.form.hints.bank',
+    tax: 'kcg.customerCenter.form.hints.tax',
+  };
+  return hintKeys[key] ? t(hintKeys[key]) : '';
+}
+
+/** 授信按门店数：$5,000 × 关联门店（至少按 1 家估算） */
+const storeCountForCredit = computed(() => Math.max(tableStore.value?.length || 0, 1));
+const suggestedCredit = computed(() => storeCountForCredit.value * CREDIT_PER_STORE_USD);
+function applySuggestedCredit() {
+  form.applyCreditLimit = suggestedCredit.value;
+}
 
 function toJson(list: any[]) {
   return list?.length ? JSON.stringify(list) : undefined;
@@ -230,6 +256,10 @@ function assignAttach(info: Recordable) {
 const [registerPopup, { closePopup, changeLoading, changeOkLoading }] = usePopupInner(async (data) => {
   resetForm();
   isEdit.value = !!data?.id;
+  const openTab = String(data?.tab || '').trim();
+  if (openTab && FORM_TABS.some((t) => t.key === openTab)) {
+    activeTab.value = openTab;
+  }
   if (!data?.id) return;
   loadingDetail.value = true;
   try {
@@ -249,6 +279,10 @@ const [registerPopup, { closePopup, changeLoading, changeOkLoading }] = usePopup
     // 保留已有门店子表，避免编辑保存时被后端清空；表单内不再编辑门店
     tableStore.value = Array.isArray(info.tableStore) ? info.tableStore : [];
     assignAttach(info);
+    // 载入后若未填额度，按门店数自动建议 $5,000/店
+    if (form.applyCreditLimit == null || form.applyCreditLimit === '') {
+      form.applyCreditLimit = suggestedCredit.value;
+    }
   } finally {
     loadingDetail.value = false;
   }
@@ -279,13 +313,13 @@ async function handleSubmit() {
   try {
     await formRef.value?.validate();
   } catch {
-    createMessage.warning('请完善必填项');
+    createMessage.warning(t('kcg.customerCenter.form.messages.completeRequired'));
     return;
   }
 
   // 客户名称：法律名称或 DBA 至少填一个（手填公司主体，不关联客户公司/门店）
   if (!form.legalName && !form.dbaName) {
-    createMessage.warning('请填写客户名称');
+    createMessage.warning(t('kcg.customerCenter.form.messages.customerNameRequired'));
     activeTab.value = 'profile';
     return;
   }
@@ -322,15 +356,15 @@ async function handleSubmit() {
   try {
     if (isEdit.value && form.id) {
       await update(payload);
-      createMessage.success('保存成功');
+      createMessage.success(t('kcg.customerCenter.form.messages.saveSuccess'));
     } else {
       await create(payload);
-      createMessage.success('创建成功');
+      createMessage.success(t('kcg.customerCenter.form.messages.createSuccess'));
     }
     closePopup();
     emit('reload');
   } catch (e: any) {
-    createMessage.error(e?.message || '保存失败');
+    createMessage.error(e?.message || t('kcg.customerCenter.form.messages.saveFailed'));
   } finally {
     changeOkLoading(false);
     changeLoading(false);
@@ -350,16 +384,16 @@ onMounted(() => {
     @open-change="onPopupOpenChange"
     :title="title"
     show-ok-btn
-    ok-text="保存"
+    :ok-text="t('kcg.customerCenter.form.save')"
     destroy-on-close
     @ok="handleSubmit"
   >
     <div class="vx-form-shell">
       <div class="vx-form-body">
         <aside class="vx-form-nav">
-          <div class="vx-nav-title">表单分区</div>
+          <div class="vx-nav-title">{{ t('kcg.customerCenter.form.navTitle') }}</div>
           <button
-            v-for="(tab, idx) in FORM_TABS"
+            v-for="(tab, idx) in formTabs"
             :key="tab.key"
             type="button"
             class="vx-nav-item"
@@ -372,50 +406,49 @@ onMounted(() => {
         </aside>
 
         <div class="vx-form-panel" v-loading="loadingDetail">
-          <a-form ref="formRef" :model="form" :rules="rules" layout="horizontal" class="vx-form" :colon="false" :label-col="{ style: { width: '152px' } }">
+          <a-form ref="formRef" :model="form" :rules="rules" layout="horizontal" class="vx-form" :colon="false" :label-col="{ style: { width: '190px' } }">
             <!-- 客户资料：录入客户只需这一页 -->
             <div v-show="activeTab === 'profile'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>客户资料</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.profile }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.profile') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="客户名称" name="legalName">
-                    <a-input v-model:value="form.legalName" placeholder="公司/客户名称" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.customerName')" name="legalName">
+                    <a-input v-model:value="form.legalName" :placeholder="t('kcg.customerCenter.form.placeholders.customerName')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="经营名称(DBA)" name="dbaName">
-                    <a-input v-model:value="form.dbaName" placeholder="对外经营名称，可不填" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.dbaName')" name="dbaName">
+                    <a-input v-model:value="form.dbaName" :placeholder="t('kcg.customerCenter.form.placeholders.dbaName')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="联系电话" name="companyPhone">
-                    <a-input v-model:value="form.companyPhone" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.phone')" name="companyPhone">
+                    <a-input v-model:value="form.companyPhone" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="联系邮箱" name="companyEmail">
-                    <a-input v-model:value="form.companyEmail" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.email')" name="companyEmail">
+                    <a-input v-model:value="form.companyEmail" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="客户来源" name="customerSource">
-                    <VxSelect v-model="form.customerSource" :options="customerSourceOptions" placeholder="请选择" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.source')" name="customerSource">
+                    <VxSelect v-model="form.customerSource" :options="customerSourceOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="所属区域" name="bizRegion">
-                    <VxSelect v-model="form.bizRegion" :options="bizRegionOptions" placeholder="请选择" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.region')" name="bizRegion">
+                    <VxSelect v-model="form.bizRegion" :options="bizRegionOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="负责销售" name="salesOwner">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.salesOwner')" name="salesOwner">
                     <kingcmaioa-user-select
                       v-model:value="form.salesOwner"
-                      placeholder="请选择负责销售"
+                      :placeholder="t('kcg.customerCenter.form.placeholders.salesOwner')"
                       allow-clear
                       @change="onSalesChange"
                       @label-change="onSalesLabelChange"
@@ -423,33 +456,33 @@ onMounted(() => {
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="客户状态" name="customerStatus">
-                    <VxSelect v-model="form.customerStatus" :options="customerStatusOptions" placeholder="不选则按填写内容自动判定" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.status')" name="customerStatus">
+                    <VxSelect v-model="form.customerStatus" :options="customerStatusOptions" :placeholder="t('kcg.customerCenter.form.placeholders.statusAuto')" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="24">
-                  <a-form-item label="注册地址">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.registeredAddress')">
                     <a-input v-model:value="form.regStreet" placeholder="Street" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
-                  <a-form-item label="城市" :label-col="{ style: { width: '60px' } }">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.city')" :label-col="{ style: { width: '60px' } }">
                     <a-input v-model:value="form.regCity" placeholder="City" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
-                  <a-form-item label="州" :label-col="{ style: { width: '40px' } }">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.state')" :label-col="{ style: { width: '40px' } }">
                     <VxSelect v-model="form.regStateAddr" :options="usStateOptions" placeholder="State" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="8">
-                  <a-form-item label="邮编" :label-col="{ style: { width: '60px' } }">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.zip')" :label-col="{ style: { width: '60px' } }">
                     <a-input v-model:value="form.regZip" placeholder="ZIP" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="24">
-                  <a-form-item label="备注">
-                    <a-textarea v-model:value="form.creditRemark" :rows="2" :maxlength="500" show-count placeholder="可选，记录客户相关说明" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.notes')">
+                    <a-textarea v-model:value="form.creditRemark" :rows="2" :maxlength="500" show-count :placeholder="t('kcg.customerCenter.form.placeholders.notes')" />
                   </a-form-item>
                 </a-col>
               </a-row>
@@ -459,35 +492,34 @@ onMounted(() => {
             <div v-show="activeTab === 'apply'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>申请信息</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.apply }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.apply') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="申请编号">
-                    <a-input :value="form.applyNo || '系统自动生成'" disabled />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.applicationNo')">
+                    <a-input :value="form.applyNo || t('kcg.customerCenter.form.placeholders.applicationNoAuto')" disabled />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="申请日期" name="applyDate">
-                    <VxDatePicker v-model="form.applyDate" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.applicationDate')" name="applyDate">
+                    <VxDatePicker v-model="form.applyDate" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="客户来源" name="customerSource">
-                    <VxSelect v-model="form.customerSource" :options="customerSourceOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.source')" name="customerSource">
+                    <VxSelect v-model="form.customerSource" :options="customerSourceOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="所属区域" name="bizRegion">
-                    <VxSelect v-model="form.bizRegion" :options="bizRegionOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.region')" name="bizRegion">
+                    <VxSelect v-model="form.bizRegion" :options="bizRegionOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="负责销售" name="salesOwner">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.salesOwner')" name="salesOwner">
                     <kingcmaioa-user-select
                       v-model:value="form.salesOwner"
-                      placeholder="请选择负责销售"
+                      :placeholder="t('kcg.customerCenter.form.placeholders.salesOwner')"
                       allow-clear
                       @change="onSalesChange"
                       @label-change="onSalesLabelChange"
@@ -495,8 +527,8 @@ onMounted(() => {
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="客户状态" name="customerStatus">
-                    <VxSelect v-model="form.customerStatus" :options="customerStatusOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.status')" name="customerStatus">
+                    <VxSelect v-model="form.customerStatus" :options="customerStatusOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
               </a-row>
@@ -506,85 +538,85 @@ onMounted(() => {
             <div v-show="activeTab === 'business'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>企业与地址信息</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.business }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.business') }}</span>
+                <span class="vx-panel-hint">{{ formHint('business') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="法律公司名称" name="legalName">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.legalName')" name="legalName">
                     <a-input v-model:value="form.legalName" placeholder="Legal Business Name" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="DBA经营名称" name="dbaName">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.dbaName')" name="dbaName">
                     <a-input v-model:value="form.dbaName" placeholder="DBA Name" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
                   <a-form-item label="Federal Tax ID / EIN" name="federalTaxId">
-                    <a-input v-model:value="form.federalTaxId" placeholder="请输入EIN" />
+                    <a-input v-model:value="form.federalTaxId" :placeholder="t('kcg.customerCenter.form.placeholders.ein')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="企业类型" name="businessType">
-                    <VxSelect v-model="form.businessType" :options="businessTypeOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.businessType')" name="businessType">
+                    <VxSelect v-model="form.businessType" :options="businessTypeOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="所有权类型" name="ownershipType">
-                    <VxSelect v-model="form.ownershipType" :options="ownershipTypeOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.ownershipType')" name="ownershipType">
+                    <VxSelect v-model="form.ownershipType" :options="ownershipTypeOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="注册州" name="regState">
-                    <VxSelect v-model="form.regState" :options="usStateOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.registeredState')" name="regState">
+                    <VxSelect v-model="form.regState" :options="usStateOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="成立日期" name="foundDate">
-                    <VxDatePicker v-model="form.foundDate" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.foundDate')" name="foundDate">
+                    <VxDatePicker v-model="form.foundDate" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="公司电话" name="companyPhone">
-                    <a-input v-model:value="form.companyPhone" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.companyPhone')" name="companyPhone">
+                    <a-input v-model:value="form.companyPhone" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="传真" name="fax">
-                    <a-input v-model:value="form.fax" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.fax')" name="fax">
+                    <a-input v-model:value="form.fax" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="公司邮箱" name="companyEmail">
-                    <a-input v-model:value="form.companyEmail" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.companyEmail')" name="companyEmail">
+                    <a-input v-model:value="form.companyEmail" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="经营年限" name="yearsInBusiness">
-                    <VxSelect v-model="form.yearsInBusiness" :options="yearsOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.yearsInBusiness')" name="yearsInBusiness">
+                    <VxSelect v-model="form.yearsInBusiness" :options="yearsOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="员工人数" name="employeeCount">
-                    <VxSelect v-model="form.employeeCount" :options="employeeOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.employeeCount')" name="employeeCount">
+                    <VxSelect v-model="form.employeeCount" :options="employeeOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="经营场所为租赁">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.leasedPremises')">
                     <a-checkbox :checked="Number(form.leasedPremises) === 1" @change="(e: any) => (form.leasedPremises = e.target.checked ? 1 : 0)">
-                      是
+                      {{ t('kcg.customerCenter.form.fields.yes') }}
                     </a-checkbox>
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="月租金" name="monthlyRent">
-                    <a-input-number v-model:value="form.monthlyRent" :min="0" :precision="2" style="width: 100%" addon-before="$" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.monthlyRent')" name="monthlyRent">
+                    <a-input-number v-model:value="form.monthlyRent" :min="0" :precision="2" style="width: 100%" addon-before="$" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
               </a-row>
 
-              <div class="vx-sub-title">注册地址 Registered Address</div>
+              <div class="vx-sub-title">{{ t('kcg.customerCenter.form.sections.registeredAddress') }}</div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
                   <a-form-item label="Street" name="regStreet">
@@ -609,13 +641,13 @@ onMounted(() => {
               </a-row>
 
               <div class="vx-sub-title">
-                收货地址 Shipping Address
+                {{ t('kcg.customerCenter.form.sections.shippingAddress') }}
                 <a-checkbox
                   class="vx-inline-check"
                   :checked="Number(form.shipSameAsReg) === 1"
                   @change="(e: any) => (form.shipSameAsReg = e.target.checked ? 1 : 0)"
                 >
-                  与注册地址一致
+                  {{ t('kcg.customerCenter.form.fields.sameAsRegistered') }}
                 </a-checkbox>
               </div>
               <a-row :gutter="[16, 0]">
@@ -646,43 +678,43 @@ onMounted(() => {
             <div v-show="activeTab === 'ap'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>财务联系人 Accounts Payable</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.ap }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.ap') }}</span>
+                <span class="vx-panel-hint">{{ formHint('ap') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="AP联系人姓名" name="apName">
-                    <a-input v-model:value="form.apName" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.apName')" name="apName">
+                    <a-input v-model:value="form.apName" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="部门/职位" name="apTitle">
-                    <a-input v-model:value="form.apTitle" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.departmentTitle')" name="apTitle">
+                    <a-input v-model:value="form.apTitle" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="电话" name="apPhone">
-                    <a-input v-model:value="form.apPhone" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.phone')" name="apPhone">
+                    <a-input v-model:value="form.apPhone" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="传真" name="apFax">
-                    <a-input v-model:value="form.apFax" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.fax')" name="apFax">
+                    <a-input v-model:value="form.apFax" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="邮箱" name="apEmail">
-                    <a-input v-model:value="form.apEmail" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.email')" name="apEmail">
+                    <a-input v-model:value="form.apEmail" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="Invoice接收方式" name="invoiceRecvMethod">
-                    <VxSelect v-model="form.invoiceRecvMethod" :options="invoiceRecvOptions" placeholder="请选择" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.invoiceMethod')" name="invoiceRecvMethod">
+                    <VxSelect v-model="form.invoiceRecvMethod" :options="invoiceRecvOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="Statement接收方式" name="statementRecvMethod">
-                    <VxSelect v-model="form.statementRecvMethod" :options="statementRecvOptions" placeholder="请选择" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.statementMethod')" name="statementRecvMethod">
+                    <VxSelect v-model="form.statementRecvMethod" :options="statementRecvOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </a-form-item>
                 </a-col>
               </a-row>
@@ -692,112 +724,111 @@ onMounted(() => {
             <div v-show="activeTab === 'owner'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>负责人信息</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.owner }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.owners') }}</span>
               </div>
               <a-table :data-source="tableOwner" :pagination="false" size="small" :row-key="(_r: any, i: number) => `o-${i}`">
-                <a-table-column title="类型" width="120">
+                <a-table-column :title="t('kcg.customerCenter.form.fields.type')" width="120">
                   <template #default="{ record }">
-                    <VxSelect v-model="record.ownerType" :options="ownerTypeOptions" placeholder="类型" />
+                    <VxSelect v-model="record.ownerType" :options="ownerTypeOptions" :placeholder="t('kcg.customerCenter.form.placeholders.ownerType')" />
                   </template>
                 </a-table-column>
-                <a-table-column title="姓名" width="120">
-                  <template #default="{ record }"><a-input v-model:value="record.name" placeholder="姓名" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.name')" width="120">
+                  <template #default="{ record }"><a-input v-model:value="record.name" :placeholder="t('kcg.customerCenter.form.placeholders.name')" /></template>
                 </a-table-column>
-                <a-table-column title="职位" width="120">
-                  <template #default="{ record }"><a-input v-model:value="record.title" placeholder="职位" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.position')" width="120">
+                  <template #default="{ record }"><a-input v-model:value="record.title" :placeholder="t('kcg.customerCenter.form.placeholders.position')" /></template>
                 </a-table-column>
-                <a-table-column title="电话" width="130">
-                  <template #default="{ record }"><a-input v-model:value="record.phone" placeholder="电话" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.phone')" width="130">
+                  <template #default="{ record }"><a-input v-model:value="record.phone" :placeholder="t('kcg.customerCenter.form.placeholders.phone')" /></template>
                 </a-table-column>
-                <a-table-column title="邮箱" width="160">
-                  <template #default="{ record }"><a-input v-model:value="record.email" placeholder="邮箱" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.email')" width="160">
+                  <template #default="{ record }"><a-input v-model:value="record.email" :placeholder="t('kcg.customerCenter.form.placeholders.email')" /></template>
                 </a-table-column>
-                <a-table-column title="地址">
-                  <template #default="{ record }"><a-input v-model:value="record.address" placeholder="地址" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.address')">
+                  <template #default="{ record }"><a-input v-model:value="record.address" :placeholder="t('kcg.customerCenter.form.placeholders.address')" /></template>
                 </a-table-column>
-                <a-table-column title="操作" width="70" fixed="right">
+                <a-table-column :title="t('kcg.customerCenter.form.fields.actions')" width="70" fixed="right">
                   <template #default="{ index }">
-                    <a class="vx-link danger" @click="removeOwner(index)">删除</a>
+                    <a class="vx-link danger" @click="removeOwner(index)">{{ t('kcg.customerCenter.form.actions.delete') }}</a>
                   </template>
                 </a-table-column>
               </a-table>
-              <a class="vx-add-row" @click="addOwner">+ 添加负责人</a>
+              <a class="vx-add-row" @click="addOwner">{{ t('kcg.customerCenter.form.actions.addOwner') }}</a>
 
               <div class="vx-panel-head" style="margin-top: 20px">
                 <span class="vx-panel-bar" />
-                <span>贸易参考</span>
+                <span>{{ t('kcg.customerCenter.form.sections.tradeReferences') }}</span>
               </div>
               <a-table :data-source="tableTradeRef" :pagination="false" size="small" :row-key="(_r: any, i: number) => i">
-                <a-table-column title="公司名称" width="180">
-                  <template #default="{ record }"><a-input v-model:value="record.companyName" placeholder="公司名称" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.companyName')" width="180">
+                  <template #default="{ record }"><a-input v-model:value="record.companyName" :placeholder="t('kcg.customerCenter.form.placeholders.companyName')" /></template>
                 </a-table-column>
-                <a-table-column title="联系人" width="120">
-                  <template #default="{ record }"><a-input v-model:value="record.contactName" placeholder="联系人" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.contactName')" width="120">
+                  <template #default="{ record }"><a-input v-model:value="record.contactName" :placeholder="t('kcg.customerCenter.form.placeholders.contactName')" /></template>
                 </a-table-column>
-                <a-table-column title="电话" width="130">
-                  <template #default="{ record }"><a-input v-model:value="record.phone" placeholder="电话" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.phone')" width="130">
+                  <template #default="{ record }"><a-input v-model:value="record.phone" :placeholder="t('kcg.customerCenter.form.placeholders.phone')" /></template>
                 </a-table-column>
-                <a-table-column title="邮箱" width="160">
-                  <template #default="{ record }"><a-input v-model:value="record.email" placeholder="邮箱" /></template>
+                <a-table-column :title="t('kcg.customerCenter.form.fields.email')" width="160">
+                  <template #default="{ record }"><a-input v-model:value="record.email" :placeholder="t('kcg.customerCenter.form.placeholders.email')" /></template>
                 </a-table-column>
-                <a-table-column title="合作年限" width="140">
+                <a-table-column :title="t('kcg.customerCenter.form.fields.cooperationYears')" width="140">
                   <template #default="{ record }">
-                    <VxSelect v-model="record.coopYears" :options="coopYearsOptions" placeholder="请选择" allow-clear />
+                    <VxSelect v-model="record.coopYears" :options="coopYearsOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </template>
                 </a-table-column>
-                <a-table-column title="操作" width="70" fixed="right">
+                <a-table-column :title="t('kcg.customerCenter.form.fields.actions')" width="70" fixed="right">
                   <template #default="{ index }">
-                    <a class="vx-link danger" @click="removeTradeRef(index)">删除</a>
+                    <a class="vx-link danger" @click="removeTradeRef(index)">{{ t('kcg.customerCenter.form.actions.delete') }}</a>
                   </template>
                 </a-table-column>
               </a-table>
-              <a class="vx-add-row" @click="addTradeRef">+ 添加贸易参考</a>
+              <a class="vx-add-row" @click="addTradeRef">{{ t('kcg.customerCenter.form.actions.addTradeReference') }}</a>
             </div>
 
             <!-- 银行与信用 -->
             <div v-show="activeTab === 'bank'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>银行信息</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.bank }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.bank') }}</span>
+                <span class="vx-panel-hint">{{ formHint('bank') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="银行名称" name="bankName">
-                    <a-input v-model:value="form.bankName" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.bankName')" name="bankName">
+                    <a-input v-model:value="form.bankName" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="分行名称" name="bankBranch">
-                    <a-input v-model:value="form.bankBranch" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.bankBranch')" name="bankBranch">
+                    <a-input v-model:value="form.bankBranch" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="银行联系人" name="bankContact">
-                    <a-input v-model:value="form.bankContact" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.bankContact')" name="bankContact">
+                    <a-input v-model:value="form.bankContact" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="银行电话" name="bankPhone">
-                    <a-input v-model:value="form.bankPhone" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.bankPhone')" name="bankPhone">
+                    <a-input v-model:value="form.bankPhone" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="账户类型" name="accountType">
-                    <VxSelect v-model="form.accountType" :options="accountTypeOptions" placeholder="请选择" allow-clear />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.accountType')" name="accountType">
+                    <VxSelect v-model="form.accountType" :options="accountTypeOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" allow-clear />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="银行账号" name="bankAccountNo">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.bankAccount')" name="bankAccountNo">
                     <a-input
                       v-model:value="form.bankAccountNo"
                       :type="showBankNo ? 'text' : 'password'"
-                      placeholder="敏感信息，仅财务可见"
+                      :placeholder="t('kcg.customerCenter.form.placeholders.sensitiveBank')"
                       autocomplete="new-password"
                     >
                       <template #suffix>
-                        <a class="vx-link" @click="showBankNo = !showBankNo">{{ showBankNo ? '隐藏' : '显示' }}</a>
+                        <a class="vx-link" @click="showBankNo = !showBankNo">{{ t(showBankNo ? 'kcg.customerCenter.form.actions.hide' : 'kcg.customerCenter.form.actions.show') }}</a>
                       </template>
                     </a-input>
                   </a-form-item>
@@ -806,36 +837,42 @@ onMounted(() => {
 
               <div class="vx-panel-head" style="margin-top: 12px">
                 <span class="vx-panel-bar" />
-                <span>信用申请</span>
+                <span>{{ t('kcg.customerCenter.form.sections.credit') }}</span>
+                <span class="vx-panel-hint">{{ formHint('credit') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="24">
-                  <a-form-item label="结算方式" name="settleMethod">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.settlementMethod')" name="settleMethod">
                     <a-radio-group v-model:value="form.settleMethod">
                       <a-radio v-for="o in settleMethodOptions" :key="o.value" :value="o.value">{{ o.label }}</a-radio>
                     </a-radio-group>
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="申请信用额度" name="applyCreditLimit">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.creditLimit')" name="applyCreditLimit">
                     <a-input-number v-model:value="form.applyCreditLimit" :min="0" :precision="2" style="width: 100%" addon-before="$" />
+                    <div class="vx-credit-tip">
+                      {{ t('kcg.customerCenter.form.fields.suggestedCredit', { amount: suggestedCredit.toLocaleString() }) }}
+                      ({{ t('kcg.customerCenter.form.fields.storeCount', { count: storeCountForCredit }) }})
+                      <a class="vx-link" @click="applySuggestedCredit">{{ t('kcg.customerCenter.form.actions.fillSuggestedCredit') }}</a>
+                    </div>
                   </a-form-item>
                 </a-col>
                 <a-col :span="24">
-                  <a-form-item label="申请账期" name="applyPaymentTerm">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.paymentTerm')" name="applyPaymentTerm">
                     <a-radio-group v-model:value="form.applyPaymentTerm">
                       <a-radio v-for="o in paymentTermOptions" :key="o.value" :value="o.value">{{ o.label }}</a-radio>
                     </a-radio-group>
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="预计月采购额" name="estMonthlyPurchase">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.estimatedMonthlyPurchase')" name="estMonthlyPurchase">
                     <a-input-number v-model:value="form.estMonthlyPurchase" :min="0" :precision="2" style="width: 100%" addon-before="$" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="24">
-                  <a-form-item label="信用申请备注" name="creditRemark">
-                    <a-textarea v-model:value="form.creditRemark" :rows="3" :maxlength="500" show-count placeholder="请输入备注" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.creditNotes')" name="creditRemark">
+                    <a-textarea v-model:value="form.creditRemark" :rows="3" :maxlength="500" show-count :placeholder="t('kcg.customerCenter.form.placeholders.creditRemark')" />
                   </a-form-item>
                 </a-col>
               </a-row>
@@ -845,78 +882,78 @@ onMounted(() => {
             <div v-show="activeTab === 'tax'" class="vx-panel-block">
               <div class="vx-panel-head">
                 <span class="vx-panel-bar" />
-                <span>税务信息</span>
-                <span class="vx-panel-hint">{{ FORM_TAB_HINTS.tax }}</span>
+                <span>{{ t('kcg.customerCenter.form.sections.tax') }}</span>
+                <span class="vx-panel-hint">{{ formHint('tax') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="是否免税" name="taxExempt">
-                    <VxSelect v-model="form.taxExempt" :options="taxExemptOptions" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.taxExempt')" name="taxExempt">
+                    <VxSelect v-model="form.taxExempt" :options="taxExemptOptions" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="Resale Certificate编号" name="resaleCertNo">
-                    <a-input v-model:value="form.resaleCertNo" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.resaleCertificate')" name="resaleCertNo">
+                    <a-input v-model:value="form.resaleCertNo" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="生效日期" name="taxEffectiveDate">
-                    <VxDatePicker v-model="form.taxEffectiveDate" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.effectiveDate')" name="taxEffectiveDate">
+                    <VxDatePicker v-model="form.taxEffectiveDate" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="失效日期" name="taxExpireDate">
-                    <VxDatePicker v-model="form.taxExpireDate" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.expirationDate')" name="taxExpireDate">
+                    <VxDatePicker v-model="form.taxExpireDate" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
               </a-row>
 
               <div class="vx-panel-head" style="margin-top: 12px">
                 <span class="vx-panel-bar" />
-                <span>授权信息</span>
+                <span>{{ t('kcg.customerCenter.form.sections.authorization') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="授权代表姓名" name="authRepName">
-                    <a-input v-model:value="form.authRepName" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.authorizedRep')" name="authRepName">
+                    <a-input v-model:value="form.authRepName" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="职位" name="authRepTitle">
-                    <a-input v-model:value="form.authRepTitle" placeholder="请输入" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.position')" name="authRepTitle">
+                    <a-input v-model:value="form.authRepTitle" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="电子签名" class="vx-contract-attach">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.signature')" class="vx-contract-attach">
                     <kingcmaioa-upload-file
                       v-model:value="eSignatureList"
                       show-type="dragger"
                       :limit="1"
                       accept="image/*,.pdf"
-                      tip-text="拖拽或点击上传电子签名"
+                      :tip-text="t('kcg.customerCenter.form.uploadSignature')"
                     />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="签署日期" name="signDate">
-                    <VxDatePicker v-model="form.signDate" placeholder="请选择" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.signDate')" name="signDate">
+                    <VxDatePicker v-model="form.signDate" :placeholder="t('kcg.customerCenter.form.placeholders.select')" />
                   </a-form-item>
                 </a-col>
               </a-row>
 
               <div class="vx-panel-head" style="margin-top: 12px">
                 <span class="vx-panel-bar" />
-                <span>个人担保</span>
+                <span>{{ t('kcg.customerCenter.form.sections.guarantee') }}</span>
               </div>
               <a-row :gutter="[16, 0]">
                 <a-col :span="12">
-                  <a-form-item label="是否需要个人担保">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.personalGuarantee')">
                     <a-switch :checked="Number(form.needPersonalGuarantee) === 1" @change="(v: boolean) => (form.needPersonalGuarantee = v ? 1 : 0)" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="担保人姓名">
-                    <a-input v-model:value="form.guarantorName" placeholder="请输入" :disabled="!Number(form.needPersonalGuarantee)" />
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.guarantorName')">
+                    <a-input v-model:value="form.guarantorName" :placeholder="t('kcg.customerCenter.form.placeholders.enter')" :disabled="!Number(form.needPersonalGuarantee)" />
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
@@ -924,24 +961,24 @@ onMounted(() => {
                     <a-input
                       v-model:value="form.guarantorSsn"
                       :type="showSsn ? 'text' : 'password'"
-                      placeholder="敏感信息"
+                      :placeholder="t('kcg.customerCenter.form.placeholders.sensitive')"
                       :disabled="!Number(form.needPersonalGuarantee)"
                       autocomplete="new-password"
                     >
                       <template #suffix>
-                        <a class="vx-link" @click="showSsn = !showSsn">{{ showSsn ? '隐藏' : '显示' }}</a>
+                        <a class="vx-link" @click="showSsn = !showSsn">{{ t(showSsn ? 'kcg.customerCenter.form.actions.hide' : 'kcg.customerCenter.form.actions.show') }}</a>
                       </template>
                     </a-input>
                   </a-form-item>
                 </a-col>
                 <a-col :span="12">
-                  <a-form-item label="个人担保文件" class="vx-contract-attach">
+                  <a-form-item :label="t('kcg.customerCenter.form.fields.guaranteeFile')" class="vx-contract-attach">
                     <kingcmaioa-upload-file
                       v-model:value="pgDocumentList"
                       show-type="dragger"
                       :limit="3"
                       accept="image/*,.pdf"
-                      tip-text="拖拽或点击上传担保文件"
+                      :tip-text="t('kcg.customerCenter.form.uploadGuarantee')"
                       :disabled="!Number(form.needPersonalGuarantee)"
                     />
                   </a-form-item>
@@ -950,27 +987,27 @@ onMounted(() => {
 
               <div class="vx-panel-head" style="margin-top: 12px">
                 <span class="vx-panel-bar" />
-                <span>附件上传</span>
+                <span>{{ t('kcg.customerCenter.form.sections.attachments') }}</span>
               </div>
               <div class="vx-attach-grid">
                 <div class="vx-attach-card">
-                  <div class="vx-attach-label">营业执照</div>
+                  <div class="vx-attach-label">{{ t('kcg.customerCenter.form.fields.businessLicense') }}</div>
                   <kingcmaioa-upload-file
                     v-model:value="attBusinessLicense"
                     show-type="dragger"
                     :limit="3"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
                 <div class="vx-attach-card">
-                  <div class="vx-attach-label">Federal Tax ID证明</div>
+                  <div class="vx-attach-label">{{ t('kcg.customerCenter.form.fields.federalTaxProof') }}</div>
                   <kingcmaioa-upload-file
                     v-model:value="attFederalTaxId"
                     show-type="dragger"
                     :limit="3"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
                 <div class="vx-attach-card">
@@ -980,7 +1017,7 @@ onMounted(() => {
                     show-type="dragger"
                     :limit="3"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
                 <div class="vx-attach-card">
@@ -990,31 +1027,31 @@ onMounted(() => {
                     show-type="dragger"
                     :limit="3"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
                 <div class="vx-attach-card">
-                  <div class="vx-attach-label">银行证明</div>
+                  <div class="vx-attach-label">{{ t('kcg.customerCenter.form.fields.bankProof') }}</div>
                   <kingcmaioa-upload-file
                     v-model:value="attBankCert"
                     show-type="dragger"
                     :limit="3"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
                 <div class="vx-attach-card">
-                  <div class="vx-attach-label">其他附件</div>
+                  <div class="vx-attach-label">{{ t('kcg.customerCenter.form.fields.otherAttachments') }}</div>
                   <kingcmaioa-upload-file
                     v-model:value="attOther"
                     show-type="dragger"
                     :limit="5"
                     accept="image/*,.pdf"
-                    tip-text="拖拽或点击上传"
+                    :tip-text="t('kcg.customerCenter.form.upload')"
                   />
                 </div>
               </div>
-              <div class="vx-attach-tip">支持 PDF / JPG / PNG，单文件不超过 10MB；敏感附件仅授权人员可见。</div>
+              <div class="vx-attach-tip">{{ t('kcg.customerCenter.form.attachmentTip') }}</div>
             </div>
           </a-form>
         </div>
@@ -1040,7 +1077,7 @@ onMounted(() => {
   padding: 8px 10px 10px;
 }
 .vx-form-nav {
-  width: 148px;
+  width: 176px;
   flex-shrink: 0;
   background: #fff;
   border-radius: 8px;
@@ -1072,6 +1109,10 @@ onMounted(() => {
   color: #6f6b7d;
   cursor: pointer;
   margin-bottom: 4px;
+}
+.vx-nav-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .vx-nav-idx {
   display: inline-flex;
@@ -1130,6 +1171,12 @@ onMounted(() => {
   font-size: 12px;
   font-weight: 400;
   color: #a5a3ae;
+}
+.vx-credit-tip {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6f6b7d;
+  line-height: 1.45;
 }
 .vx-sub-title {
   display: flex;
@@ -1224,6 +1271,24 @@ onMounted(() => {
   }
   :deep(.file-upload-drag) {
     min-height: 110px;
+  }
+}
+@media (max-width: 900px) {
+  .vx-form-body {
+    flex-direction: column;
+  }
+  .vx-form-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-height: 150px;
+    align-self: auto;
+  }
+  .vx-nav-title {
+    grid-column: 1 / -1;
+  }
+  .vx-form-panel {
+    flex: 1;
   }
 }
 </style>

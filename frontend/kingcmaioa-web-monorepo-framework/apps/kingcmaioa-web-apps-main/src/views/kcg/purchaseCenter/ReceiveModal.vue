@@ -2,12 +2,14 @@
 import { computed, ref } from 'vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { getInfo, markReceive } from '#/api/kcg/purchaseCenter';
 
 defineOptions({ name: 'KcgPurchaseReceiveModal' });
 
 const emit = defineEmits<{ done: [result?: Recordable] }>();
 const { createMessage } = useMessage();
+const { t } = useI18n();
 const [registerModal, { openModal, closeModal, setModalProps }] = useModal();
 
 const loading = ref(false);
@@ -15,15 +17,15 @@ const poId = ref('');
 const poNo = ref('');
 const lines = ref<Recordable[]>([]);
 
-const columns = [
-  { title: '商品', dataIndex: 'productName', key: 'productName', width: 180 },
-  { title: 'SKU', dataIndex: 'skuCode', key: 'skuCode', width: 120 },
-  { title: '应收', dataIndex: 'qty', key: 'qty', width: 80 },
-  { title: '完好', key: 'intactQty', width: 100 },
-  { title: '破损', key: 'damageQty', width: 100 },
-  { title: '丢件', key: 'lostQty', width: 100 },
-  { title: '合计校验', key: 'sumCheck', width: 90 },
-];
+const columns = computed(() => [
+  { title: t('kcg.purchaseCenter.dialogs.receive.product'), dataIndex: 'productName', key: 'productName', width: 180 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.sku'), dataIndex: 'skuCode', key: 'skuCode', width: 120 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.expected'), dataIndex: 'qty', key: 'qty', width: 80 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.intact'), key: 'intactQty', width: 100 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.damaged'), key: 'damageQty', width: 100 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.lost'), key: 'lostQty', width: 100 },
+  { title: t('kcg.purchaseCenter.dialogs.receive.sumCheck'), key: 'sumCheck', width: 90 },
+]);
 
 const totals = computed(() => {
   let intact = 0;
@@ -48,7 +50,7 @@ async function openReceiveModal(row: Recordable) {
   poNo.value = String(row?.poNo || '').trim();
   lines.value = [];
   if (!poId.value) {
-    createMessage.warning('采购单ID无效');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.receive.invalidOrder'));
     return;
   }
   openModal(true);
@@ -67,7 +69,7 @@ async function openReceiveModal(row: Recordable) {
       };
     });
   } catch (e: any) {
-    createMessage.error(e?.message || '加载明细失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.dialogs.receive.loadFailed'));
   } finally {
     loading.value = false;
   }
@@ -77,7 +79,9 @@ async function onOk() {
   if (!poId.value) return;
   for (const r of lines.value) {
     if (!lineOk(r)) {
-      createMessage.warning(`「${r.productName || r.skuCode}」完好+破损+丢件须等于应收`);
+      createMessage.warning(t('kcg.purchaseCenter.dialogs.receive.quantityMismatch', {
+        product: r.productName || r.skuCode,
+      }));
       return;
     }
   }
@@ -93,14 +97,16 @@ async function onOk() {
     });
     const data = res?.data || res || {};
     if (data.exceptionNo) {
-      createMessage.success(`收货完成，已生成异常单 ${data.exceptionNo}`);
+      createMessage.success(t('kcg.purchaseCenter.dialogs.receive.completedWithException', {
+        exceptionNo: data.exceptionNo,
+      }));
     } else {
-      createMessage.success('收货完成');
+      createMessage.success(t('kcg.purchaseCenter.dialogs.receive.completed'));
     }
     closeModal();
     emit('done', data);
   } catch (e: any) {
-    createMessage.error(e?.message || '收货失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.dialogs.receive.failed'));
   } finally {
     setModalProps({ confirmLoading: false });
   }
@@ -112,19 +118,18 @@ defineExpose({ openReceiveModal });
 <template>
   <BasicModal
     @register="registerModal"
-    title="确认收货 · 完好/破损/丢件"
+    :title="t('kcg.purchaseCenter.dialogs.receive.title')"
     :width="900"
     :centered="true"
     :mask-closable="false"
     :destroy-on-close="true"
     show-ok-btn
-    ok-text="确认收货入库"
+    :ok-text="t('kcg.purchaseCenter.dialogs.receive.confirm')"
     @ok="onOk"
   >
     <a-spin :spinning="loading">
       <p class="hint">
-        采购单 {{ poNo || poId }}：仅<strong>完好</strong>写入可售库存；破损/丢件不入账并自动生成异常单。
-        完好 + 破损 + 丢件 = 应收。
+        {{ t('kcg.purchaseCenter.dialogs.receive.receiptRule', { poNo: poNo || poId }) }}
       </p>
       <a-table
         :columns="columns"
@@ -146,16 +151,16 @@ defineExpose({ openReceiveModal });
           </template>
           <template v-else-if="column.key === 'sumCheck'">
             <a-tag :color="lineOk(record) ? 'green' : 'red'">
-              {{ lineOk(record) ? 'OK' : '≠应收' }}
+              {{ lineOk(record) ? t('kcg.purchaseCenter.dialogs.receive.valid') : t('kcg.purchaseCenter.dialogs.receive.mismatch') }}
             </a-tag>
           </template>
         </template>
       </a-table>
       <div class="sum">
-        完好合计 <b>{{ totals.intact }}</b>
-        · 破损 <b>{{ totals.damage }}</b>
-        · 丢件 <b>{{ totals.lost }}</b>
-        · 差异 <b>{{ totals.diff }}</b>
+        {{ t('kcg.purchaseCenter.dialogs.receive.intactTotal') }} <b>{{ totals.intact }}</b>
+        · {{ t('kcg.purchaseCenter.dialogs.receive.damagedTotal') }} <b>{{ totals.damage }}</b>
+        · {{ t('kcg.purchaseCenter.dialogs.receive.lostTotal') }} <b>{{ totals.lost }}</b>
+        · {{ t('kcg.purchaseCenter.dialogs.receive.difference') }} <b>{{ totals.diff }}</b>
       </div>
     </a-spin>
   </BasicModal>

@@ -94,6 +94,18 @@ public class KcgSupplierController {
         return ActionResult.success(kcgSupplierService.listRelatedOrders(id));
     }
 
+    @Operation(summary = "供应商关联商品（商品总表，支持分页筛选）")
+    @GetMapping("/{id}/products")
+    public ActionResult<PageListVO<Map<String, Object>>> products(
+            @PathVariable("id") String id,
+            com.kingcmaioa.model.kcgsupplier.KcgSupplierProductPagination pagination) {
+        List<Map<String, Object>> list = kcgSupplierService.listProducts(id, pagination);
+        PageListVO<Map<String, Object>> vo = new PageListVO<>();
+        vo.setList(list);
+        vo.setPagination(JsonUtil.getJsonToBean(pagination, PaginationVO.class));
+        return ActionResult.success(vo);
+    }
+
     @Operation(summary = "删除")
     @DeleteMapping("/{id}")
     public ActionResult<Object> delete(@PathVariable("id") String id) {

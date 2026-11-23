@@ -1,0 +1,29 @@
+/**
+ * 长表单 / 详情整页滚动壳
+ *
+ * 不要用 height:100% + overflow:hidden/嵌套 overflow-y:auto：
+ * 在 KeepAlive / 定高布局里百分比高度偶发失效时，内容会被裁切且无法下拉。
+ *
+ * 正确做法：页面随内容撑开（min-height:100%），由布局层 .app-main 纵向滚动。
+ */
+.kcg-scroll-page {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  -webkit-overflow-scrolling: touch;
+}
+
+/**
+ * 列表壳内嵌长表单时的包裹层（含「返回」按钮）
+ * 同样不锁死高度，交给 .app-main 滚动。
+ */
+.kcg-scroll-embed {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 16px 20px 28px;
+  background: #f5f7fb;
+  -webkit-overflow-scrolling: touch;
+}

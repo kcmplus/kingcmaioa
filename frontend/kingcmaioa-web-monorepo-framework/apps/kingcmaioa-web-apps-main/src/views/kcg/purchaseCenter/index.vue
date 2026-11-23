@@ -16,8 +16,9 @@ import {
   CarOutlined,
 } from '@ant-design/icons-vue';
 import dayjs from 'dayjs';
-import { useMessage } from '@kingcmaioa/hooks';
+import { useGo, useMessage } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
+import { useI18n } from '@vben/locales';
 import {
   approvePass,
   batchDelete,
@@ -43,7 +44,6 @@ import {
   PURCHASE_TYPE_OPTIONS,
   PO_STATUS_OPTIONS,
   WAREHOUSE_OPTIONS,
-  displayStatus,
   labelOf,
   money,
 } from './helper/options';
@@ -52,6 +52,8 @@ import { printPurchaseOrder, printPurchaseOrders } from './helper/printOrder';
 defineOptions({ name: 'KcgPurchaseCenter' });
 
 const { createMessage, createConfirm } = useMessage();
+const go = useGo();
+const { t } = useI18n();
 const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 const loading = ref(false);
 const list = ref<Recordable[]>([]);
@@ -91,29 +93,68 @@ const [registerReplenish, { openPopup: openReplenishPopup }] = usePopup();
 const panel = ref<'list' | 'detail'>('list');
 const detailCtx = ref<{ id: string; record?: Recordable; autoEdit?: boolean } | null>(null);
 
+const sceneTranslationKeys: Record<string, string> = {
+  clue: 'sceneClue',
+  safety: 'sceneSafety',
+  salesOos: 'sceneSalesOos',
+  newProduct: 'sceneNewProduct',
+  direct: 'sceneDirect',
+  regular: 'sceneRegular',
+};
+const purchaseTypeTranslationKeys: Record<string, string> = {
+  domestic: 'purchaseDomestic',
+  usLocal: 'purchaseUsLocal',
+};
+const statusTranslationKeys: Record<string, string> = {
+  draft: 'statusDraft',
+  approving: 'statusApproving',
+  toShip: 'statusToShip',
+  shipping: 'statusShipping',
+  domesticArrived: 'statusDomesticArrived',
+  toReceive: 'statusToReceive',
+  partial: 'statusPartial',
+  done: 'statusDone',
+  closed: 'statusClosed',
+};
+
+function localizedEnumLabel(value: string | undefined, options: any[], keyMap: Record<string, string>) {
+  const key = value ? keyMap[value] : undefined;
+  return key
+    ? t(`kcg.purchaseCenter.list.${key}`)
+    : labelOf(options, value);
+}
+
+const purchaseStatusOptions = computed(() =>
+  PO_STATUS_OPTIONS.map((option) => ({
+    ...option,
+    label: localizedEnumLabel(option.value, PO_STATUS_OPTIONS, statusTranslationKeys),
+  })),
+);
+const warehouseOptions = WAREHOUSE_OPTIONS;
+
 const kpiCards = computed(() => [
-  { key: 'all', label: '全部采购单', value: kpi.all, icon: FileTextOutlined, tone: 'purple' },
-  { key: 'draft', label: '草稿', value: kpi.draft, icon: FormOutlined, tone: 'gray' },
-  { key: 'domesticToShip', label: '待发货', value: kpi.domesticToShip, icon: ShoppingOutlined, tone: 'blue' },
-  { key: 'firstLegShipping', label: '国内在途', value: kpi.firstLegShipping, icon: CarOutlined, tone: 'cyan' },
-  { key: 'done', label: '已完成', value: kpi.done, icon: CheckCircleOutlined, tone: 'green' },
+  { key: 'all', label: t('kcg.purchaseCenter.list.kpiAll'), value: kpi.all, icon: FileTextOutlined, tone: 'purple' },
+  { key: 'draft', label: t('kcg.purchaseCenter.list.kpiDraft'), value: kpi.draft, icon: FormOutlined, tone: 'gray' },
+  { key: 'domesticToShip', label: t('kcg.purchaseCenter.list.kpiToShip'), value: kpi.domesticToShip, icon: ShoppingOutlined, tone: 'blue' },
+  { key: 'firstLegShipping', label: t('kcg.purchaseCenter.list.kpiInTransit'), value: kpi.firstLegShipping, icon: CarOutlined, tone: 'cyan' },
+  { key: 'done', label: t('kcg.purchaseCenter.list.kpiDone'), value: kpi.done, icon: CheckCircleOutlined, tone: 'green' },
 ]);
 
-const columns = [
-  { title: '采购单号', dataIndex: 'poNo', key: 'poNo', width: 168, fixed: 'left' },
-  { title: '来源单号', dataIndex: 'sourceNo', key: 'sourceNo', width: 140 },
-  { title: '采购场景', dataIndex: 'poScene', key: 'poScene', width: 120 },
-  { title: '采购类型', dataIndex: 'purchaseType', key: 'purchaseType', width: 110 },
-  { title: '供应商', dataIndex: 'supplierName', key: 'supplierName', width: 150 },
-  { title: '商品摘要', dataIndex: 'productSummary', key: 'productSummary', width: 90 },
-  { title: '采购数量', dataIndex: 'totalQty', key: 'totalQty', width: 90 },
-  { title: '采购金额', dataIndex: 'totalAmount', key: 'totalAmount', width: 110 },
-  { title: '国内仓库', dataIndex: 'consolWarehouse', key: 'consolWarehouse', width: 130 },
-  { title: '预计到货', dataIndex: 'expectArriveDate', key: 'expectArriveDate', width: 110 },
-  { title: '当前状态', dataIndex: 'poStatus', key: 'poStatus', width: 100 },
-  { title: '采购专员', dataIndex: 'buyerName', key: 'buyerName', width: 90 },
-  { title: '操作', key: 'action', width: 220, fixed: 'right' },
-];
+const columns = computed(() => [
+  { title: t('kcg.purchaseCenter.list.columnPoNo'), dataIndex: 'poNo', key: 'poNo', width: 168, fixed: 'left' },
+  { title: t('kcg.purchaseCenter.list.columnSourceNo'), dataIndex: 'sourceNo', key: 'sourceNo', width: 140 },
+  { title: t('kcg.purchaseCenter.list.columnScene'), dataIndex: 'poScene', key: 'poScene', width: 120 },
+  { title: t('kcg.purchaseCenter.list.columnType'), dataIndex: 'purchaseType', key: 'purchaseType', width: 110 },
+  { title: t('kcg.purchaseCenter.list.columnSupplier'), dataIndex: 'supplierName', key: 'supplierName', width: 150 },
+  { title: t('kcg.purchaseCenter.list.columnProductSummary'), dataIndex: 'productSummary', key: 'productSummary', width: 90 },
+  { title: t('kcg.purchaseCenter.list.columnQuantity'), dataIndex: 'totalQty', key: 'totalQty', width: 90 },
+  { title: t('kcg.purchaseCenter.list.columnAmount'), dataIndex: 'totalAmount', key: 'totalAmount', width: 110 },
+  { title: t('kcg.purchaseCenter.list.columnWarehouse'), dataIndex: 'consolWarehouse', key: 'consolWarehouse', width: 130 },
+  { title: t('kcg.purchaseCenter.list.columnArrival'), dataIndex: 'expectArriveDate', key: 'expectArriveDate', width: 110 },
+  { title: t('kcg.purchaseCenter.list.columnStatus'), dataIndex: 'poStatus', key: 'poStatus', width: 100 },
+  { title: t('kcg.purchaseCenter.list.columnBuyer'), dataIndex: 'buyerName', key: 'buyerName', width: 90 },
+  { title: t('kcg.purchaseCenter.list.columnActions'), key: 'action', width: 220, fixed: 'right' },
+]);
 
 function pickId(row: Recordable = {}) {
   return String(row?.id || row?.f_id || '').trim();
@@ -129,31 +170,31 @@ function fmtDate(val: any) {
 function rowActions(row: Recordable) {
   const st = row.poStatus;
   const primary: { key: string; label: string; type?: 'success' | 'danger' | 'primary' }[] = [
-    { key: 'view', label: '详情' },
+    { key: 'view', label: t('kcg.purchaseCenter.list.view') },
   ];
   const more: { key: string; label: string; danger?: boolean }[] = [];
 
   if (st === 'draft') {
-    primary.push({ key: 'edit', label: '编辑', type: 'primary' });
-    primary.push({ key: 'submit', label: '提交审批', type: 'primary' });
-    more.push({ key: 'invalidate', label: '作废', danger: true });
+    primary.push({ key: 'edit', label: t('kcg.purchaseCenter.list.edit'), type: 'primary' });
+    primary.push({ key: 'submit', label: t('kcg.purchaseCenter.list.submitApproval'), type: 'primary' });
+    more.push({ key: 'invalidate', label: t('kcg.purchaseCenter.list.invalidate'), danger: true });
   } else if (st === 'approving') {
-    primary.push({ key: 'edit', label: '编辑', type: 'primary' });
-    primary.push({ key: 'approve', label: '审批通过', type: 'primary' });
-    more.push({ key: 'invalidate', label: '作废', danger: true });
+    primary.push({ key: 'edit', label: t('kcg.purchaseCenter.list.edit'), type: 'primary' });
+    primary.push({ key: 'approve', label: t('kcg.purchaseCenter.list.approve'), type: 'primary' });
+    more.push({ key: 'invalidate', label: t('kcg.purchaseCenter.list.invalidate'), danger: true });
   } else if (st === 'toShip') {
-    primary.push({ key: 'ship', label: '确认发货', type: 'primary' });
+    primary.push({ key: 'ship', label: t('kcg.purchaseCenter.list.confirmShip'), type: 'primary' });
   } else if (st === 'shipping') {
-    primary.push({ key: 'arriveDomestic', label: '确认到达国内仓', type: 'primary' });
-    more.push({ key: 'logistics', label: '查看物流' });
+    primary.push({ key: 'arriveDomestic', label: t('kcg.purchaseCenter.list.confirmDomesticArrival'), type: 'primary' });
+    more.push({ key: 'logistics', label: t('kcg.purchaseCenter.list.viewLogistics') });
   } else if (st === 'toReceive' || st === 'partial' || st === 'domesticArrived') {
-    primary.push({ key: 'receive', label: '确认收货', type: 'primary' });
+    primary.push({ key: 'receive', label: t('kcg.purchaseCenter.list.confirmReceive'), type: 'primary' });
   } else if (st === 'done') {
     // 仅查看 + 打印；补货请进详情发起
   }
   // closed: 仅查看
-  more.push({ key: 'print', label: '打印' });
-  if (btn('btn_remove')) more.push({ key: 'delete', label: '删除', danger: true });
+  more.push({ key: 'print', label: t('kcg.purchaseCenter.list.print') });
+  if (btn('btn_remove')) more.push({ key: 'delete', label: t('kcg.purchaseCenter.list.delete'), danger: true });
   return { primary, more };
 }
 
@@ -208,7 +249,7 @@ async function loadData() {
     list.value = (payload.list || []).map((row: Recordable) => ({ ...row, id: pickId(row) }));
     total.value = Number(payload.pagination?.total || payload.total || list.value.length);
   } catch (e: any) {
-    createMessage.error(e?.message || '加载采购单失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.list.loadFailed'));
   } finally {
     loading.value = false;
   }
@@ -281,7 +322,7 @@ function runWithConfirm(title: string, content: string, fn: () => Promise<void>)
         loadData();
         loadKpi();
       } catch (e: any) {
-        createMessage.error(e?.message || '操作失败');
+        createMessage.error(e?.message || t('kcg.purchaseCenter.list.operationFailed'));
         throw e;
       }
     },
@@ -292,11 +333,11 @@ function onBatchDelete() {
   if (!selectedRowKeys.value.length) return;
   createConfirm({
     iconType: 'warning',
-    title: '批量删除',
-    content: `确认删除选中的 ${selectedRowKeys.value.length} 条采购单？删除后不可恢复。`,
+    title: t('kcg.purchaseCenter.list.batchDeleteTitle'),
+    content: t('kcg.purchaseCenter.list.batchDeleteConfirm', { count: selectedRowKeys.value.length }),
     onOk: async () => {
       await batchDelete([...selectedRowKeys.value]);
-      createMessage.success('已删除');
+      createMessage.success(t('kcg.purchaseCenter.list.deleted'));
       selectedRowKeys.value = [];
       loadData();
       loadKpi();
@@ -318,45 +359,45 @@ async function handleAction(key: string, row: Recordable) {
       onReplenish(row);
       break;
     case 'submit':
-      runWithConfirm('提交审批', `确认提交采购单 ${row.poNo || ''} 进入审批？`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.submitConfirmTitle'), t('kcg.purchaseCenter.list.submitConfirm', { poNo: row.poNo || '' }), async () => {
         await submitApprove(id);
-        createMessage.success('已提交审批');
+        createMessage.success(t('kcg.purchaseCenter.list.submitted'));
       });
       break;
     case 'approve':
-      runWithConfirm('审批通过', `确认通过采购单 ${row.poNo || ''}？通过后进入待发货。`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.approveConfirmTitle'), t('kcg.purchaseCenter.list.approveConfirm', { poNo: row.poNo || '' }), async () => {
         await approvePass(id);
-        createMessage.success('审批通过');
+        createMessage.success(t('kcg.purchaseCenter.list.approved'));
       });
       break;
     case 'delete':
-      runWithConfirm('删除采购单', `确认删除采购单 ${row.poNo || ''}？删除后不可恢复。`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.deleteConfirmTitle'), t('kcg.purchaseCenter.list.deleteConfirm', { poNo: row.poNo || '' }), async () => {
         await del(id);
-        createMessage.success('已删除');
+        createMessage.success(t('kcg.purchaseCenter.list.deleted'));
         selectedRowKeys.value = selectedRowKeys.value.filter((k) => k !== id);
         loadData();
         loadKpi();
       });
       break;
     case 'invalidate':
-      runWithConfirm('作废采购单', `作废后不可恢复业务流转，确认作废 ${row.poNo || ''}？`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.voidConfirmTitle'), t('kcg.purchaseCenter.list.voidConfirm', { poNo: row.poNo || '' }), async () => {
         await invalidate(id);
-        createMessage.success('已作废');
+        createMessage.success(t('kcg.purchaseCenter.list.voided'));
       });
       break;
     case 'ship':
       flowRef.value?.openShipModal(row);
       break;
     case 'arriveDomestic':
-      runWithConfirm('确认到达国内仓', `确认货物已到达国内仓库？状态将变为待收货。`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.confirmDomesticArrival'), t('kcg.purchaseCenter.list.domesticArrivalConfirm'), async () => {
         await markArriveDomestic(id);
-        createMessage.success('已到达国内仓库');
+        createMessage.success(t('kcg.purchaseCenter.list.domesticArrived'));
       });
       break;
     case 'arrive':
-      runWithConfirm('确认到货', `确认货物已到达国内仓库？状态将变为待收货。`, async () => {
+      runWithConfirm(t('kcg.purchaseCenter.list.confirmReceive'), t('kcg.purchaseCenter.list.arrivalConfirm'), async () => {
         await markArrive(id);
-        createMessage.success('已到货');
+        createMessage.success(t('kcg.purchaseCenter.list.arrived'));
       });
       break;
     case 'receive':
@@ -376,21 +417,32 @@ function onExport() {
       ? list.value.filter((r) => selectedRowKeys.value.includes(pickId(r)))
       : list.value;
   if (!rows.length) {
-    createMessage.warning('当前没有可导出的数据');
+    createMessage.warning(t('kcg.purchaseCenter.list.noExportRows'));
     return;
   }
-  const header = ['采购单号', '来源单号', '采购场景', '采购类型', '供应商', '数量', '金额', '仓库', '状态', '采购专员'];
+  const header = [
+    t('kcg.purchaseCenter.list.columnPoNo'),
+    t('kcg.purchaseCenter.list.columnSourceNo'),
+    t('kcg.purchaseCenter.list.columnScene'),
+    t('kcg.purchaseCenter.list.columnType'),
+    t('kcg.purchaseCenter.list.columnSupplier'),
+    t('kcg.purchaseCenter.list.columnQuantity'),
+    t('kcg.purchaseCenter.list.columnAmount'),
+    t('kcg.purchaseCenter.list.columnWarehouse'),
+    t('kcg.purchaseCenter.list.columnStatus'),
+    t('kcg.purchaseCenter.list.columnBuyer'),
+  ];
   const lines = rows.map((r) =>
     [
       r.poNo,
       r.sourceNo,
-      labelOf(PO_SCENE_OPTIONS, r.poScene),
-      labelOf(PURCHASE_TYPE_OPTIONS, r.purchaseType),
+      localizedEnumLabel(r.poScene, PO_SCENE_OPTIONS, sceneTranslationKeys),
+      localizedEnumLabel(r.purchaseType, PURCHASE_TYPE_OPTIONS, purchaseTypeTranslationKeys),
       r.supplierName,
       r.totalQty,
       r.totalAmount,
       r.warehouse,
-      displayStatus(r).label,
+      localizedEnumLabel(r.poStatus, PO_STATUS_OPTIONS, statusTranslationKeys),
       r.buyerName,
     ]
       .map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`)
@@ -402,16 +454,18 @@ function onExport() {
   });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `采购单_${dayjs().format('YYYYMMDD_HHmmss')}.csv`;
+  a.download = `purchase-orders_${dayjs().format('YYYYMMDD_HHmmss')}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
   createMessage.success(
-    selectedRowKeys.value.length ? `已导出选中 ${rows.length} 条` : `已导出当前页 ${rows.length} 条`,
+    selectedRowKeys.value.length
+      ? t('kcg.purchaseCenter.list.exportSelected', { count: rows.length })
+      : t('kcg.purchaseCenter.list.exportCurrent', { count: rows.length }),
   );
 }
 
 function onFieldSetting() {
-  createMessage.info('字段设置可按业务需要扩展列显隐');
+  createMessage.info(t('kcg.purchaseCenter.list.fieldSettingsHint'));
 }
 
 /** 拉取单张采购单完整数据（打印用） */
@@ -435,18 +489,18 @@ async function printRow(row: Recordable) {
     const payload = await fetchPrintPayload(row);
     printPurchaseOrder(payload);
   } catch (e: any) {
-    createMessage.error(e?.message || '生成打印单据失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.list.printFailed'));
   }
 }
 
 function onPrintSelected() {
   if (!selectedRowKeys.value.length) {
-    createMessage.warning('请先勾选要打印的采购单');
+    createMessage.warning(t('kcg.purchaseCenter.list.printSelect'));
     return;
   }
   const rows = list.value.filter((r) => selectedRowKeys.value.includes(pickId(r)));
   if (!rows.length) {
-    createMessage.warning('请先勾选要打印的采购单');
+    createMessage.warning(t('kcg.purchaseCenter.list.printSelect'));
     return;
   }
   printMany(rows);
@@ -458,7 +512,7 @@ async function printMany(rows: Recordable[]) {
     const payloads = await Promise.all(rows.map((r) => fetchPrintPayload(r)));
     printPurchaseOrders(payloads);
   } catch (e: any) {
-    createMessage.error(e?.message || '生成打印单据失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.list.printFailed'));
   }
 }
 
@@ -513,12 +567,13 @@ watch(
   <div v-else class="pc-page">
     <!-- 标题区：左标题右按钮 -->
     <div class="pc-head">
-      <div class="pc-title">采购单</div>
+      <div class="pc-title">{{ t('kcg.purchaseCenter.list.title') }}</div>
       <div class="pc-head-actions">
-        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">批量删除</a-button>
-        <a-button @click="onExport"><ExportOutlined /> 批量导出</a-button>
-        <a-button @click="onPrintSelected"><PrinterOutlined /> 打印采购单</a-button>
-        <a-button @click="onFieldSetting"><SettingOutlined /> 字段设置</a-button>
+          <a-button type="primary" @click="go('/kcg/sellingProducts/index')">{{ t('kcg.purchaseCenter.directCreate') }}</a-button>
+        <a-button v-if="btn('btn_batchRemove')" danger :disabled="!selectedRowKeys.length" @click="onBatchDelete">{{ t('kcg.purchaseCenter.list.batchDelete') }}</a-button>
+        <a-button @click="onExport"><ExportOutlined /> {{ t('kcg.purchaseCenter.list.batchExport') }}</a-button>
+        <a-button @click="onPrintSelected"><PrinterOutlined /> {{ t('kcg.purchaseCenter.list.printSelected') }}</a-button>
+        <a-button @click="onFieldSetting"><SettingOutlined /> {{ t('kcg.purchaseCenter.list.fieldSettings') }}</a-button>
       </div>
     </div>
 
@@ -548,7 +603,7 @@ watch(
           v-model:value="query.keyword"
           allow-clear
           class="pc-filter-keyword"
-          placeholder="采购单号 / 来源单号 / SKU / 商品 / 供应商"
+          :placeholder="t('kcg.purchaseCenter.list.keywordPlaceholder')"
           @press-enter="onSearch"
         >
           <template #prefix><SearchOutlined /></template>
@@ -557,25 +612,25 @@ watch(
           v-model:value="query.supplierName"
           allow-clear
           class="pc-filter-item"
-          placeholder="供应商"
+          :placeholder="t('kcg.purchaseCenter.list.supplierPlaceholder')"
         />
         <a-select
           v-model:value="query.warehouse"
           allow-clear
           class="pc-filter-item"
-          placeholder="国内仓库"
-          :options="WAREHOUSE_OPTIONS"
+          :placeholder="t('kcg.purchaseCenter.list.warehousePlaceholder')"
+          :options="warehouseOptions"
         />
         <a-select
           v-model:value="query.poStatus"
           allow-clear
           class="pc-filter-item"
-          placeholder="采购状态"
-          :options="PO_STATUS_OPTIONS"
+          :placeholder="t('kcg.purchaseCenter.list.statusPlaceholder')"
+          :options="purchaseStatusOptions"
         />
         <div class="pc-filter-actions">
-          <a-button type="primary" class="pc-btn-primary" @click="onSearch"><SearchOutlined /> 查询</a-button>
-          <a-button @click="onReset">重置</a-button>
+          <a-button type="primary" class="pc-btn-primary" @click="onSearch"><SearchOutlined /> {{ t('kcg.purchaseCenter.list.search') }}</a-button>
+          <a-button @click="onReset">{{ t('kcg.purchaseCenter.list.reset') }}</a-button>
         </div>
       </div>
     </div>
@@ -597,23 +652,23 @@ watch(
             <a class="pc-po-link" @click.prevent="onDetail(record)">{{ record.poNo || '—' }}</a>
           </template>
           <template v-else-if="column.key === 'sourceNo'">{{ record.sourceNo || '—' }}</template>
-          <template v-else-if="column.key === 'poScene'">{{ labelOf(PO_SCENE_OPTIONS, record.poScene) }}</template>
-          <template v-else-if="column.key === 'purchaseType'">{{ labelOf(PURCHASE_TYPE_OPTIONS, record.purchaseType) }}</template>
+          <template v-else-if="column.key === 'poScene'">{{ localizedEnumLabel(record.poScene, PO_SCENE_OPTIONS, sceneTranslationKeys) }}</template>
+          <template v-else-if="column.key === 'purchaseType'">{{ localizedEnumLabel(record.purchaseType, PURCHASE_TYPE_OPTIONS, purchaseTypeTranslationKeys) }}</template>
           <template v-else-if="column.key === 'totalAmount'">
             <span class="pc-money">{{ money(record.totalAmount) }}</span>
           </template>
           <template v-else-if="column.key === 'expectArriveDate'">{{ fmtDate(record.expectArriveDate) }}</template>
           <template v-else-if="column.key === 'poStatus'">
-            <span class="pc-status" :class="`st-${record.poStatus || 'draft'}`">{{ displayStatus(record).label }}</span>
+            <span class="pc-status" :class="`st-${record.poStatus || 'draft'}`">{{ localizedEnumLabel(record.poStatus, PO_STATUS_OPTIONS, statusTranslationKeys) }}</span>
           </template>
           <template v-else-if="column.key === 'action'">
             <div class="pc-ops">
-              <a class="pc-link" @click.prevent="handleAction('view', record)">详情</a>
+              <a class="pc-link" @click.prevent="handleAction('view', record)">{{ t('kcg.purchaseCenter.list.view') }}</a>
               <template v-for="act in rowActions(record).primary.filter((a) => a.key !== 'view')" :key="act.key">
                 <a class="pc-link" @click.prevent="handleAction(act.key, record)">{{ act.label }}</a>
               </template>
               <a-dropdown v-if="rowActions(record).more.length">
-                <a class="pc-link" @click.prevent>更多 <DownOutlined /></a>
+                <a class="pc-link" @click.prevent>{{ t('kcg.purchaseCenter.list.more') }} <DownOutlined /></a>
                 <template #overlay>
                   <a-menu @click="({ key }) => handleAction(String(key), record)">
                     <a-menu-item v-for="m in rowActions(record).more" :key="m.key" :danger="m.danger">{{ m.label }}</a-menu-item>

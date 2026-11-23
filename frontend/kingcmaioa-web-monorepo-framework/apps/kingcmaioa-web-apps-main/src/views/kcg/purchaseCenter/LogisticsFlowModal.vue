@@ -2,10 +2,12 @@
 import { reactive, ref } from 'vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { markShip } from '#/api/kcg/purchaseCenter';
 
 const emit = defineEmits(['done']);
 const { createMessage } = useMessage();
+const { t } = useI18n();
 const [registerShip, { openModal: openShip, closeModal: closeShip, setModalProps: setShipProps }] = useModal();
 
 const currentId = ref('');
@@ -21,17 +23,17 @@ function openShipModal(row: Recordable) {
 async function confirmShip() {
   const trackingNo = (shipForm.trackingNo || '').trim();
   if (!trackingNo) {
-    createMessage.warning('请填写发货单号');
+    createMessage.warning(t('kcg.purchaseCenter.dialogs.ship.missingTracking'));
     return;
   }
   setShipProps({ confirmLoading: true });
   try {
     await markShip(currentId.value, { trackingNo, carrier: (shipForm.carrier || '').trim() });
-    createMessage.success('已确认发货');
+    createMessage.success(t('kcg.purchaseCenter.dialogs.ship.confirmed'));
     closeShip();
     emit('done');
   } catch (e: any) {
-    createMessage.error(e?.message || '确认发货失败');
+    createMessage.error(e?.message || t('kcg.purchaseCenter.dialogs.ship.failed'));
   } finally {
     setShipProps({ confirmLoading: false });
   }
@@ -43,21 +45,21 @@ defineExpose({ openShipModal });
 <template>
   <BasicModal
     @register="registerShip"
-    title="确认发货"
+    :title="t('kcg.purchaseCenter.dialogs.ship.title')"
     :width="480"
     :centered="true"
     :mask-closable="false"
     :destroy-on-close="true"
     show-ok-btn
-    ok-text="确认发货"
+    :ok-text="t('kcg.purchaseCenter.dialogs.ship.title')"
     @ok="confirmShip"
   >
     <a-form layout="vertical">
-      <a-form-item label="发货单号" required>
-        <a-input v-model:value="shipForm.trackingNo" placeholder="请输入供应商发货单号" allow-clear />
+      <a-form-item :label="t('kcg.purchaseCenter.dialogs.ship.trackingNo')" required>
+        <a-input v-model:value="shipForm.trackingNo" :placeholder="t('kcg.purchaseCenter.dialogs.ship.trackingPlaceholder')" allow-clear />
       </a-form-item>
-      <a-form-item label="承运商">
-        <a-input v-model:value="shipForm.carrier" placeholder="选填" allow-clear />
+      <a-form-item :label="t('kcg.purchaseCenter.dialogs.ship.carrier')">
+        <a-input v-model:value="shipForm.carrier" :placeholder="t('kcg.purchaseCenter.dialogs.ship.optional')" allow-clear />
       </a-form-item>
     </a-form>
   </BasicModal>

@@ -1,11 +1,14 @@
 <script lang="ts" setup>
-import { computed, ref } from 'vue';
-import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
+import { computed, reactive, ref } from 'vue';
+import { BasicPopup, usePopup, usePopupInner } from '@kingcmaioa/ui/popup';
 import { downloadByUrl } from '@kingcmaioa/utils';
 import { useMessage } from '@kingcmaioa/hooks';
 import { getDownloadUrl } from '#/api/core/common';
 import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
-import { getInfo } from '#/api/kcg/supplierCenter';
+import { getInfo, getProducts } from '#/api/kcg/supplierCenter';
+import ProductDetail from '#/views/kcg/productCenter/Detail.vue';
+import { PRODUCT_AUDIT_STATUS_OPTIONS, PRODUCT_STATUS_OPTIONS } from '#/views/kcg/productCenter/helper/options';
+import VxSelect from './VxSelect.vue';
 import {
   CURRENCY_OPTIONS,
   DELIVERY_METHOD_OPTIONS,
@@ -23,6 +26,18 @@ import {
   splitFlags,
 } from './helper/options';
 
+const AUDIT_LABELS: Record<string, string> = {
+  draft: '待提交',
+  auditing: '审核中',
+  passed: '已通过',
+  rejected: '已驳回',
+};
+
+const PRECOOP_OPTIONS = [
+  { label: '已入池', value: 1 },
+  { label: '未入池', value: 0 },
+];
+
 const emit = defineEmits(['register', 'edit', 'audit', 'openChange']);
 const { createMessage } = useMessage();
 function onPopupOpenChange(open: boolean) {
@@ -31,8 +46,33 @@ function onPopupOpenChange(open: boolean) {
 
 const info = ref<Recordable>({});
 const bankRows = ref<any[]>([]);
+const relatedProducts = ref<any[]>([]);
+const productsLoading = ref(false);
+const productsTotal = ref(0);
+const productQuery = reactive({
+  keyword: '',
+  productAuditStatus: undefined as string | undefined,
+  supplierAuditStatus: undefined as string | undefined,
+  productStatus: undefined as string | undefined,
+  inPreCoop: undefined as number | undefined,
+  currentPage: 1,
+  pageSize: 10,
+});
 const filePreviewRef = ref<any>(null);
 const downloadingKey = ref('');
+const [registerProductDetail, { openPopup: openProductDetail }] = usePopup();
+
+const productColumns = [
+  { title: 'SKU', dataIndex: 'skuCode', key: 'skuCode', width: 120 },
+  { title: '商品名称', dataIndex: 'productName', key: 'productName', ellipsis: true },
+  { title: '条码', dataIndex: 'barcode', key: 'barcode', width: 130 },
+  { title: '品牌', dataIndex: 'brand', key: 'brand', width: 100 },
+  { title: '商品状态', dataIndex: 'productStatus', key: 'productStatus', width: 90 },
+  { title: '供应商审核', key: 'supplierAuditStatus', width: 100 },
+  { title: '内部审核', key: 'productAuditStatus', width: 100 },
+  { title: '预合作', key: 'inPreCoop', width: 80 },
+  { title: '操作', key: 'action', width: 80 },
+];
 
 const attachSections = computed(() => {
   const supplier = parseJsonList(info.value.supplierAttach);
@@ -76,6 +116,63 @@ function applyInfo(raw: Recordable) {
   info.value = { ...(raw || {}) };
   if (!info.value.id) info.value.id = pickId(info.value);
   bankRows.value = parseJsonList(info.value.bankAccountsJson);
+}
+
+async function loadProducts(supplierId?: string) {
+  const id = supplierId || pickId(info.value);
+  if (!id) {
+    relatedProducts.value = [];
+    productsTotal.value = 0;
+    return;
+  }
+  productsLoading.value = true;
+  try {
+    const res: any = await getProducts(id, {
+      currentPage: productQuery.currentPage,
+      pageSize: productQuery.pageSize,
+      keyword: productQuery.keyword || undefined,
+      productAuditStatus: productQuery.productAuditStatus || undefined,
+      supplierAuditStatus: productQuery.supplierAuditStatus || undefined,
+      productStatus: productQuery.productStatus || undefined,
+      inPreCoop: productQuery.inPreCoop,
+    });
+    const data = res?.data || res || {};
+    const list = Array.isArray(data) ? data : (data.list || []);
+    relatedProducts.value = Array.isArray(list) ? list : [];
+    const pagination = data.pagination || {};
+    productsTotal.value = Number(pagination.total ?? data.total ?? relatedProducts.value.length) || 0;
+  } catch (e) {
+    console.warn('[KcgSupplier Detail] products failed', e);
+    relatedProducts.value = [];
+    productsTotal.value = 0;
+  } finally {
+    productsLoading.value = false;
+  }
+}
+
+function onProductSearch() {
+  productQuery.currentPage = 1;
+  loadProducts();
+}
+
+function onProductReset() {
+  productQuery.keyword = '';
+  productQuery.productAuditStatus = undefined;
+  productQuery.supplierAuditStatus = undefined;
+  productQuery.productStatus = undefined;
+  productQuery.inPreCoop = undefined;
+  productQuery.currentPage = 1;
+  loadProducts();
+}
+
+function onProductPageChange(page: number, pageSize: number) {
+  if (pageSize !== productQuery.pageSize) {
+    productQuery.pageSize = pageSize;
+    productQuery.currentPage = 1;
+  } else {
+    productQuery.currentPage = page;
+  }
+  loadProducts();
 }
 
 const [registerPopup, { changeLoading, closePopup }] = usePopupInner(init);
@@ -153,6 +250,14 @@ function isDownloading(f: any) {
 }
 
 async function init(data: { id?: string; record?: Recordable } = {}) {
+  relatedProducts.value = [];
+  productsTotal.value = 0;
+  productQuery.keyword = '';
+  productQuery.productAuditStatus = undefined;
+  productQuery.supplierAuditStatus = undefined;
+  productQuery.productStatus = undefined;
+  productQuery.inPreCoop = undefined;
+  productQuery.currentPage = 1;
   if (data.record && Object.keys(data.record).length) applyInfo(data.record);
   else applyInfo({});
   const id = data.id || pickId(data.record || {});
@@ -162,9 +267,16 @@ async function init(data: { id?: string; record?: Recordable } = {}) {
     const res = await getInfo(id);
     const detail = (res?.data && typeof res.data === 'object' ? res.data : null) || (res && typeof res === 'object' && !res.code ? res : null) || {};
     if (detail && (pickId(detail) || detail.supplierName)) applyInfo(detail);
+    await loadProducts(id);
   } catch (e) {
     console.warn('[KcgSupplier Detail] getInfo failed', e);
   } finally { changeLoading(false); }
+}
+
+function openRelatedProduct(row: any) {
+  const id = row?.id || row?.f_id;
+  if (!id) return;
+  openProductDetail(true, { id, record: row });
 }
 
 const timeline = computed(() => {
@@ -309,8 +421,94 @@ const timeline = computed(() => {
           </div>
         </div>
       </div>
+
+      <div class="kcg-card kcg-sec kcg-products">
+        <div class="kcg-sec-title">
+          关联商品
+          <span class="kcg-sec-sub">共 {{ productsTotal }} 个</span>
+        </div>
+        <div class="kcg-product-filters">
+          <a-input
+            v-model:value="productQuery.keyword"
+            allow-clear
+            placeholder="SKU / 名称 / 条码 / 品牌"
+            style="width: 200px"
+            @press-enter="onProductSearch"
+          />
+          <VxSelect
+            v-model="productQuery.supplierAuditStatus"
+            placeholder="供应商审核"
+            :options="PRODUCT_AUDIT_STATUS_OPTIONS"
+            allow-clear
+            style="width: 140px"
+          />
+          <VxSelect
+            v-model="productQuery.productAuditStatus"
+            placeholder="内部审核"
+            :options="PRODUCT_AUDIT_STATUS_OPTIONS"
+            allow-clear
+            style="width: 140px"
+          />
+          <VxSelect
+            v-model="productQuery.productStatus"
+            placeholder="商品状态"
+            :options="PRODUCT_STATUS_OPTIONS"
+            allow-clear
+            style="width: 130px"
+          />
+          <VxSelect
+            v-model="productQuery.inPreCoop"
+            placeholder="预合作"
+            :options="PRECOOP_OPTIONS"
+            allow-clear
+            style="width: 120px"
+          />
+          <a-button type="primary" @click="onProductSearch">查询</a-button>
+          <a-button @click="onProductReset">重置</a-button>
+        </div>
+        <a-table
+          size="small"
+          :loading="productsLoading"
+          :columns="productColumns"
+          :data-source="relatedProducts"
+          :pagination="{
+            current: productQuery.currentPage,
+            pageSize: productQuery.pageSize,
+            total: productsTotal,
+            showSizeChanger: true,
+            showTotal: (t: number) => `共 ${t} 条`,
+            pageSizeOptions: ['10', '20', '50'],
+          }"
+          row-key="id"
+          :scroll="{ x: 1100 }"
+          @change="(p: any) => onProductPageChange(p.current, p.pageSize)"
+        >
+          <template #bodyCell="{ column, record }">
+            <template v-if="column.key === 'supplierAuditStatus'">
+              {{ AUDIT_LABELS[record.supplierAuditStatus || 'draft'] || record.supplierAuditStatus || '待提交' }}
+            </template>
+            <template v-else-if="column.key === 'productAuditStatus'">
+              {{ AUDIT_LABELS[record.productAuditStatus || 'draft'] || record.productAuditStatus || '待提交' }}
+            </template>
+            <template v-else-if="column.key === 'inPreCoop'">
+              <span class="kcg-tag sm" :style="Number(record.inPreCoop) === 1
+                ? { color: '#15803d', background: 'rgba(40,199,111,0.14)' }
+                : { color: '#8d8aa3', background: 'rgba(165,163,174,0.14)' }">
+                {{ Number(record.inPreCoop) === 1 ? '已入池' : '未入池' }}
+              </span>
+            </template>
+            <template v-else-if="column.key === 'action'">
+              <a class="kcg-link" @click.prevent="openRelatedProduct(record)">详情</a>
+            </template>
+          </template>
+        </a-table>
+        <div v-if="!productsLoading && !relatedProducts.length" class="kcg-empty" style="padding: 20px 15px">
+          暂无关联商品，可在供应链商品库中关联本供应商
+        </div>
+      </div>
     </div>
     <Preview ref="filePreviewRef" :show-download="true" />
+    <ProductDetail @register="registerProductDetail" />
   </BasicPopup>
 </template>
 
@@ -330,6 +528,9 @@ const timeline = computed(() => {
 .kcg-hero-kv span { font-size: 12px; color: #a5a3b8; }
 .kcg-hero-kv b { font-size: 15px; color: #2f2b3d; }
 
+.kcg-product-filters {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px;
+}
 .kcg-tag { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 7px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .kcg-tag.sm { padding: 2px 8px; font-size: 11px; }
 .kcg-tag.lg { padding: 6px 16px; font-size: 14px; border-radius: 9px; }
@@ -378,5 +579,8 @@ const timeline = computed(() => {
 .kcg-timeline-item:last-child:after { display: none; }
 .kcg-t-text { color: #3f3a55; font-size: 13px; font-weight: 600; }
 .kcg-t-time { color: #a5a3b8; font-size: 12px; margin-top: 4px; }
+
+.kcg-products { margin-top: 14px; }
+.kcg-products :deep(.ant-table) { margin-top: 8px; }
 </style>
 

@@ -67,6 +67,7 @@ function resizedEvent(i, item) {
 <style lang="scss" scoped>
 .layout-area {
   height: 100%;
+  min-height: 0;
 
   :deep(.ant-card) {
     width: 100%;

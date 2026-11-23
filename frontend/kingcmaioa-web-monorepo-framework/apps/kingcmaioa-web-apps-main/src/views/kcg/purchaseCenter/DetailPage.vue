@@ -554,17 +554,11 @@ onMounted(() => init({ id: props.id, record: props.record || {} }));
   --pc-primary: #7c6bf0;
   --pc-soft: #efeaff;
   --pc-border: #d9d0ff;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
   background: #f5f6fa;
 }
 .pd-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 16px 12px;
+  overflow: visible;
+  padding: 4px 16px 28px;
 }
 .pd-head {
   display: flex;
@@ -839,7 +833,15 @@ onMounted(() => init({ id: props.id, record: props.record || {} }));
 </style>
 
 <style scoped>
-.pc-subpage { background: #f5f5f9; min-height: 100%; padding: 16px; }
+.pc-subpage {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  background: #f5f5f9;
+  padding: 16px 16px 28px;
+  -webkit-overflow-scrolling: touch;
+}
 .pc-subpage-bar { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .pc-subpage-title { font-size: 16px; font-weight: 600; }
 </style>

@@ -12,12 +12,16 @@ import { DeleteOutlined, EyeOutlined, LoadingOutlined, PlusOutlined } from '@ant
 import { Form, message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
+import { useKcgUi } from '#/locales/kcg-ui';
+
+import { compressImageFile } from '#/views/kcg/_shared/compressImage';
 
 import LocalImgPickerModal from './LocalImgPickerModal.vue';
 import { units, uploadImgProps } from './props';
 
 defineOptions({ inheritAttrs: false, name: 'KingcmaioaUploadImg' });
 const props = defineProps(uploadImgProps);
+const ui = useKcgUi();
 const emit = defineEmits(['update:value', 'change']);
 const accessStore = useAccessStore();
 const userStore = useUserStore();
@@ -83,15 +87,16 @@ function onDrop(e: DragEvent) {
   if (!canAdd.value || loading.value) return;
   const files = Array.from(e.dataTransfer?.files || []).filter((f) => f.type.startsWith('image/'));
   if (!files.length) {
-    message.warning('请拖入图片文件');
+    message.warning(ui('请拖入图片文件'));
     return;
   }
   handlePickerConfirm(files);
 }
 
 async function uploadOne(file: File) {
+  const compressed = await compressImageFile(file);
   const formData = new FormData();
-  formData.append('file', file);
+  formData.append('file', compressed);
   const data = unref(getUploadData);
   Object.keys(data).forEach((key) => {
     const val = (data as any)[key];
@@ -154,19 +159,20 @@ async function handlePickerConfirm(files: File[]) {
         message.error(e?.message || $t('component.upload.uploadError'));
       }
     }
-    if (ok && !fail) message.success(`成功上传 ${ok} 张图片`);
-    else if (ok && fail) message.warning(`成功 ${ok} 张，失败 ${fail} 张`);
+    if (ok && !fail) message.success(ui('成功上传 {0} 张图片', [ok]));
+    else if (ok && fail) message.warning(ui('成功 {0} 张，失败 {1} 张', [ok, fail]));
     else if (!ok && fail) message.error($t('component.upload.uploadError'));
   } finally {
     loading.value = false;
   }
 }
 
-function getImgUrl(url) {
+function getImgUrl(url, preferRedirect = false) {
   const userInfo: any = userStore.getUserInfo || {};
   const securityKey = userInfo?.securityKey || '';
   if (!securityKey) return apiUrl.value + url;
-  const realUrl = `${apiUrl.value + url + (url.includes('?') ? '&' : '?')}s=${securityKey}`;
+  // 列表/缩略展示默认不 302 到 Download，减轻卡顿；预览原图仍可走 redirect
+  const realUrl = `${apiUrl.value + url + (url.includes('?') ? '&' : '?')}s=${securityKey}${preferRedirect ? '' : '&t=t'}`;
   return realUrl;
 }
 function handlePreview(index: number) {
@@ -186,10 +192,10 @@ function handleRemove(index: number) {
     <template v-if="!detailed">
       <div v-if="showType === 'button'" class="img-uploader-button">
         <a-button pre-icon="icon-ym icon-ym-btn-upload" :disabled="!canAdd || loading" :loading="loading" @click="openPicker">
-          {{ buttonText || '上传图片' }}
+          {{ buttonText ? ui(buttonText) : ui('上传图片') }}
         </a-button>
       </div>
-      <div class="upload-img__tip mb-[10px]" v-if="tipText && showType === 'button'">{{ tipText }}</div>
+      <div class="upload-img__tip mb-[10px]" v-if="tipText && showType === 'button'">{{ ui(tipText) }}</div>
 
       <div
         v-if="showType === 'dragger'"
@@ -205,7 +211,7 @@ function handleRemove(index: number) {
           <span v-else class="icon-ym icon-ym-btn-upload"></span>
         </p>
         <p class="ant-upload-text">{{ $t('component.upload.imgDragger') }}</p>
-        <div class="upload-img__tip" v-if="tipText">{{ tipText }}</div>
+        <div class="upload-img__tip" v-if="tipText">{{ ui(tipText) }}</div>
       </div>
     </template>
 
@@ -239,7 +245,7 @@ function handleRemove(index: number) {
         v-if="extraCount > 0"
         type="button"
         class="upload-img-simple__more"
-        :title="`还有 ${extraCount} 张`"
+        :title="ui('还有 {0} 张', [extraCount])"
         @click.stop="handlePreview(SIMPLE_MAX)">
         +{{ extraCount }}
       </button>
@@ -254,10 +260,10 @@ function handleRemove(index: number) {
         <div>
           <LoadingOutlined v-if="loading" />
           <PlusOutlined v-else />
-          <div class="ant-upload-text" v-if="buttonText">{{ buttonText }}</div>
+          <div class="ant-upload-text" v-if="buttonText">{{ ui(buttonText) }}</div>
         </div>
       </div>
-      <div class="upload-img__tip" v-if="tipText">{{ tipText }}</div>
+      <div class="upload-img__tip" v-if="tipText">{{ ui(tipText) }}</div>
     </template>
 
     <LocalImgPickerModal

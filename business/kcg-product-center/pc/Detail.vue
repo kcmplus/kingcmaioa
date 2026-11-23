@@ -1,14 +1,17 @@
 <script lang="ts" setup>
 import { computed, nextTick, ref } from 'vue';
 import { BasicPopup, usePopupInner } from '@kingcmaioa/ui/popup';
+import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import Preview from '#/components/Kingcmaioa/upload/src/Preview.vue';
 import { useMessage } from '@kingcmaioa/hooks';
 import {
+  audit,
   getClueOrders,
   getInfo,
   getStoreOrders,
   getSupplierQuotes,
   setDefaultSupplier,
+  submitAudit,
   syncCluePool,
 } from '#/api/kcg/productCenter';
 import {
@@ -19,6 +22,7 @@ import {
   DETAIL_TABS,
   INGREDIENT_STATUS_OPTIONS,
   KCG_DICT_CODES,
+  PRODUCT_AUDIT_STATUS_OPTIONS,
   PRODUCT_STATUS_OPTIONS,
   PURCHASE_UNIT_OPTIONS,
   UNIT_OPTIONS,
@@ -39,11 +43,15 @@ const categoryOptions = ref<DictOption[]>(withStyleFallback(CATEGORY1_OPTIONS));
 loadDictOptions(KCG_DICT_CODES.brand, BRAND_OPTIONS).then((d) => { brandOptions.value = d; });
 loadDictOptions(KCG_DICT_CODES.category, CATEGORY1_OPTIONS).then((d) => { categoryOptions.value = d; });
 
-const emit = defineEmits(['register', 'edit', 'openChange']);
+const emit = defineEmits(['register', 'edit', 'openChange', 'audited']);
 function onPopupOpenChange(open: boolean) {
   emit('openChange', open);
 }
 const { createMessage } = useMessage();
+const [registerAuditModal, { openModal: openAuditModal, closeModal: closeAuditModal }] = useModal();
+const auditResult = ref<'pass' | 'reject'>('pass');
+const auditComment = ref('');
+const auditSubmitting = ref(false);
 
 const info = ref<Recordable>({});
 const suppliers = ref<any[]>([]);
@@ -99,16 +107,30 @@ function tag(opts: any[], v?: string) {
 }
 function nestedLabel(options: any[], value?: string) {
   if (!value) return '';
+  const found = findNestedLabel(options || [], value);
+  return found || value;
+}
+/** 仅在命中时返回 label；空子树返回空串，避免挡住后续兄弟节点查找（BUG-P07） */
+function findNestedLabel(options: any[], value: string): string {
   for (const option of options || []) {
-    if (option.value === value) return option.label;
-    const child = nestedLabel(option.children || [], value);
-    if (child) return child;
+    if (option.value === value) return option.label || value;
+    if (option.children && option.children.length) {
+      const child = findNestedLabel(option.children, value);
+      if (child) return child;
+    }
   }
-  return value;
+  return '';
 }
 const statusTag = computed(() => tag(PRODUCT_STATUS_OPTIONS, info.value.productStatus || 'enabled'));
+const auditTag = computed(() => tag(PRODUCT_AUDIT_STATUS_OPTIONS, info.value.productAuditStatus || 'draft'));
 const ingredientTag = computed(() => tag(INGREDIENT_STATUS_OPTIONS, info.value.unifiedIngredientStatus || 'auditing'));
 const clueTag = computed(() => tag(CLUE_SYNC_OPTIONS, info.value.clueSyncStatus ? '1' : '0'));
+const auditStatus = computed(() => info.value.productAuditStatus || 'draft');
+const canSubmitAudit = computed(() => auditStatus.value === 'draft' || auditStatus.value === 'rejected');
+const canAudit = computed(() => auditStatus.value === 'auditing');
+const coopSupplierCount = computed(() =>
+  suppliers.value.filter((s) => s.supplierStatus === '合作中' || s.liveSupplierStatus === '合作中').length,
+);
 
 function verifyLabel(v?: string) {
   if (!v) return '待审核';
@@ -222,6 +244,47 @@ function onEdit() {
   closePopup();
 }
 
+async function onSubmitAudit() {
+  const id = pickId(info.value);
+  if (!id) return;
+  try {
+    await submitAudit(id);
+    createMessage.success('已提交审核');
+    info.value.productAuditStatus = 'auditing';
+    emit('audited');
+  } catch (e: any) {
+    createMessage.error(e?.message || '提交审核失败');
+  }
+}
+
+function onOpenAudit(result: 'pass' | 'reject' = 'pass') {
+  auditResult.value = result;
+  auditComment.value = '';
+  openAuditModal(true);
+}
+
+async function confirmAudit() {
+  const id = pickId(info.value);
+  if (!id) {
+    closeAuditModal();
+    return;
+  }
+  auditSubmitting.value = true;
+  try {
+    const pass = auditResult.value === 'pass';
+    const res: any = await audit(id, { pass, comment: auditComment.value || undefined });
+    createMessage.success(res?.msg || res?.message || (pass ? '审核通过' : '已驳回'));
+    info.value.productAuditStatus = pass ? 'passed' : 'rejected';
+    info.value.auditComment = auditComment.value || '';
+    closeAuditModal();
+    emit('audited');
+  } catch (e: any) {
+    createMessage.error(e?.message || '审核失败');
+  } finally {
+    auditSubmitting.value = false;
+  }
+}
+
 async function onSetDefault(row: any) {
   const productId = pickId(info.value);
   const rowId = pickId(row);
@@ -319,6 +382,19 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
     destroy-on-close
   >
     <template #insertToolbar>
+      <a-button
+        v-if="canSubmitAudit"
+        v-auth="'btn_submitAudit'"
+        class="ml-[10px]"
+        @click="onSubmitAudit"
+      >提交审核</a-button>
+      <a-button
+        v-if="canAudit"
+        v-auth="'btn_audit'"
+        type="primary"
+        class="ml-[10px]"
+        @click="onOpenAudit('pass')"
+      >审核</a-button>
       <a-button @click="onSync">同步到需求商品池</a-button>
       <a-button type="primary" class="ml-[10px] kcg-primary-btn" @click="onEdit">编辑商品</a-button>
     </template>
@@ -354,20 +430,27 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div>
                 <div class="prod-title">{{ info.productName || '-' }}</div>
                 <div class="prod-sub">
-                  {{ nestedLabel(brandOptions, info.brand) }} · {{ nestedLabel(categoryOptions, info.category1) }}
+                  {{ labelOf(brandOptions, info.brand) }} · {{ nestedLabel(categoryOptions, info.category1) }}
                   <template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template>
                 </div>
                 <div class="prod-badges">
                   <span class="kcg-tag" :style="statusTag">{{ labelOf(PRODUCT_STATUS_OPTIONS, info.productStatus || 'enabled') }}</span>
+                  <span class="kcg-tag" :style="auditTag">{{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, info.productAuditStatus || 'draft') }}</span>
                   <span class="kcg-tag" :style="ingredientTag">{{ labelOf(INGREDIENT_STATUS_OPTIONS, info.unifiedIngredientStatus || 'auditing') }}</span>
                   <span class="kcg-tag" :style="clueTag">{{ info.clueSyncStatus ? '已同步需求池' : '未同步需求池' }}</span>
+                </div>
+                <div class="prod-sub" style="margin-top: 8px">
+                  我方审核：{{ labelOf(PRODUCT_AUDIT_STATUS_OPTIONS, info.productAuditStatus || 'draft') }}
+                  · 关联供应商 {{ suppliers.length }} 家
+                  · 其中已合作 {{ coopSupplierCount }} 家
+                  <template v-if="info.auditComment"> · 意见：{{ info.auditComment }}</template>
                 </div>
               </div>
             </div>
             <div class="meta-grid">
               <div><div class="mg-label">系统商品ID</div><div class="mg-val">{{ info.kcgId || info.skuCode || '-' }}</div></div>
               <div><div class="mg-label">商品条码</div><div class="mg-val">{{ info.barcode || '-' }}</div></div>
-              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ nestedLabel(brandOptions, info.brand) }}</div></div>
+              <div><div class="mg-label">商品品牌</div><div class="mg-val">{{ labelOf(brandOptions, info.brand) }}</div></div>
               <div><div class="mg-label">销售规格</div><div class="mg-val">{{ info.specModel || '-' }}<template v-if="info.salesUnit"> / {{ info.salesUnit }}</template></div></div>
               <div><div class="mg-label">商品分类</div><div class="mg-val">{{ nestedLabel(categoryOptions, info.category1) }}<template v-if="info.category2"> / {{ nestedLabel(categoryOptions, info.category2) }}</template></div></div>
             </div>
@@ -535,6 +618,7 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
                 @click="curIdx = i"
               >
                 {{ s.supplierName || s.supplierCode || `供应商${i + 1}` }}
+                <span v-if="s.supplierStatus" class="sup-status">{{ s.supplierStatus }}</span>
                 <span v-if="Number(s.isDefaultSupplier) === 1" class="tag-blue">默认</span>
                 <span v-else class="tag">{{ (s.supplierRegion || '').includes('美') || (s.currency || '') === 'USD' ? '美国' : '中国' }}</span>
               </button>
@@ -544,7 +628,10 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
               <div class="doc-head">
                 <div>
                   <div class="doc-name">{{ cur.supplierName || '-' }}</div>
-                  <div class="gray">{{ regionOf(cur) }} · {{ Number(cur.isDefaultSupplier) === 1 ? '默认供应商' : '关联供应商' }}</div>
+                  <div class="gray">
+                    {{ regionOf(cur) }} · {{ Number(cur.isDefaultSupplier) === 1 ? '默认供应商' : '关联供应商' }}
+                    <template v-if="cur.supplierStatus"> · {{ cur.supplierStatus }}</template>
+                  </div>
                 </div>
                 <span class="kcg-tag" :style="verifyTone(cur.verifyStatus)">{{ verifyLabel(cur.verifyStatus) }}</span>
               </div>
@@ -728,6 +815,36 @@ const currentOrders = computed(() => (orderTab.value === 'clue' ? clueOrders.val
       </div>
     </div>
     <Preview ref="filePreviewRef" :show-download="true" />
+
+    <BasicModal
+      @register="registerAuditModal"
+      title="商品合作审核"
+      :width="480"
+      :centered="true"
+      :mask-closable="false"
+      :destroy-on-close="true"
+      :confirm-loading="auditSubmitting"
+      show-ok-btn
+      ok-text="确认提交"
+      @ok="confirmAudit"
+    >
+      <div style="margin-bottom: 8px; color: #4c4763">
+        商品：{{ info.productName || '-' }}（{{ info.skuCode || '-' }}）
+      </div>
+      <a-radio-group v-model:value="auditResult" style="display: flex; gap: 24px">
+        <a-radio value="pass">通过</a-radio>
+        <a-radio value="reject">驳回</a-radio>
+      </a-radio-group>
+      <a-textarea
+        v-model:value="auditComment"
+        placeholder="审核意见（选填）"
+        :rows="3"
+        style="margin-top: 12px"
+      />
+      <div style="margin-top: 10px; font-size: 12px; color: #a5a3b8">
+        通过后：关联且已「合作中」的供应商商品将自动进入预合作商品池
+      </div>
+    </BasicModal>
   </BasicPopup>
 </template>
 
@@ -844,6 +961,10 @@ $bg: #f4f2fb;
   font-size: 12.5px; color: #52657d; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
 }
 .sup-tab.on { background: $purple-soft; border-color: #c8c6fb; color: $purple; font-weight: 600; }
+.sup-status {
+  display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 6px;
+  font-size: 11px; background: rgba(115, 103, 240, 0.12); color: #6d5ef0;
+}
 .tag-blue { font-size: 11px; color: $purple; background: #efeafb; padding: 1px 6px; border-radius: 4px; }
 .tag { font-size: 11px; color: #8d8aa3; background: #f0f2f5; padding: 1px 6px; border-radius: 4px; }
 

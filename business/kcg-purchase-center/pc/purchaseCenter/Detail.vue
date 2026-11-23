@@ -996,11 +996,15 @@ watch(
 </template>
 
 <style scoped>
-/* 子页面：占内容区，左侧系统菜单仍可见 */
+/* 子页面：随内容撑开，由 .app-main 滚动，避免底部裁切 */
 .pc-subpage {
-  background: #f5f5f9;
+  box-sizing: border-box;
   min-height: 100%;
-  padding: 16px;
+  height: auto;
+  overflow: visible;
+  background: #f5f5f9;
+  padding: 16px 16px 28px;
+  -webkit-overflow-scrolling: touch;
 }
 .pc-subpage-bar {
   display: flex;
@@ -1023,16 +1027,12 @@ watch(
   --pc-primary: #7c6bf0;
   --pc-soft: #efeaff;
   --pc-border: #d9d0ff;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
   background: #f5f6fa;
 }
 .pd-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
-  padding: 4px 16px 12px;
+  /* 不再嵌套 overflow:auto，随 .pc-subpage / .app-main 一起滚 */
+  overflow: visible;
+  padding: 4px 16px 28px;
 }
 .pd-head {
   display: flex;

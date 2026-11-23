@@ -343,21 +343,14 @@ function goStores(record: Recordable) {
   const q = companyId ? `customerId=${id}&companyId=${companyId}` : `customerId=${id}`;
   router.push(`/kcg/storeMgmt/store/index?${q}`);
 }
+/** 开户/授信在客户公司表单办理，不再跳转到门店开户/授信模块 */
 function goOnboard(record: Recordable) {
   const id = pickId(record);
   if (!id) {
     createMessage.warning('缺少客户ID');
     return;
   }
-  router.push(`/kcg/storeMgmt/onboard/index?customerId=${encodeURIComponent(id)}`);
-}
-function goCredit(record: Recordable) {
-  const id = pickId(record);
-  if (!id) {
-    createMessage.warning('缺少客户ID');
-    return;
-  }
-  router.push(`/kcg/storeMgmt/credit/index?customerId=${encodeURIComponent(id)}`);
+  openFormPopup(true, { id, tab: 'bank' });
 }
 
 function onDelete(record: Recordable) {
@@ -518,8 +511,7 @@ onMounted(async () => {
                   <template #overlay>
                     <a-menu>
                       <a-menu-item @click="goStores(record)">查看门店</a-menu-item>
-                      <a-menu-item @click="goOnboard(record)">开户申请</a-menu-item>
-                      <a-menu-item @click="goCredit(record)">信用申请</a-menu-item>
+                      <a-menu-item @click="goOnboard(record)">开户 / 授信（$5,000/店）</a-menu-item>
                     </a-menu>
                   </template>
                 </a-dropdown>

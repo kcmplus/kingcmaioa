@@ -4,7 +4,7 @@ import type { RouteLocationNormalizedLoaded } from 'vue-router';
 
 import type { MenuRecordRaw } from '@vben/types';
 
-import { computed, onMounted, useSlots, watch } from 'vue';
+import { computed, inject, onMounted, useSlots, watch } from 'vue';
 import { useRoute } from 'vue-router';
 
 import { useRefresh } from '@vben/hooks';
@@ -43,6 +43,7 @@ const {
 } = usePreferences();
 const accessStore = useAccessStore();
 const { refresh } = useRefresh();
+const translateMenuName = inject<(name: string) => string>('kcgMenuNameTranslator', (name) => $t(name));
 
 const sidebarTheme = computed(() => {
   const dark = isDark.value || preferences.theme.semiDarkSidebar;
@@ -101,10 +102,10 @@ const { extraActiveMenu, extraMenus, handleDefaultSelect, handleMenuMouseEnter, 
 function wrapperMenus(menus: MenuRecordRaw[], deep: boolean = true) {
   return deep
     ? mapTree(menus, (item) => {
-        return { ...cloneDeep(item), name: $t(item.name) };
+        return { ...cloneDeep(item), name: translateMenuName(item.name) };
       })
     : menus.map((item) => {
-        return { ...cloneDeep(item), name: $t(item.name) };
+        return { ...cloneDeep(item), name: translateMenuName(item.name) };
       });
 }
 

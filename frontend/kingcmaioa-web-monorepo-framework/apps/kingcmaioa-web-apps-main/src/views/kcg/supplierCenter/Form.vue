@@ -759,12 +759,12 @@ async function handleSubmit(submitAudit = false) {
             </div>
             <div class="kcg-section-title">系统信息</div>
             <div class="kcg-grid">
-              <div class="kcg-field"><label>创建人</label><kingcmaioa-user-select v-if="form.creatorUserId" :value="form.creatorUserId" disabled /><a-input v-else value="保存后生成" disabled /></div>
+              <div class="kcg-field"><label>创建人</label><kingcmaioa-user-select v-if="form.creatorUserId" :value="form.creatorUserId" disabled /><a-input v-else placeholder="保存后生成" disabled /></div>
               <div class="kcg-field"><label>创建时间</label><a-input :value="creatorTimeText" disabled /></div>
-              <div class="kcg-field"><label>更新人</label><kingcmaioa-user-select v-if="form.lastModifyUserId" :value="form.lastModifyUserId" disabled /><a-input v-else value="保存后生成" disabled /></div>
+              <div class="kcg-field"><label>更新人</label><kingcmaioa-user-select v-if="form.lastModifyUserId" :value="form.lastModifyUserId" disabled /><a-input v-else placeholder="保存后生成" disabled /></div>
               <div class="kcg-field"><label>更新时间</label><a-input :value="modifyTimeText" disabled /></div>
-              <div class="kcg-field"><label>最后提交审核人</label><kingcmaioa-user-select v-if="form.lastSubmitBy" :value="form.lastSubmitBy" disabled /><a-input v-else value="保存后生成" disabled /></div>
-              <div class="kcg-field"><label>最后审核时间</label><a-input :value="fmtDateTime(form.lastAuditAt) || '保存后生成'" disabled /></div>
+              <div class="kcg-field"><label>最后提交审核人</label><kingcmaioa-user-select v-if="form.lastSubmitBy" :value="form.lastSubmitBy" disabled /><a-input v-else placeholder="保存后生成" disabled /></div>
+              <div class="kcg-field"><label>最后审核时间</label><a-input :value="fmtDateTime(form.lastAuditAt)" placeholder="保存后生成" disabled /></div>
             </div>
           </section>
 
@@ -777,12 +777,8 @@ async function handleSubmit(submitAudit = false) {
 <style scoped lang="scss">
 @import './helper/vx-select.scss';
 
-.kcg-form { background: #f3f7fc; padding: 14px 20px 12px; max-height: calc(100vh - 130px); overflow-y: auto; overflow-x: hidden; }
-:deep(.kingcmaioa-popup__body),
-:deep(.ant-modal-body),
-:deep(.ant-modal-content) { max-height: calc(100vh - 60px); overflow: hidden; display: flex; flex-direction: column; }
-:deep(.kingcmaioa-popup__body) > div,
-:deep(.ant-modal-body) > div { min-height: 0; }
+/* 交给 full-popup 的 ScrollContainer 滚动，避免 max-height 再套一层裁切 */
+.kcg-form { background: #f3f7fc; padding: 14px 20px 28px; overflow: visible; }
 .kcg-form-head { position: sticky; top: 0; z-index: 20; background: #f3f7fc; padding: 4px 0 12px; display: flex; align-items: center; gap: 18px; margin-bottom: 14px; }
 .kcg-form-head h1 { font-size: 22px; margin: 0; }
 .kcg-form-head-actions { margin-left: auto; display: flex; gap: 9px; align-items: center; }

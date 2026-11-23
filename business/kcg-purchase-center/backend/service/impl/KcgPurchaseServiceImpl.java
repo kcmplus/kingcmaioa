@@ -350,10 +350,15 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
             if (product == null) {
                 continue;
             }
-            if (supplierId == null && StringUtil.isNotEmpty(product.getDefaultSupplierId())) {
+            if (StringUtil.isEmpty(product.getDefaultSupplierId())) {
+                throw new IllegalArgumentException("商品“" + product.getProductName() + "”未维护默认供应商，请先补充商品供应商资料");
+            }
+            if (supplierId == null) {
                 supplierId = product.getDefaultSupplierId();
                 supplierCode = product.getDefaultSupplierCode();
                 supplierName = product.getDefaultSupplierName();
+            } else if (!supplierId.equals(product.getDefaultSupplierId())) {
+                throw new IllegalArgumentException("一张采购单只能包含同一供应商的商品，请按供应商分别创建");
             }
             BigDecimal price = product.getPurchasePrice();
             if (price == null && cartItem.getSalePrice() != null) {
@@ -398,7 +403,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         poForm.setPoType("normal");
         poForm.setPoScene("direct");
         poForm.setPurchaseType("domestic");
-        poForm.setSourceType("cart");
+        poForm.setSourceType("direct");
         poForm.setSupplierId(supplierId);
         poForm.setSupplierCode(supplierCode);
         poForm.setSupplierName(supplierName);
@@ -427,7 +432,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         poForm.setReceiveStatus("pending");
         poForm.setQcStatus("pending");
         poForm.setShipStatus("unshipped");
-        poForm.setRemark("选品购物车创建，待补齐客户门店与费用后提交审批");
+        poForm.setRemark("直接选品创建，待确认采购信息后提交审批");
         poForm.setTableItem(items);
 
         KcgPurchaseEntity entity = copyBean(poForm, KcgPurchaseEntity.class);
@@ -439,7 +444,7 @@ public class KcgPurchaseServiceImpl extends SuperServiceImpl<KcgPurchaseMapper, 
         entity.setCreatorUserId(UserProvider.getLoginUserId());
         this.save(entity);
         saveChildren(entity.getId(), poForm, false);
-        addLog(entity.getId(), "draft", "选品创建采购草稿", entity.getBuyerName());
+        addLog(entity.getId(), "draft", "直接选品创建采购草稿", entity.getBuyerName());
 
         Map<String, Object> result = new HashMap<>(4);
         result.put("id", entity.getId());

@@ -82,7 +82,7 @@ onActivated(load);
   <div class="kcg-list-page is-fixed">
     <div class="kcg-head">
       <div>
-        <div class="kcg-title">需求池</div>
+        <div class="kcg-title">补货商品库</div>
         <div class="kcg-subtitle">挑选商品加入需求单</div>
       </div>
       <div class="kcg-head-actions">

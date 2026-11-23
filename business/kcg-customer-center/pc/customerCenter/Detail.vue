@@ -10,6 +10,7 @@ import {
   BIZ_REGION_OPTIONS,
   BUSINESS_TYPE_OPTIONS,
   COOP_YEARS_OPTIONS,
+  CREDIT_PER_STORE_USD,
   CUSTOMER_SOURCE_OPTIONS,
   CUSTOMER_STATUS_OPTIONS,
   EMPLOYEE_OPTIONS,
@@ -64,6 +65,10 @@ const customerStatusOptions = ref<DictOption[]>(withStyleFallback(CUSTOMER_STATU
 const title = computed(() =>
   info.value.legalName ? `客户详情 · ${info.value.legalName}` : '客户详情',
 );
+
+/** 公司授信建议额度：门店数 × $5,000 */
+const storeCountForCredit = computed(() => Math.max(tableStore.value?.length || 0, 0));
+const suggestedCredit = computed(() => storeCountForCredit.value * CREDIT_PER_STORE_USD);
 
 /** 客户状态胶囊配色，按状态文案语义着色（字典值不固定，用关键词兜底） */
 const statusChip = computed(() => {
@@ -223,6 +228,7 @@ const [registerPopup] = usePopupInner(async (data) => {
           <div class="kcg-dv-stat">
             <div class="l">申请额度</div>
             <div class="n money">{{ money(info.applyCreditLimit) }}</div>
+            <div v-if="storeCountForCredit" class="vx-stat-sub">建议 ${{ suggestedCredit.toLocaleString() }}（{{ storeCountForCredit }}×$5,000）</div>
           </div>
           <div class="kcg-dv-stat">
             <div class="l">预计月采购</div>
@@ -298,7 +304,11 @@ const [registerPopup] = usePopupInner(async (data) => {
           </div>
 
           <div v-show="activeTab === 'bank'" class="vx-panel-block">
-            <div class="vx-panel-head"><span class="vx-panel-bar" /><span>银行与信用</span></div>
+            <div class="vx-panel-head">
+              <span class="vx-panel-bar" />
+              <span>银行与信用</span>
+              <span class="vx-panel-hint">{{ FORM_TAB_HINTS.bank }}</span>
+            </div>
             <div class="kcg-dv-grid">
               <div class="kcg-dv-cell"><div class="k">银行名称</div><div class="v">{{ info.bankName || '-' }}</div></div>
               <div class="kcg-dv-cell"><div class="k">分行</div><div class="v">{{ info.bankBranch || '-' }}</div></div>
@@ -307,7 +317,11 @@ const [registerPopup] = usePopupInner(async (data) => {
               <div class="kcg-dv-cell"><div class="k">账户类型</div><div class="v">{{ labelOf(accountTypeOptions, info.accountType) }}</div></div>
               <div class="kcg-dv-cell"><div class="k">银行账号</div><div class="v mono">{{ info.bankAccountNo ? '******' : '-' }}</div></div>
               <div class="kcg-dv-cell"><div class="k">结算方式</div><div class="v">{{ labelOf(settleMethodOptions, info.settleMethod) }}</div></div>
-              <div class="kcg-dv-cell"><div class="k">申请额度</div><div class="v money">{{ money(info.applyCreditLimit) }}</div></div>
+              <div class="kcg-dv-cell">
+                <div class="k">申请额度</div>
+                <div class="v money">{{ money(info.applyCreditLimit) }}</div>
+                <div v-if="storeCountForCredit" class="vx-stat-sub">建议 ${{ suggestedCredit.toLocaleString() }} = {{ storeCountForCredit }} 店 × $5,000</div>
+              </div>
               <div class="kcg-dv-cell"><div class="k">申请账期</div><div class="v">{{ labelOf(paymentTermOptions, info.applyPaymentTerm) }}</div></div>
               <div class="kcg-dv-cell"><div class="k">预计月采购</div><div class="v money">{{ money(info.estMonthlyPurchase) }}</div></div>
               <div class="kcg-dv-cell span2"><div class="k">备注</div><div class="v">{{ info.creditRemark || '-' }}</div></div>
@@ -318,7 +332,7 @@ const [registerPopup] = usePopupInner(async (data) => {
             <div class="vx-panel-head">
               <span class="vx-panel-bar" />
               <span>关联门店</span>
-              <span class="vx-panel-hint">{{ FORM_TAB_HINTS.store }} · 共 {{ tableStore.length }} 家</span>
+              <span class="vx-panel-hint">{{ FORM_TAB_HINTS.store }} · 共 {{ tableStore.length }} 家 · 门店不开户不授信</span>
               <a-button size="small" type="primary" style="margin-left: auto" @click="goAddStore">+ 新建门店</a-button>
             </div>
             <div v-for="(row, idx) in tableStore" :key="row.id || idx" class="vx-store-card">
@@ -425,11 +439,21 @@ const [registerPopup] = usePopupInner(async (data) => {
 .vx-form-panel {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   background: #fff;
   border-radius: 8px;
   padding: 12px 14px 16px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid #ebe9f1;
+}
+.vx-stat-sub {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 400;
+  color: #a5a3ae;
+  line-height: 1.35;
 }
 .vx-panel-head {
   display: flex;

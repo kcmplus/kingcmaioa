@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, inject, onBeforeMount, onMounted, watch } from 'vue';
+import { computed, inject, onBeforeMount, onMounted, provide, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useModal } from '@kingcmaioa/ui/modal';
@@ -11,6 +11,7 @@ import { useTabbarStore, useUserStore } from '@vben/stores';
 
 import { useWebSocket } from '#/hooks/web/useWebSocket';
 import { useAuthStore } from '#/store';
+import { kcgMenuUi } from '#/locales/kcg-ui';
 import { getAuthMediaUrl, getKingcmaioaAppEnCode, getRealKingcmaioaAppEnCode } from '#/utils/kingcmaioa';
 import FlowDesginModal from '#/views/onlineDev/flowEngine/DesignForm.vue';
 import FormDesginModal from '#/views/onlineDev/formDesign/Form.vue';
@@ -45,6 +46,7 @@ const isKcgSupplyApp = computed(() => getRealKingcmaioaAppEnCode() === 'kcgSuppl
 const layoutClass = computed(() =>
   ['kingcmaioa-web-apps-main-layout', isKcgSupplyApp.value ? 'vx-kcg-layout' : ''].filter(Boolean).join(' '),
 );
+if (isKcgSupplyApp.value) provide('kcgMenuNameTranslator', kcgMenuUi);
 
 async function handleLogout() {
   await authStore.logout(false);

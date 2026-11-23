@@ -308,7 +308,7 @@ export function resolveOptionStyle(opt?: Partial<DictOption> | null, index = 0) 
 export function withStyleFallback(list: DictOption[]): DictOption[] {
   return (list || []).map((o, i) => {
     const s = resolveOptionStyle(o, i);
-    return { ...o, color: s.color, tone: s.tone, soft: s.soft };
+    return { ...o, get label() { return o.label; }, color: s.color, tone: s.tone, soft: s.soft };
   });
 }
 

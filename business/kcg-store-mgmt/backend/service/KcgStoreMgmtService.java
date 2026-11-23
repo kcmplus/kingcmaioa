@@ -45,6 +45,9 @@ public interface KcgStoreMgmtService {
 
     void updateStore(String id, KcgSmStoreForm form);
 
+    /** 转让门店负责人（更新 f_creator_user_id，影响门店订单「我的门店」归属） */
+    void transferStoreOwner(String id, String ownerId);
+
     void deleteStore(String id);
 
     List<KcgSmOnboardEntity> getOnboardList(KcgSmOnboardPagination pagination);

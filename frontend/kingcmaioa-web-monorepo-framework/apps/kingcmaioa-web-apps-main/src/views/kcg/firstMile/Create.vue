@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { kcgUi } from '#/locales/kcg-ui';
 import { computed, onMounted, reactive, ref } from 'vue';
 import {
   ArrowLeftOutlined,
@@ -132,9 +133,9 @@ function productPickBlocked(p: Recordable): { blocked: boolean; reason: string }
   const hit = findOccupiedLine(p.productId, p.warehouseCode || '');
   if (!hit) return { blocked: false, reason: '' };
   if (hit.purchaseId) {
-    return { blocked: true, reason: `已在采购单 ${hit.purchaseNo || ''} 中` };
+    return { blocked: true, reason: kcgUi('已在采购单 {0} 中', [hit.purchaseNo || '']) };
   }
-  return { blocked: true, reason: '已添加' };
+  return { blocked: true, reason: kcgUi('已添加') };
 }
 
 const availablePickCount = computed(
@@ -633,13 +634,13 @@ onMounted(loadWarehouses);
 
 <style scoped>
 .fm-create {
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  overflow-y: auto;
   box-sizing: border-box;
-  padding: 0 16px 24px;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 0 16px 28px;
   background: #f5f6f8;
+  -webkit-overflow-scrolling: touch;
 }
 
 .fm-topbar {

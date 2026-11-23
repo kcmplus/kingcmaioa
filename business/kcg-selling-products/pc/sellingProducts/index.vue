@@ -14,7 +14,10 @@ import {
 import { Spin as ASpin } from 'ant-design-vue';
 import { useGo, useMessage } from '@kingcmaioa/hooks';
 import { usePopup } from '@kingcmaioa/ui/popup';
+import { useI18n } from '@vben/locales';
 import { getList as getProductList } from '#/api/kcg/productCenter';
+import { createFromCart } from '#/api/kcg/purchaseCenter';
+import { getList as getSupplierList } from '#/api/kcg/supplierCenter';
 import {
   BRAND_OPTIONS,
   CATEGORY1_OPTIONS,
@@ -32,14 +35,20 @@ import {
   packText,
   refPurchasePrice,
 } from './helper/utils';
+import { canCreateDirectPurchase, commonDefaultSupplierId } from './helper/directPurchase';
 import Detail from './Detail.vue';
 import KcgListPager from '../_shared/KcgListPager.vue';
 
 defineOptions({ name: 'KcgSellingProducts' });
 
 const { createMessage } = useMessage();
+const { t, locale } = useI18n();
 const go = useGo();
 const submitting = ref(false);
+const supplierSelectionOpen = ref(false);
+const supplierLoading = ref(false);
+const selectedSupplierId = ref<string>();
+const supplierOptions = ref<Array<{ id: string; name: string; code?: string }>>([]);
 const [registerDetail, { openPopup: openDetailPopup }] = usePopup();
 const detailOpen = ref(false);
 const popupOpen = computed(() => detailOpen.value);
@@ -127,6 +136,7 @@ const CART_PREVIEW_LIMIT = 6;
 const cartExpanded = ref(false);
 
 const cartSkuCount = computed(() => cart.value.length);
+const directPurchaseReady = computed(() => canCreateDirectPurchase(cart.value));
 /**
  * 需求池跨商品汇总不能统一标“箱”：各商品基本单位不同（盒/包/瓶），
  * 按单位分组累加后再拼接，避免把 2 盒显示成 2 箱。
@@ -178,6 +188,10 @@ function brandLabel(row: Recordable) {
 
 function supplierLabel(row: Recordable) {
   return row.defaultSupplierName || row.supplierName || '-';
+}
+
+function displayProductName(row: Recordable) {
+  return locale.value === 'en-US' && row.productNameEn ? row.productNameEn : row.productName || '-';
 }
 
 function priceLine(row: Recordable) {
@@ -292,7 +306,7 @@ function addToCart(row: Recordable, qty = 1) {
   } else {
     cart.value.push({
       id,
-      productName: row.productName || '-',
+      productName: displayProductName(row),
       productNameEn: row.productNameEn,
       skuCode: row.skuCode || row.kcgId,
       kcgId: row.kcgId || row.skuCode,
@@ -353,6 +367,82 @@ function createClueOrder() {
   go(resolveClueCreatePath());
 }
 
+async function openDirectPurchaseDialog() {
+  if (!cart.value.length) {
+    createMessage.warning(t('kcg.directPurchase.selectProducts'));
+    return;
+  }
+
+  supplierSelectionOpen.value = true;
+  await loadSupplierOptions();
+}
+
+async function loadSupplierOptions() {
+  if (supplierLoading.value) return;
+  supplierLoading.value = true;
+  supplierOptions.value = [];
+  selectedSupplierId.value = undefined;
+  try {
+    const res = await getSupplierList({
+      currentPage: 1,
+      pageSize: 500,
+      supplierStatus: '合作中',
+    });
+    const payload = res?.data || res || {};
+    const rows = Array.isArray(payload.list) ? payload.list : [];
+    supplierOptions.value = rows
+      .map((row: Recordable) => ({
+        id: String(row.id || row.f_id || row.fId || '').trim(),
+        name: String(row.supplierName || row.name || '').trim(),
+        code: String(row.supplierCode || '').trim() || undefined,
+      }))
+      .filter((supplier) => supplier.id && supplier.name);
+
+    const defaultSupplierId = commonDefaultSupplierId(cart.value) || '';
+    selectedSupplierId.value = supplierOptions.value.some((supplier) => supplier.id === defaultSupplierId)
+      ? defaultSupplierId
+      : undefined;
+  } catch (e: any) {
+    createMessage.error(e?.message || t('kcg.directPurchase.loadSuppliersFailed'));
+  } finally {
+    supplierLoading.value = false;
+  }
+}
+
+async function createDirectPurchaseOrder() {
+  if (!cart.value.length) {
+    createMessage.warning(t('kcg.directPurchase.selectProducts'));
+    return;
+  }
+  if (!selectedSupplierId.value) {
+    createMessage.warning(t('kcg.directPurchase.supplierRequired'));
+    return;
+  }
+
+  submitting.value = true;
+  try {
+    const res = await createFromCart({
+      supplierId: selectedSupplierId.value,
+      items: cart.value.map((item) => ({
+        productId: item.id,
+        qty: item.qty,
+        salePrice: item.salePrice,
+      })),
+    });
+    const data = res?.data || res || {};
+    cart.value = [];
+    supplierSelectionOpen.value = false;
+    createMessage.success(t('kcg.directPurchase.created', { poNo: data.poNo || '' }));
+    go(data.poNo
+      ? `/kcg/purchaseCenter/index?poNo=${encodeURIComponent(data.poNo)}`
+      : '/kcg/purchaseCenter/index');
+  } catch (e: any) {
+    createMessage.error(e?.message || t('kcg.directPurchase.createFailed'));
+  } finally {
+    submitting.value = false;
+  }
+}
+
 onMounted(async () => {
   await loadDicts();
   await loadProducts();
@@ -362,6 +452,7 @@ onMounted(async () => {
 <template>
   <div class="sp-page" :class="{ 'kcg-has-popup': popupOpen }">
     <div v-show="!popupOpen" class="kcg-list-layer">
+    <div class="sp-page-title">{{ t('kcg.replenishmentCatalog.title') }}</div>
     <!-- 筛选 + 快捷操作 -->
     <div class="sp-filter-bar">
       <div class="sp-filters">
@@ -446,7 +537,7 @@ onMounted(async () => {
               </div>
 
               <div class="sp-card-body">
-                <div class="sp-name" :title="row.productName">{{ row.productName || '-' }}</div>
+                <div class="sp-name" :title="displayProductName(row)">{{ displayProductName(row) }}</div>
                 <div class="sp-line">品牌 {{ brandLabel(row) }}</div>
                 <div class="sp-line" :title="supplierLabel(row)">供应商 {{ supplierLabel(row) }}</div>
                 <div class="sp-ref-price">{{ priceLine(row) }}</div>
@@ -527,9 +618,58 @@ onMounted(async () => {
         </div>
 
         <div class="sp-cart-actions">
-          <a-button type="primary" block class="sp-cart-submit" :loading="submitting" @click="createClueOrder">
-            下一步：创建需求单
+          <a-button block class="sp-cart-submit" :disabled="!cart.length || submitting" @click="createClueOrder">
+            {{ t('kcg.directPurchase.createDemandOrder') }}
           </a-button>
+          <a-button
+            type="primary"
+            block
+            class="sp-cart-submit"
+            :disabled="!directPurchaseReady || submitting"
+            :loading="submitting"
+            @click="openDirectPurchaseDialog"
+          >
+            {{ t('kcg.directPurchase.createPurchaseOrder') }}
+          </a-button>
+          <div v-if="supplierSelectionOpen" class="sp-direct-supplier">
+            <div class="sp-direct-supplier-title">
+              {{ t('kcg.directPurchase.selectSupplierTitle') }}
+            </div>
+            <a-alert
+              type="info"
+              show-icon
+              :message="t('kcg.directPurchase.supplierSelectionHint')"
+            />
+            <a-spin :spinning="supplierLoading">
+              <a-select
+                v-model:value="selectedSupplierId"
+                class="sp-direct-supplier-select"
+                show-search
+                option-filter-prop="label"
+                :placeholder="t('kcg.directPurchase.supplierPlaceholder')"
+                :options="supplierOptions.map((supplier) => ({
+                  value: supplier.id,
+                  label: supplier.code ? `${supplier.name} (${supplier.code})` : supplier.name,
+                }))"
+              />
+              <div v-if="!supplierLoading && !supplierOptions.length" class="sp-direct-supplier-empty">
+                <span>{{ t('kcg.directPurchase.noSuppliers') }}</span>
+                <a-button type="link" @click="go('/kcg/supplierCenter/index')">
+                  {{ t('kcg.directPurchase.manageSuppliers') }}
+                </a-button>
+              </div>
+            </a-spin>
+            <a-button
+              type="primary"
+              block
+              class="sp-cart-submit"
+              :disabled="!cart.length || !selectedSupplierId || submitting || supplierLoading"
+              :loading="submitting"
+              @click="createDirectPurchaseOrder"
+            >
+              {{ t('kcg.directPurchase.nextCreatePurchaseOrder') }}
+            </a-button>
+          </div>
         </div>
       </aside>
     </div>
@@ -559,6 +699,12 @@ onMounted(async () => {
   max-height: 100%;
   overflow: hidden;
   padding: 0;
+}
+.sp-page-title {
+  margin: 0 0 12px;
+  color: #2f3542;
+  font-size: 21px;
+  font-weight: 700;
 }
 .kcg-list-layer { min-height: 100%; }
 
@@ -1257,6 +1403,36 @@ onMounted(async () => {
   margin-top: 12px;
   padding-top: 12px;
   border-top: 1px solid #eef1f6;
+}
+.sp-direct-hint {
+  color: #b45309;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.sp-direct-supplier {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #d7e1ff;
+  border-radius: 10px;
+  background: #f8faff;
+}
+.sp-direct-supplier-title {
+  color: #1e3a5f;
+  font-size: 14px;
+  font-weight: 700;
+}
+.sp-direct-supplier-select {
+  width: 100%;
+}
+.sp-direct-supplier-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: #8b5a12;
+  font-size: 12px;
 }
 .sp-cart-draft {
   height: 36px !important;

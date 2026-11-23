@@ -161,21 +161,43 @@ public class KcgDataScopeServiceImpl implements KcgDataScopeService {
         String scope = currentScopeType();
         List<String> allowed = visibleOwnerIds();
         Set<String> ids = new LinkedHashSet<>();
+        Map<String, Integer> storeCountMap = new LinkedHashMap<>();
         if (SCOPE_ALL.equals(scope)) {
-            // 全部范围时列出实际拥有门店的销售 + 本人
+            // 全部范围时列出实际拥有门店的销售 + 本人（用 selectObjs 避免 DISTINCT 映射不到实体字段）
             if (StringUtil.isNotEmpty(uid)) {
                 ids.add(uid);
             }
-            QueryWrapper<KcgSmStoreEntity> qw = new QueryWrapper<>();
-            qw.select("DISTINCT f_creator_user_id");
-            List<KcgSmStoreEntity> rows = storeMapper.selectList(qw);
-            for (KcgSmStoreEntity row : rows) {
-                if (row != null && StringUtil.isNotEmpty(row.getCreatorUserId())) {
-                    ids.add(row.getCreatorUserId());
+            List<Object> ownerObjs = storeMapper.selectObjs(
+                    new QueryWrapper<KcgSmStoreEntity>().select("DISTINCT f_creator_user_id"));
+            if (ownerObjs != null) {
+                for (Object o : ownerObjs) {
+                    if (o == null) {
+                        continue;
+                    }
+                    String oid = String.valueOf(o).trim();
+                    if (StringUtil.isNotEmpty(oid)) {
+                        ids.add(oid);
+                    }
                 }
             }
         } else if (allowed != null) {
             ids.addAll(allowed);
+        }
+        // 各负责人名下门店数（方便前端切换时看到谁有店）
+        if (!ids.isEmpty()) {
+            QueryWrapper<KcgSmStoreEntity> cq = new QueryWrapper<>();
+            cq.select("f_id", "f_creator_user_id");
+            cq.and(w -> w.isNull("disabledMark").or().eq("disabledMark", 0));
+            cq.in("f_creator_user_id", ids);
+            List<KcgSmStoreEntity> owned = storeMapper.selectList(cq);
+            if (owned != null) {
+                for (KcgSmStoreEntity s : owned) {
+                    if (s == null || StringUtil.isEmpty(s.getCreatorUserId())) {
+                        continue;
+                    }
+                    storeCountMap.merge(s.getCreatorUserId(), 1, Integer::sum);
+                }
+            }
         }
         List<UserEntity> users = loadUsers(ids);
         Map<String, String> posMap;
@@ -194,6 +216,7 @@ public class KcgDataScopeServiceImpl implements KcgDataScopeService {
             m.put("positionId", u.getPositionId());
             m.put("positionName", u.getPositionId() != null ? posMap.get(u.getPositionId()) : null);
             m.put("isSelf", u.getId().equals(uid));
+            m.put("storeCount", storeCountMap.getOrDefault(u.getId(), 0));
             list.add(m);
         }
         // 本人排在最前

@@ -250,7 +250,17 @@ async function onCopy() {
 </template>
 
 <style scoped>
-.cd-page { padding: 8px 20px 28px; background: #f5f7fb; min-height: 100%; color: #1e3a5f; }
+.cd-page {
+  /* 不锁 height:100%，交给 .app-main 纵向滚动，避免底部内容看不了 */
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 8px 20px 28px;
+  background: #f5f7fb;
+  color: #1e3a5f;
+  -webkit-overflow-scrolling: touch;
+}
 .cd-head { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .cd-title-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cd-title { margin: 0; font-size: 22px; font-weight: 700; color: #1f2937; }

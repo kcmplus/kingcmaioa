@@ -17,6 +17,7 @@ import com.kingcmaioa.model.kcgstoremgmt.KcgSmOnboardForm;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmOnboardPagination;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmStoreForm;
 import com.kingcmaioa.model.kcgstoremgmt.KcgSmStorePagination;
+import com.kingcmaioa.model.kcgstoremgmt.KcgSmTransferOwnerForm;
 import com.kingcmaioa.service.KcgStoreMgmtService;
 import com.kingcmaioa.util.JsonUtil;
 import io.swagger.v3.oas.annotations.Operation;
@@ -166,6 +167,17 @@ public class KcgStoreMgmtController {
     public ActionResult<Object> updateStore(@PathVariable("id") String id, @RequestBody KcgSmStoreForm form) {
         try {
             kcgStoreMgmtService.updateStore(id, form);
+            return ActionResult.success(MsgCode.SU004.get());
+        } catch (RuntimeException ex) {
+            return ActionResult.fail(ex.getMessage());
+        }
+    }
+
+    @Operation(summary = "转让门店负责人")
+    @PostMapping("/store/{id}/transferOwner")
+    public ActionResult<Object> transferStoreOwner(@PathVariable("id") String id, @RequestBody KcgSmTransferOwnerForm form) {
+        try {
+            kcgStoreMgmtService.transferStoreOwner(id, form == null ? null : form.getOwnerId());
             return ActionResult.success(MsgCode.SU004.get());
         } catch (RuntimeException ex) {
             return ActionResult.fail(ex.getMessage());

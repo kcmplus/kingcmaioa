@@ -379,6 +379,7 @@ public class KcgCustomerServiceImpl extends SuperServiceImpl<KcgCustomerMapper, 
                         .set("apEmail", customer.getApEmail())
                         .set("apPhone", customer.getApPhone())
                         .set("regAddress", regAddr)
+                        .set("billAddress", regAddr)
                         .set("shipAddress", shipAddr)
                         .set("customerId", customer.getId())
                         .set("f_last_modify_time", new Date())
@@ -403,6 +404,7 @@ public class KcgCustomerServiceImpl extends SuperServiceImpl<KcgCustomerMapper, 
         co.setApEmail(customer.getApEmail());
         co.setApPhone(customer.getApPhone());
         co.setRegAddress(regAddr);
+        co.setBillAddress(regAddr);
         co.setShipAddress(shipAddr);
         co.setCustomerId(customer.getId());
         co.setAccountStatus("profile");

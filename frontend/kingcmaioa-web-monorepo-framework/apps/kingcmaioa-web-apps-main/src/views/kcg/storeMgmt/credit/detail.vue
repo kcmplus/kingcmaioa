@@ -36,51 +36,51 @@ const stepCurrent = computed(() => {
 const asked = computed(() => {
   const a = Number(info.value.applyLimit || 0);
   const t = info.value.applyTerm || '';
-  return a > 0 || t ? `$${a.toLocaleString()}${t ? ` · ${t}` : ''}` : '—';
+  return a > 0 || t ? `$${a.toLocaleString()}${t ? ` ?? ${t}` : ''}` : '??';
 });
 
 const got = computed(() => {
-  if (status.value !== 'approved') return '—';
+  if (status.value !== 'approved') return '??';
   const a = Number(info.value.approvedLimit || 0);
   const t = info.value.approvedTerm || '';
-  return `$${a.toLocaleString()}${t ? ` · ${t}` : ''}`;
+  return `$${a.toLocaleString()}${t ? ` ?? ${t}` : ''}`;
 });
 
 const metrics = computed(() => [
-  { l: '申请状态', v: lb(applyStatusMap, status.value), s: statusTone.value },
-  { l: '适用门店', v: info.value.storeName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '客户公司', v: info.value.companyName || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请额度', v: info.value.applyLimit != null ? `$${Number(info.value.applyLimit).toLocaleString()}` : '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
-  { l: '申请账期', v: info.value.applyTerm || '—', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: lb(applyStatusMap, status.value), s: statusTone.value },
+  { l: '???????', v: info.value.storeName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: info.value.companyName || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '??????', v: info.value.applyLimit != null ? `$${Number(info.value.applyLimit).toLocaleString()}` : '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
+  { l: '????????', v: info.value.applyTerm || '??', s: { bg: '#ede9fe', fg: '#6d5ae6' } },
 ]);
 
-/** 资信核验：按门店实际开户状态判断，禁止默认“已开户”(BUG-04) */
+/** ??????�??????????????��????????????????(BUG-04) */
 const accountOpened = computed(() => {
   const s = String(info.value.accountStatus || info.value.storeAccountStatus || '').toLowerCase();
-  return s === 'opened' || s === '已开户';
+  return s === 'opened' || s === '?????';
 });
 const checkRows = computed(() => [
   {
-    item: '开户主体',
-    material: accountOpened.value ? '已开户档案' : '开户档案',
+    item: '????????',
+    material: accountOpened.value ? '?????????' : '????????',
     ok: accountOpened.value,
-    tip: accountOpened.value ? '该门店已完成开户' : '门店尚未开户（仅建档/审核中），不可视为已核对',
+    tip: accountOpened.value ? '?????????????' : '?????��????????????/????��??????????????',
   },
-  { item: '贸易参考', material: `${(info.value.tradeRefs || []).length} 家公司`, ok: (info.value.tradeRefs || []).length > 0, tip: (info.value.tradeRefs || []).length > 0 ? '已提供贸易参考' : '未提供贸易参考' },
-  { item: '申请签署', material: '信用申请附件', ok: !!info.value.signedAuth, tip: info.value.signedAuth ? '已签署' : '申请人未签署' },
+  { item: '��??��?', material: `${(info.value.tradeRefs || []).length} ????`, ok: (info.value.tradeRefs || []).length > 0, tip: (info.value.tradeRefs || []).length > 0 ? '????��??��?' : '��??��??��?' },
+  { item: '???????', material: '??????????', ok: !!info.value.signedAuth, tip: info.value.signedAuth ? '?????' : '??????��???' },
 ]);
 const checkColumns = [
-  { title: '核验项', dataIndex: 'item', width: 140 },
-  { title: '提交资料', dataIndex: 'material' },
-  { title: '核验结果', key: 'result', width: 220 },
+  { title: '??????', dataIndex: 'item', width: 140 },
+  { title: '??????', dataIndex: 'material' },
+  { title: '??????', key: 'result', width: 220 },
 ];
 
 const refColumns = [
-  { title: '公司名称', dataIndex: 'companyName' },
-  { title: '联系人', dataIndex: 'contactName', width: 130 },
-  { title: '电话', dataIndex: 'phone', width: 150 },
-  { title: '邮箱', dataIndex: 'email', width: 200 },
-  { title: '合作年限', dataIndex: 'coopYears', width: 110 },
+  { title: '???????', dataIndex: 'companyName' },
+  { title: '?????', dataIndex: 'contactName', width: 130 },
+  { title: '?��', dataIndex: 'phone', width: 150 },
+  { title: '????', dataIndex: 'email', width: 200 },
+  { title: '????????', dataIndex: 'coopYears', width: 110 },
 ];
 
 const hasAudit = computed(() => !!(info.value.auditUser || info.value.auditTime || info.value.auditOpinion));
@@ -94,7 +94,7 @@ function goCustomer() {
 
 async function load() {
   if (!id.value) {
-    createMessage.error('缺少申请ID');
+    createMessage.error('???????ID');
     return;
   }
   loading.value = true;
@@ -102,13 +102,13 @@ async function load() {
     const res: any = await getCreditInfo(id.value);
     const row = res?.data?.info || res?.data || res || {};
     if (!row?.id && !row?.applyNo) {
-      createMessage.error('加载信用申请失败');
+      createMessage.error('???????????????');
       info.value = {};
       return;
     }
     info.value = row;
   } catch {
-    createMessage.error('加载信用申请失败');
+    createMessage.error('???????????????');
   } finally {
     loading.value = false;
   }
@@ -121,23 +121,23 @@ onMounted(load);
   <div class="cd-page" v-loading="loading">
     <div class="cd-head">
       <div class="cd-head-left">
-        <span class="cd-back" @click="router.push('/kcg/storeMgmt/credit/index')">← 返回授信列表</span>
-        <h1 class="cd-title">信用申请详情</h1>
+        <span class="cd-back" @click="router.push('/kcg/storeMgmt/credit/index')">?? ?????????��?</span>
+        <h1 class="cd-title">????????????</h1>
         <div class="cd-sub">
           <span class="cd-chip" :style="{ background: statusTone.bg, color: statusTone.fg }">
             {{ lb(applyStatusMap, status) }}
           </span>
-          <span class="cd-chip plain">{{ info.applyNo || '无申请编号' }}</span>
+          <span class="cd-chip plain">{{ info.applyNo || '????????' }}</span>
         </div>
       </div>
       <div class="cd-actions">
-        <a-button v-if="info.storeId" @click="goStore">查看门店</a-button>
-        <a-button v-if="info.customerId" @click="goCustomer">查看客户</a-button>
+        <a-button v-if="info.storeId" @click="goStore">?????</a-button>
+        <a-button v-if="info.customerId" @click="goCustomer">?????</a-button>
         <a-button v-if="isEditable" :type="isPending ? 'default' : 'primary'" @click="router.push(`/kcg/storeMgmt/credit/form?id=${id}`)">
-          编辑
+          ??
         </a-button>
         <a-button v-if="isPending" type="primary" class="ok" @click="router.push(`/kcg/storeMgmt/credit/audit?id=${id}`)">
-          去审核
+          ????
         </a-button>
       </div>
     </div>
@@ -145,11 +145,11 @@ onMounted(load);
     <div class="cd-card">
       <div class="cd-steps">
         <a-steps size="small" :current="stepCurrent" :status="status === 'rejected' ? 'error' : 'process'">
-          <a-step title="提交申请" description="填写额度账期与贸易参考" />
-          <a-step title="授信审核" description="核验贸易记录与签署文件" />
+          <a-step title="??????" description="??��?????????��??��?" />
+          <a-step title="???????" description="????��????????????" />
           <a-step
-            :title="status === 'approved' ? '授信通过' : status === 'rejected' ? '授信拒绝' : '待审批结论'"
-            :description="status === 'approved' ? '交易方式变为额度账期' : '批准后在额度内可下账期单'"
+            :title="status === 'approved' ? '???????' : status === 'rejected' ? '??????' : '??????????'"
+            :description="status === 'approved' ? '????????????????' : '???????????????????'"
           />
         </a-steps>
       </div>
@@ -157,12 +157,12 @@ onMounted(load);
 
     <div class="cd-cmp">
       <div class="cd-cmp-cell ask">
-        <div class="l">申请</div>
+        <div class="l">????</div>
         <div class="n">{{ asked }}</div>
       </div>
-      <div class="cd-cmp-arrow">→</div>
+      <div class="cd-cmp-arrow">??</div>
       <div class="cd-cmp-cell got" :class="{ yes: status === 'approved' }">
-        <div class="l">获批</div>
+        <div class="l">????</div>
         <div class="n">{{ got }}</div>
       </div>
     </div>
@@ -176,8 +176,8 @@ onMounted(load);
 
     <div class="cd-card">
       <div class="cd-card-head">
-        <div class="cd-card-title">资信核验</div>
-        <div class="cd-card-sub">黄色标记项需人工核实后再做审批结论</div>
+        <div class="cd-card-title">???????</div>
+        <div class="cd-card-sub">??????????????????????????????</div>
       </div>
       <a-table :pagination="false" size="small" row-key="item" :data-source="checkRows" :columns="checkColumns">
         <template #bodyCell="{ column, record }">
@@ -186,7 +186,7 @@ onMounted(load);
               class="cd-chip"
               :style="record.ok ? { background: '#e7f7ee', color: '#1f9d57' } : { background: '#fff4e5', color: '#d48806' }"
             >
-              {{ record.ok ? '已核对' : '待核实' }}
+              {{ record.ok ? '????' : '?????' }}
             </span>
             <span class="cd-check-tip">{{ record.tip }}</span>
           </template>
@@ -194,10 +194,10 @@ onMounted(load);
       </a-table>
 
       <div class="cd-card-head" style="padding-top: 18px">
-        <div class="cd-card-title">贸易参考（{{ (info.tradeRefs || []).length }}）</div>
-        <div class="cd-card-sub">申请人提供的上游合作公司，用于核验付款记录</div>
+        <div class="cd-card-title">��??��???{{ (info.tradeRefs || []).length }}??</div>
+        <div class="cd-card-sub">?????????????��??????????????�????</div>
       </div>
-      <a-empty v-if="!(info.tradeRefs || []).length" description="未提供贸易参考" />
+      <a-empty v-if="!(info.tradeRefs || []).length" description="��??��??��?" />
       <a-table
         v-else
         :pagination="false"
@@ -210,31 +210,31 @@ onMounted(load);
 
     <div class="cd-card">
       <div class="cd-card-head">
-        <div class="cd-card-title">申请信息</div>
+        <div class="cd-card-title">???????</div>
       </div>
       <div class="cd-grid">
-        <div class="cd-cell"><div class="k">客户公司</div><div class="v">{{ info.companyName || '—' }}</div></div>
-        <div class="cd-cell"><div class="k">适用门店</div><div class="v">{{ info.storeName || '—' }}</div></div>
+        <div class="cd-cell"><div class="k">??????</div><div class="v">{{ info.companyName || '??' }}</div></div>
+        <div class="cd-cell"><div class="k">???????</div><div class="v">{{ info.storeName || '??' }}</div></div>
         <div class="cd-cell">
-          <div class="k">当前授信 / 开户</div>
+          <div class="k">??????? / ????</div>
           <div class="v">
             {{ lb(accountMap, info.accountStatus || 'profile') }}
-            <template v-if="info.tradeMethod"> · {{ info.tradeMethod }}</template>
+            <template v-if="info.tradeMethod"> ?? {{ info.tradeMethod }}</template>
           </div>
         </div>
         <div class="cd-cell">
-          <div class="k">申请人</div>
-          <div class="v">{{ info.applicant || '—' }}<template v-if="info.applyTime"> · {{ info.applyTime }}</template></div>
+          <div class="k">??????</div>
+          <div class="v">{{ info.applicant || '??' }}<template v-if="info.applyTime"> ?? {{ info.applyTime }}</template></div>
         </div>
-        <div class="cd-cell"><div class="k">预估月采购额 / USD</div><div class="v">{{ info.estMonthly != null ? `$${Number(info.estMonthly).toLocaleString()}` : '—' }}</div></div>
-        <div class="cd-cell"><div class="k">银行信息</div><div class="v">{{ info.bankInfo || '—' }}</div></div>
-        <div class="cd-cell"><div class="k">申请说明</div><div class="v">{{ info.reason || '—' }}</div></div>
-        <div class="cd-cell"><div class="k">申请附件</div><div class="v">{{ info.attCreditForm || '—' }}</div></div>
+        <div class="cd-cell"><div class="k">????2???? / USD</div><div class="v">{{ info.estMonthly != null ? `$${Number(info.estMonthly).toLocaleString()}` : '??' }}</div></div>
+        <div class="cd-cell"><div class="k">???????</div><div class="v">{{ info.bankInfo || '??' }}</div></div>
+        <div class="cd-cell"><div class="k">???????</div><div class="v">{{ info.reason || '??' }}</div></div>
+        <div class="cd-cell"><div class="k">??????</div><div class="v">{{ info.attCreditForm || '??' }}</div></div>
         <div class="cd-cell">
-          <div class="k">是否签署</div>
+          <div class="k">??????</div>
           <div class="v">
             <span class="cd-chip" :style="info.signedAuth ? { background: '#e7f7ee', color: '#1f9d57' } : { background: '#fff4e5', color: '#d48806' }">
-              {{ info.signedAuth ? '已签署' : '未签署' }}
+              {{ info.signedAuth ? '?????' : '��???' }}
             </span>
           </div>
         </div>
@@ -243,28 +243,28 @@ onMounted(load);
 
     <div class="cd-card">
       <div class="cd-card-head">
-        <div class="cd-card-title">审批结果 / 审核记录</div>
-        <div class="cd-card-sub">批准后交易方式将变为额度账期</div>
+        <div class="cd-card-title">??????? / ?????</div>
+        <div class="cd-card-sub">?????????????????????</div>
       </div>
       <div class="cd-grid">
         <div class="cd-cell highlight">
-          <div class="k">批准额度 / USD</div>
-          <div class="v">{{ status === 'approved' && info.approvedLimit != null ? `$${Number(info.approvedLimit).toLocaleString()}` : '—' }}</div>
+          <div class="k">?????? / USD</div>
+          <div class="v">{{ status === 'approved' && info.approvedLimit != null ? `$${Number(info.approvedLimit).toLocaleString()}` : '??' }}</div>
         </div>
         <div class="cd-cell highlight">
-          <div class="k">批准账期</div>
-          <div class="v">{{ status === 'approved' ? (info.approvedTerm || '—') : '—' }}</div>
+          <div class="k">???????</div>
+          <div class="v">{{ status === 'approved' ? (info.approvedTerm || '??') : '??' }}</div>
         </div>
-        <div class="cd-cell"><div class="k">生效日期</div><div class="v">{{ status === 'approved' ? (info.effectiveDate || '—') : '—' }}</div></div>
-        <div class="cd-cell"><div class="k">到期日期</div><div class="v">{{ status === 'approved' ? (info.expireDate || '—') : '—' }}</div></div>
-        <div class="cd-cell wide"><div class="k">超额处理</div><div class="v">{{ status === 'approved' ? (info.overLimitHandle || '—') : '—' }}</div></div>
-        <div class="cd-cell"><div class="k">审核人</div><div class="v">{{ hasAudit ? (info.auditUser || '—') : '—' }}</div></div>
-        <div class="cd-cell"><div class="k">审核时间</div><div class="v">{{ hasAudit ? (info.auditTime || '—') : '—' }}</div></div>
-        <div class="cd-cell wide"><div class="k">审批意见</div><div class="v">{{ hasAudit ? (info.auditOpinion || '—') : '尚未审核' }}</div></div>
+        <div class="cd-cell"><div class="k">??��????</div><div class="v">{{ status === 'approved' ? (info.effectiveDate || '??') : '??' }}</div></div>
+        <div class="cd-cell"><div class="k">????????</div><div class="v">{{ status === 'approved' ? (info.expireDate || '??') : '??' }}</div></div>
+        <div class="cd-cell wide"><div class="k">??????</div><div class="v">{{ status === 'approved' ? (info.overLimitHandle || '??') : '??' }}</div></div>
+        <div class="cd-cell"><div class="k">?????</div><div class="v">{{ hasAudit ? (info.auditUser || '??') : '??' }}</div></div>
+        <div class="cd-cell"><div class="k">??????</div><div class="v">{{ hasAudit ? (info.auditTime || '??') : '??' }}</div></div>
+        <div class="cd-cell wide"><div class="k">???????</div><div class="v">{{ hasAudit ? (info.auditOpinion || '??') : '??��???' }}</div></div>
       </div>
       <div class="cd-tip">
-        <b>批准后：</b>交易方式 = 额度账期，可在额度内提交账期订单。<b>拒绝后：</b>门店仍可使用预付款下单。
-        <template v-if="isEditable"> 当前申请可修改后重新提交。</template>
+        <b>?????</b>?????? = ???????????????????????????<b>?????</b>???????????????��???
+        <template v-if="isEditable"> ????????????????????</template>
       </div>
     </div>
   </div>
@@ -275,10 +275,14 @@ onMounted(load);
   --cd-primary: #8b7cf6;
   --cd-primary-dark: #6d5ae6;
   --cd-border: #e8e0ff;
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 18px 20px 28px;
   background: linear-gradient(180deg, #f7f5ff 0%, #faf8ff 100%);
   color: #4b4664;
+  -webkit-overflow-scrolling: touch;
 }
 
 .cd-head {
@@ -325,7 +329,7 @@ onMounted(load);
 
 .cd-steps { padding: 16px 8px 8px; }
 
-/* 申请 vs 获批 对比条 */
+/* ???? vs ???? ????? */
 .cd-cmp {
   display: flex;
   align-items: stretch;

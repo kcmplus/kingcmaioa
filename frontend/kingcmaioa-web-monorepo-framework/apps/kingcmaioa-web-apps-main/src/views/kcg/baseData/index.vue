@@ -9,6 +9,7 @@ import {
 } from '@ant-design/icons-vue';
 import { BasicModal, useModal } from '@kingcmaioa/ui/modal';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { useKcgBtnAuth } from '../_shared/useKcgBtnAuth';
 import {
   createBaseData,
@@ -25,6 +26,7 @@ import { clearDictCache, DEFAULT_OPTION_PALETTE, resolveOptionStyle } from '../p
 defineOptions({ name: 'KcgBaseData' });
 
 const { createMessage, createConfirm } = useMessage();
+const { t } = useI18n();
 const { btn } = useKcgBtnAuth(['btn_remove', 'btn_batchRemove']);
 
 const route = useRoute();
@@ -202,12 +204,12 @@ async function openTypeEdit(row: any) {
 
 async function saveType() {
   if (!typeForm.fullName || !typeForm.enCode) {
-    createMessage.warning('请填写分类名称和编码');
+    createMessage.warning(t('kcg.baseData.completeCategory'));
     return Promise.reject();
   }
   if (typeForm.id) await updateBaseType({ ...typeForm });
   else await createBaseType({ ...typeForm });
-  createMessage.success('保存成功');
+  createMessage.success(t('kcg.baseData.saved'));
   closeTypeModal();
   clearDictCache();
   await loadTypes();
@@ -216,11 +218,11 @@ async function saveType() {
 function removeType(row: any) {
   createConfirm({
     iconType: 'warning',
-    title: '确认删除',
-    content: `删除分类「${row.fullName}」？`,
+    title: t('kcg.baseData.deleteConfirmTitle'),
+    content: t('kcg.baseData.deleteCategoryConfirm', { name: row.fullName }),
     onOk: async () => {
       await delBaseType(row.id);
-      createMessage.success('已删除');
+      createMessage.success(t('kcg.baseData.deleted'));
       clearDictCache();
       if (selectedTypeId.value === row.id) selectedTypeId.value = '';
       await loadTypes(true);
@@ -230,7 +232,7 @@ function removeType(row: any) {
 
 async function openDataCreate(parentId = '0') {
   if (!selectedTypeId.value) {
-    createMessage.warning('请先选择左侧分类');
+    createMessage.warning(t('kcg.baseData.selectCategory'));
     return;
   }
   Object.assign(dataForm, {
@@ -268,7 +270,7 @@ async function openDataEdit(row: any) {
 
 async function saveData() {
   if (!dataForm.fullName || !dataForm.enCode) {
-    createMessage.warning('请填写名称和编码');
+    createMessage.warning(t('kcg.baseData.completeNameCode'));
     return Promise.reject();
   }
   const payload = {
@@ -278,7 +280,7 @@ async function saveData() {
   };
   if (dataForm.id) await updateBaseData(payload);
   else await createBaseData(payload);
-  createMessage.success('保存成功');
+  createMessage.success(t('kcg.baseData.saved'));
   closeDataModal();
   clearDictCache(selectedType.value?.enCode);
   await loadData();
@@ -287,11 +289,11 @@ async function saveData() {
 function removeData(row: any) {
   createConfirm({
     iconType: 'warning',
-    title: '确认删除',
-    content: `删除「${row.fullName}」？`,
+    title: t('kcg.baseData.deleteConfirmTitle'),
+    content: t('kcg.baseData.deleteItemConfirm', { name: row.fullName }),
     onOk: async () => {
       await delBaseData(row.id);
-      createMessage.success('已删除');
+      createMessage.success(t('kcg.baseData.deleted'));
       clearDictCache(selectedType.value?.enCode);
       await loadData();
     },
@@ -318,7 +320,7 @@ onMounted(async () => {
   if (hit) {
     onSelectType(hit.id);
   } else {
-    createMessage.info(`基础数据中还没有编码为 ${code} 的分类，请先创建`);
+    createMessage.info(t('kcg.baseData.missingCategoryCode', { code }));
     openTypeCreate(code);
   }
 });
@@ -330,40 +332,40 @@ onMounted(async () => {
       <div class="vx-layout">
         <aside class="vx-left" v-loading="typeLoading">
           <div class="vx-left-head">
-            <span>字典分类</span>
-            <a-button type="link" size="small" @click="openTypeCreate"><PlusOutlined /> 新增</a-button>
+            <span>{{ t('kcg.baseData.category') }}</span>
+            <a-button type="link" size="small" @click="openTypeCreate"><PlusOutlined /> {{ t('kcg.baseData.add') }}</a-button>
           </div>
           <div class="vx-type-search">
             <a-input
               v-model:value="typeKeyword"
               allow-clear
-              placeholder="搜索分类名称/编码"
+              :placeholder="t('kcg.baseData.searchCategory')"
             />
           </div>
           <div class="vx-type-list">
             <div
-              v-for="t in filteredFlatTypes"
-              :key="t.id"
+              v-for="category in filteredFlatTypes"
+              :key="category.id"
               class="vx-type-item"
-              :class="{ active: t.id === selectedTypeId }"
-              :style="{ paddingLeft: `${12 + (t._depth || 0) * 14}px` }"
-              @click="onSelectType(t.id)"
+              :class="{ active: category.id === selectedTypeId }"
+              :style="{ paddingLeft: `${12 + (category._depth || 0) * 14}px` }"
+              @click="onSelectType(category.id)"
             >
               <div class="vx-type-main">
-                <div class="vx-type-name">{{ t.fullName }}</div>
-                <div class="vx-type-code">{{ t.enCode }}</div>
+                <div class="vx-type-name">{{ category.fullName }}</div>
+                <div class="vx-type-code">{{ category.enCode }}</div>
               </div>
               <a-space :size="0" @click.stop>
-                <a-tooltip title="编辑">
-                  <a-button type="text" size="small" @click="openTypeEdit(t)"><EditOutlined /></a-button>
+                <a-tooltip :title="t('kcg.baseData.edit')">
+                  <a-button type="text" size="small" @click="openTypeEdit(category)"><EditOutlined /></a-button>
                 </a-tooltip>
-                <a-tooltip title="删除">
-                  <a-button type="text" size="small" danger @click="removeType(t)"><DeleteOutlined /></a-button>
+                <a-tooltip :title="t('kcg.baseData.delete')">
+                  <a-button type="text" size="small" danger @click="removeType(category)"><DeleteOutlined /></a-button>
                 </a-tooltip>
               </a-space>
             </div>
             <div v-if="!filteredFlatTypes.length" class="vx-empty">
-              {{ typeKeyword.trim() ? '无匹配分类' : '暂无分类' }}
+              {{ typeKeyword.trim() ? t('kcg.baseData.noMatch') : t('kcg.baseData.emptyCategories') }}
             </div>
           </div>
         </aside>
@@ -371,15 +373,15 @@ onMounted(async () => {
         <section class="vx-right">
           <div class="vx-toolbar">
             <div>
-              <div class="vx-title">{{ selectedType?.fullName || '请选择分类' }}</div>
+              <div class="vx-title">{{ selectedType?.fullName || t('kcg.baseData.selectCategory') }}</div>
               <div class="vx-sub" v-if="selectedType">
-                编码 {{ selectedType.enCode }} · {{ Number(selectedType.isTree) === 1 ? '树形（可加子项做多级联动）' : '平铺' }}
+                {{ t('kcg.baseData.code') }} {{ selectedType.enCode }} · {{ Number(selectedType.isTree) === 1 ? t('kcg.baseData.treeMulti') : t('kcg.baseData.flat') }}
               </div>
             </div>
             <a-space>
-              <a-input v-model:value="keyword" allow-clear placeholder="搜索名称/编码" style="width: 200px" @press-enter="loadData" />
-              <a-button @click="loadData"><ReloadOutlined /> 刷新</a-button>
-              <a-button type="primary" :disabled="!selectedTypeId" @click="openDataCreate('0')"><PlusOutlined /> 新增字典项</a-button>
+              <a-input v-model:value="keyword" allow-clear :placeholder="t('kcg.baseData.searchData')" style="width: 200px" @press-enter="loadData" />
+              <a-button @click="loadData"><ReloadOutlined /> {{ t('kcg.baseData.refresh') }}</a-button>
+              <a-button type="primary" :disabled="!selectedTypeId" @click="openDataCreate('0')"><PlusOutlined /> {{ t('kcg.baseData.addItem') }}</a-button>
             </a-space>
           </div>
 
@@ -395,43 +397,43 @@ onMounted(async () => {
             class="vx-data-table"
             :class="{ 'is-tree': isTreeType }"
           >
-            <a-table-column title="名称" data-index="fullName">
+            <a-table-column :title="t('kcg.baseData.name')" data-index="fullName">
               <template #default="{ record }">
                 <span class="vx-tree-name">{{ record.fullName }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="编码" data-index="enCode" width="140" />
-            <a-table-column title="预览" width="160">
+            <a-table-column :title="t('kcg.baseData.code')" data-index="enCode" width="140" />
+            <a-table-column :title="t('kcg.baseData.preview')" width="160">
               <template #default="{ record, index }">
                 <span class="vx-preview-tag" :style="previewStyle(record, index)">{{ record.fullName }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="背景色" data-index="bgColor" width="100">
+            <a-table-column :title="t('kcg.baseData.backgroundColor')" data-index="bgColor" width="100">
               <template #default="{ record }">
                 <span v-if="record.bgColor" class="vx-color-cell"><i :style="{ background: record.bgColor }" />{{ record.bgColor }}</span>
-                <span v-else class="vx-muted">默认</span>
+                <span v-else class="vx-muted">{{ t('kcg.baseData.default') }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="字体色" data-index="textColor" width="100">
+            <a-table-column :title="t('kcg.baseData.fontColor')" data-index="textColor" width="100">
               <template #default="{ record }">
                 <span v-if="record.textColor" class="vx-color-cell"><i :style="{ background: record.textColor }" />{{ record.textColor }}</span>
-                <span v-else class="vx-muted">默认</span>
+                <span v-else class="vx-muted">{{ t('kcg.baseData.default') }}</span>
               </template>
             </a-table-column>
-            <a-table-column title="排序" data-index="sortCode" width="70" align="center" />
-            <a-table-column title="状态" width="80" align="center">
+            <a-table-column :title="t('kcg.baseData.sort')" data-index="sortCode" width="70" align="center" />
+            <a-table-column :title="t('kcg.baseData.status')" width="80" align="center">
               <template #default="{ record }">
                 <a-tag :color="Number(record.enabledMark) === 1 ? 'success' : 'default'">
-                  {{ Number(record.enabledMark) === 1 ? '启用' : '停用' }}
+                  {{ Number(record.enabledMark) === 1 ? t('kcg.baseData.enabled') : t('kcg.baseData.disabled') }}
                 </a-tag>
               </template>
             </a-table-column>
-            <a-table-column title="操作" width="160" fixed="right">
+            <a-table-column :title="t('kcg.baseData.actions')" width="160" fixed="right">
               <template #default="{ record }">
                 <a-space>
-                  <a v-if="isTreeType" @click="openDataCreate(record.id)">加子项</a>
-                  <a @click="openDataEdit(record)">编辑</a>
-                  <a class="danger" v-if="btn('btn_remove')" @click="removeData(record)">删除</a>
+                  <a v-if="isTreeType" @click="openDataCreate(record.id)">{{ t('kcg.baseData.addChild') }}</a>
+                  <a @click="openDataEdit(record)">{{ t('kcg.baseData.edit') }}</a>
+                  <a class="danger" v-if="btn('btn_remove')" @click="removeData(record)">{{ t('kcg.baseData.delete') }}</a>
                 </a-space>
               </template>
             </a-table-column>
@@ -442,42 +444,42 @@ onMounted(async () => {
 
     <BasicModal
       @register="registerTypeModal"
-      :title="typeForm.id ? '编辑分类' : '新增分类'"
+      :title="typeForm.id ? t('kcg.baseData.editCategory') : t('kcg.baseData.createCategory')"
       :width="520"
       :min-height="120"
       :centered="true"
       :mask-closable="false"
       :destroy-on-close="true"
       show-ok-btn
-      ok-text="确定"
+      :ok-text="t('kcg.baseData.confirm')"
       @ok="saveType"
     >
       <a-form layout="vertical" class="vx-modal-form">
-        <a-form-item label="名称" required>
-          <a-input v-model:value="typeForm.fullName" placeholder="如：品牌" />
+        <a-form-item :label="t('kcg.baseData.name')" required>
+          <a-input v-model:value="typeForm.fullName" :placeholder="t('kcg.baseData.brandExample')" />
         </a-form-item>
-        <a-form-item label="编码" required>
-          <a-input v-model:value="typeForm.enCode" placeholder="如：kcg_brand" :disabled="!!typeForm.id" />
+        <a-form-item :label="t('kcg.baseData.code')" required>
+          <a-input v-model:value="typeForm.enCode" :placeholder="t('kcg.baseData.codeExample')" :disabled="!!typeForm.id" />
         </a-form-item>
-        <a-form-item label="上级分类">
-          <a-select v-model:value="typeForm.parentId" allow-clear placeholder="顶级">
-            <a-select-option value="0">顶级</a-select-option>
+        <a-form-item :label="t('kcg.baseData.parentCategory')">
+          <a-select v-model:value="typeForm.parentId" allow-clear :placeholder="t('kcg.baseData.topLevel')">
+            <a-select-option value="0">{{ t('kcg.baseData.topLevel') }}</a-select-option>
             <a-select-option v-for="t in flatTypes.filter((x) => x.id !== typeForm.id)" :key="t.id" :value="t.id">{{ t.label }}</a-select-option>
           </a-select>
         </a-form-item>
-        <a-form-item label="字典项树形">
+        <a-form-item :label="t('kcg.baseData.treeSetting')">
           <a-radio-group v-model:value="typeForm.isTree">
-            <a-radio :value="0">平铺</a-radio>
-            <a-radio :value="1">树形（多级）</a-radio>
+            <a-radio :value="0">{{ t('kcg.baseData.flat') }}</a-radio>
+            <a-radio :value="1">{{ t('kcg.baseData.treeMode') }}</a-radio>
           </a-radio-group>
         </a-form-item>
-        <a-form-item label="排序">
+        <a-form-item :label="t('kcg.baseData.sort')">
           <a-input-number v-model:value="typeForm.sortCode" :min="0" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="t('kcg.baseData.status')">
           <a-radio-group v-model:value="typeForm.enabledMark">
-            <a-radio :value="1">启用</a-radio>
-            <a-radio :value="0">停用</a-radio>
+            <a-radio :value="1">{{ t('kcg.baseData.enabled') }}</a-radio>
+            <a-radio :value="0">{{ t('kcg.baseData.disabled') }}</a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>
@@ -485,63 +487,63 @@ onMounted(async () => {
 
     <BasicModal
       @register="registerDataModal"
-      :title="dataForm.id ? '编辑字典项' : '新增字典项'"
+      :title="dataForm.id ? t('kcg.baseData.editItem') : t('kcg.baseData.createItem')"
       :width="560"
       :min-height="160"
       :centered="true"
       :mask-closable="false"
       :destroy-on-close="true"
       show-ok-btn
-      ok-text="确定"
+      :ok-text="t('kcg.baseData.confirm')"
       @ok="saveData"
     >
       <a-form layout="vertical" class="vx-modal-form">
-        <a-form-item label="名称" required>
-          <a-input v-model:value="dataForm.fullName" placeholder="显示名称" />
+        <a-form-item :label="t('kcg.baseData.name')" required>
+          <a-input v-model:value="dataForm.fullName" :placeholder="t('kcg.baseData.displayName')" />
         </a-form-item>
-        <a-form-item label="编码" required>
-          <a-input v-model:value="dataForm.enCode" placeholder="存储值 / value" />
+        <a-form-item :label="t('kcg.baseData.code')" required>
+          <a-input v-model:value="dataForm.enCode" :placeholder="t('kcg.baseData.storedValue')" />
         </a-form-item>
-        <a-form-item v-if="Number(selectedType?.isTree) === 1" label="上级">
-          <a-select v-model:value="dataForm.parentId" allow-clear placeholder="顶级">
-            <a-select-option value="0">顶级</a-select-option>
+        <a-form-item v-if="Number(selectedType?.isTree) === 1" :label="t('kcg.baseData.parentCategory')">
+          <a-select v-model:value="dataForm.parentId" allow-clear :placeholder="t('kcg.baseData.topLevel')">
+            <a-select-option value="0">{{ t('kcg.baseData.topLevel') }}</a-select-option>
             <a-select-option v-for="o in parentDataOptions" :key="o.value" :value="o.value">{{ o.label }}</a-select-option>
           </a-select>
         </a-form-item>
         <a-row :gutter="12">
           <a-col :span="12">
-            <a-form-item label="背景色">
+            <a-form-item :label="t('kcg.baseData.backgroundColor')">
               <div class="vx-color-row">
                 <input type="color" class="vx-color-input" :value="dataForm.bgColor || '#7367f0'" @input="dataForm.bgColor = ($event.target as HTMLInputElement).value" />
-                <a-input v-model:value="dataForm.bgColor" placeholder="空=默认" allow-clear @change="(e: any) => { if (!e?.target?.value) clearColor('bgColor'); }" />
+                <a-input v-model:value="dataForm.bgColor" :placeholder="t('kcg.baseData.emptyDefault')" allow-clear @change="(e: any) => { if (!e?.target?.value) clearColor('bgColor'); }" />
               </div>
             </a-form-item>
           </a-col>
           <a-col :span="12">
-            <a-form-item label="字体色">
+            <a-form-item :label="t('kcg.baseData.fontColor')">
               <div class="vx-color-row">
                 <input type="color" class="vx-color-input" :value="dataForm.textColor || '#7367f0'" @input="dataForm.textColor = ($event.target as HTMLInputElement).value" />
-                <a-input v-model:value="dataForm.textColor" placeholder="空=默认" allow-clear />
+                <a-input v-model:value="dataForm.textColor" :placeholder="t('kcg.baseData.emptyDefault')" allow-clear />
               </div>
             </a-form-item>
           </a-col>
         </a-row>
-        <a-form-item label="预览">
+        <a-form-item :label="t('kcg.baseData.preview')">
           <span class="vx-preview-tag" :style="resolveOptionStyle({ bgColor: dataForm.bgColor, textColor: dataForm.textColor }, 0)">
-            {{ dataForm.fullName || '示例标签' }}
+            {{ dataForm.fullName || t('kcg.baseData.exampleTag') }}
           </span>
-          <div class="vx-muted" style="margin-top: 8px">未配置时使用默认色板轮换</div>
+          <div class="vx-muted" style="margin-top: 8px">{{ t('kcg.baseData.paletteFallback') }}</div>
           <div class="vx-palette">
-            <span v-for="(p, i) in DEFAULT_OPTION_PALETTE" :key="i" class="vx-preview-tag" :style="{ color: p.text, background: p.bg }">默认{{ i + 1 }}</span>
+            <span v-for="(p, i) in DEFAULT_OPTION_PALETTE" :key="i" class="vx-preview-tag" :style="{ color: p.text, background: p.bg }">{{ t('kcg.baseData.defaultIndex', { index: i + 1 }) }}</span>
           </div>
         </a-form-item>
-        <a-form-item label="排序">
+        <a-form-item :label="t('kcg.baseData.sort')">
           <a-input-number v-model:value="dataForm.sortCode" :min="0" style="width: 100%" />
         </a-form-item>
-        <a-form-item label="状态">
+        <a-form-item :label="t('kcg.baseData.status')">
           <a-radio-group v-model:value="dataForm.enabledMark">
-            <a-radio :value="1">启用</a-radio>
-            <a-radio :value="0">停用</a-radio>
+            <a-radio :value="1">{{ t('kcg.baseData.enabled') }}</a-radio>
+            <a-radio :value="0">{{ t('kcg.baseData.disabled') }}</a-radio>
           </a-radio-group>
         </a-form-item>
       </a-form>

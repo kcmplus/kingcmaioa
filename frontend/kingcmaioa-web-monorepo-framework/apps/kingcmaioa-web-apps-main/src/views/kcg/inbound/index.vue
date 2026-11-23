@@ -259,10 +259,8 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="oi-page">
-    <Alloc v-if="panel === 'alloc'" :id="allocId" @back="backList" @done="backList" />
-
-    <template v-else>
+  <Alloc v-if="panel === 'alloc'" :id="allocId" @back="backList" @done="backList" />
+  <div v-else class="oi-page">
       <div class="oi-kpi">
         <div
           v-for="card in kpiCards"
@@ -365,29 +363,28 @@ onMounted(async () => {
         :total="total"
         @change="reload"
       />
-    </template>
+  </div>
 
-    <Modal
+  <Modal
       v-model:open="createOpen"
       title="新建入库验收"
       :confirm-loading="creating"
       ok-text="生成入库单"
       @ok="doCreate"
-    >
-      <p class="mb-2">选择已到仓且尚未生成入库单的头程：</p>
-      <a-select
-        v-model:value="selectedShipId"
-        show-search
-        option-filter-prop="label"
-        placeholder="选择头程单"
-        style="width: 100%"
-        :options="shipOpts.map((s) => ({
-          label: `${s.shipNo} · ${s.toWarehouse || s.toWarehouseCode || ''}`,
-          value: s.id,
-        }))"
-      />
-    </Modal>
-  </div>
+  >
+    <p class="mb-2">选择已到仓且尚未生成入库单的头程：</p>
+    <a-select
+      v-model:value="selectedShipId"
+      show-search
+      option-filter-prop="label"
+      placeholder="选择头程单"
+      style="width: 100%"
+      :options="shipOpts.map((s) => ({
+        label: `${s.shipNo} · ${s.toWarehouse || s.toWarehouseCode || ''}`,
+        value: s.id,
+      }))"
+    />
+  </Modal>
 </template>
 
 <style scoped>

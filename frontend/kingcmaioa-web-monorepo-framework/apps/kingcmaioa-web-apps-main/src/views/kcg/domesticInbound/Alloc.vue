@@ -377,7 +377,15 @@ onMounted(load);
 </template>
 
 <style scoped>
-.alloc-page { padding: 8px 4px 24px; }
+.alloc-page {
+  box-sizing: border-box;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 16px 20px 28px;
+  background: #f3f4f8;
+  -webkit-overflow-scrolling: touch;
+}
 .alloc-head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; margin-bottom: 14px; }
 .alloc-head .left { display: flex; gap: 4px; align-items: flex-start; }
 .alloc-head h2 { margin: 0; font-size: 18px; font-weight: 600; color: #1f2a37; display: flex; align-items: center; gap: 8px; }

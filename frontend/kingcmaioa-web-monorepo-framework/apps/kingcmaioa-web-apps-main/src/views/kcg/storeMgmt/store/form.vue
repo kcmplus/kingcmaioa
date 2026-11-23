@@ -1,7 +1,8 @@
 <script lang="ts" setup>
-import { onMounted, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useMessage } from '@kingcmaioa/hooks';
+import { useI18n } from '@vben/locales';
 import { getList as getCustomerList } from '#/api/kcg/customerCenter';
 import { createStore, getStoreInfo, updateStore } from '#/api/kcg/storeMgmt';
 
@@ -9,6 +10,7 @@ defineOptions({ name: 'KcgStoreProfileForm' });
 
 const router = useRouter();
 const route = useRoute();
+const { t } = useI18n();
 const { createMessage } = useMessage();
 const saving = ref(false);
 const customerOpts = ref<{ label: string; value: string }[]>([]);
@@ -31,10 +33,16 @@ const form = reactive({
   contactEmail: '',
 });
 
-const photoCards = [
-  { key: 'storefront', label: '门店照片（必填）', bg: '#E8E0FF', limit: 9, tip: '可上传多张，拖拽或点击上传' },
-  { key: 'display', label: '店内陈列', bg: '#F5F0FF', limit: 9, tip: '可上传多张，拖拽或点击上传' },
-] as const;
+const photoCards = computed(() => [
+  { key: 'storefront', label: t('kcg.storeMgmt.store.storePhotoRequired'), bg: '#E8E0FF', limit: 9, tip: t('kcg.storeMgmt.store.uploadMany') },
+  { key: 'display', label: t('kcg.storeMgmt.store.storeDisplay'), bg: '#F5F0FF', limit: 9, tip: t('kcg.storeMgmt.store.uploadMany') },
+]);
+
+const businessStatusOptions = computed(() => [
+  { value: 'operating', label: t('kcg.storeMgmt.store.operating') },
+  { value: 'paused', label: t('kcg.storeMgmt.store.paused') },
+  { value: 'closed', label: t('kcg.storeMgmt.store.closed') },
+]);
 
 const photoLists = reactive<Record<string, any[]>>({
   storefront: [],
@@ -64,7 +72,7 @@ function toFileItem(p: any) {
 
 function buildPhotos() {
   const rows: any[] = [];
-  for (const p of photoCards) {
+  for (const p of photoCards.value) {
     for (const item of photoLists[p.key] || []) {
       const url = item.url || item.thumbUrl;
       if (!url) continue;
@@ -139,27 +147,28 @@ async function loadDetail() {
       const item = toImgItem(p);
       if (!item) continue;
       if (type === 'storefront' || type === 'display') {
-        photoLists[type].push(item);
+        const target = photoLists[type];
+        if (target) target.push(item);
       } else if (type === 'exterior' || type === 'other') {
         photoLists.storefront.push(item);
       }
     }
   } catch {
-    createMessage.error('加载门店失败');
+    createMessage.error(t('kcg.storeMgmt.store.loadFailed'));
   }
 }
 
 async function save() {
   if (!form.customerId) {
-    createMessage.error('请选择所属客户');
+    createMessage.error(t('kcg.storeMgmt.store.selectCustomerRequired'));
     return;
   }
   if (!form.storeName?.trim()) {
-    createMessage.error('请填写门店名称');
+    createMessage.error(t('kcg.storeMgmt.store.storeNameRequired'));
     return;
   }
   if (!(photoLists.storefront || []).length) {
-    createMessage.error('至少需要上传一张门店照片');
+    createMessage.error(t('kcg.storeMgmt.store.photoRequired'));
     return;
   }
   saving.value = true;
@@ -187,11 +196,11 @@ async function save() {
     } else {
       await createStore(payload);
     }
-    createMessage.success('门店档案已保存');
+    createMessage.success(t('kcg.storeMgmt.store.saved'));
     const q = form.customerId ? `?customerId=${form.customerId}` : '';
     router.push(`/kcg/storeMgmt/store/index${q}`);
   } catch (e: any) {
-    createMessage.error(e?.message || '保存失败');
+    createMessage.error(e?.message || t('kcg.storeMgmt.store.saveFailed'));
   } finally {
     saving.value = false;
   }
@@ -207,93 +216,89 @@ onMounted(async () => {
   <div class="vx-page">
     <div class="vx-head">
       <div class="vx-actions">
-        <a-button @click="router.back()">返回</a-button>
-        <a-button type="primary" class="vx-primary" :loading="saving" @click="save">保存门店档案</a-button>
+        <a-button @click="router.back()">{{ t('kcg.storeMgmt.store.back') }}</a-button>
+        <a-button type="primary" class="vx-primary" :loading="saving" @click="save">{{ t('kcg.storeMgmt.store.saveProfile') }}</a-button>
       </div>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">门店基本信息</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.store.basicInfo') }}</div>
       <a-alert
         type="info"
         show-icon
         style="margin-bottom: 16px"
-        message="先建客户（公司主体），再在客户下新建门店。请选择所属客户。"
+        :message="t('kcg.storeMgmt.store.createCustomerFirst')"
       />
       <a-form layout="vertical">
         <a-row :gutter="16">
           <a-col :span="8">
-            <a-form-item label="所属客户" required>
+            <a-form-item :label="t('kcg.storeMgmt.store.customer')" required>
               <a-select
                 v-model:value="form.customerId"
                 allow-clear
                 show-search
                 option-filter-prop="label"
                 :options="customerOpts"
-                placeholder="请选择客户（公司）"
+                :placeholder="t('kcg.storeMgmt.store.selectCustomer')"
                 :disabled="!!route.query.customerId && !form.id"
               />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="门店名称" required>
+            <a-form-item :label="t('kcg.storeMgmt.store.storeName')" required>
               <a-input v-model:value="form.storeName" placeholder="Sunrise Market – Arcadia" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="门店类型">
-              <a-input v-model:value="form.storeType" placeholder="超市" />
+            <a-form-item :label="t('kcg.storeMgmt.store.storeType')">
+              <a-input v-model:value="form.storeType" placeholder="Supermarket" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="国家/地区">
+            <a-form-item :label="t('kcg.storeMgmt.store.countryRegion')">
               <a-input v-model:value="form.country" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="州">
+            <a-form-item :label="t('kcg.storeMgmt.store.state')">
               <a-input v-model:value="form.state" placeholder="CA" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="城市">
+            <a-form-item :label="t('kcg.storeMgmt.store.city')">
               <a-input v-model:value="form.city" placeholder="Arcadia" />
             </a-form-item>
           </a-col>
           <a-col :span="16">
-            <a-form-item label="门店地址">
+            <a-form-item :label="t('kcg.storeMgmt.store.storeAddress')">
               <a-input v-model:value="form.address" placeholder="175 W Duarte Rd, Arcadia, CA 91007" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="门店电话">
+            <a-form-item :label="t('kcg.storeMgmt.store.storePhone')">
               <a-input v-model:value="form.storePhone" placeholder="+1 (626) 555-1234" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="经营状态">
+            <a-form-item :label="t('kcg.storeMgmt.store.businessStatus')">
               <a-select
                 v-model:value="form.bizStatus"
-                :options="[
-                  { value: 'operating', label: '营业中' },
-                  { value: 'paused', label: '暂停' },
-                  { value: 'closed', label: '关闭' },
-                ]"
+                :options="businessStatusOptions"
               />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="联系人">
+            <a-form-item :label="t('kcg.storeMgmt.store.contact')">
               <a-input v-model:value="form.contactName" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="联系电话">
+            <a-form-item :label="t('kcg.storeMgmt.store.contactPhone')">
               <a-input v-model:value="form.contactPhone" />
             </a-form-item>
           </a-col>
           <a-col :span="8">
-            <a-form-item label="联系邮箱">
+            <a-form-item :label="t('kcg.storeMgmt.store.contactEmail')">
               <a-input v-model:value="form.contactEmail" />
             </a-form-item>
           </a-col>
@@ -302,7 +307,7 @@ onMounted(async () => {
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">门店照片</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.store.storePhotos') }}</div>
       <div class="vx-photos">
         <div v-for="p in photoCards" :key="p.key" class="vx-photo" :style="{ background: p.bg }">
           <div class="lab">{{ p.label }}</div>
@@ -316,11 +321,11 @@ onMounted(async () => {
           />
         </div>
       </div>
-      <div class="vx-tip">支持拖拽或点击上传 JPG / PNG。门店照片至少一张，可上传多张。</div>
+      <div class="vx-tip">{{ t('kcg.storeMgmt.store.photoUploadNotice') }}</div>
     </div>
 
     <div class="vx-card">
-      <div class="vx-section-title">附件文件</div>
+      <div class="vx-section-title">{{ t('kcg.storeMgmt.store.attachments') }}</div>
       <kingcmaioa-upload-file
         v-model:value="fileList"
         show-type="dragger"
@@ -328,7 +333,7 @@ onMounted(async () => {
         :file-size="20"
         size-unit="MB"
         accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.zip"
-        tip-text="点击或拖拽上传合同、执照等附件，支持 PDF / Word / Excel / 图片 / ZIP"
+        :tip-text="t('kcg.storeMgmt.store.attachmentUpload')"
       />
     </div>
   </div>
@@ -339,10 +344,14 @@ onMounted(async () => {
   --vx-primary: #8b7cf6;
   --vx-primary-soft: #ede9fe;
   --vx-border: #e8e0ff;
+  box-sizing: border-box;
   min-height: 100%;
+  height: auto;
+  overflow: visible;
   padding: 16px 20px 28px;
   background: linear-gradient(180deg, #f7f5ff 0%, #faf8ff 100%);
   color: #4b4664;
+  -webkit-overflow-scrolling: touch;
 }
 .vx-head { display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 14px; }
 .vx-actions { display: flex; gap: 8px; }

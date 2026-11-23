@@ -547,12 +547,11 @@ onMounted(load);
 <style scoped>
 .fm-detail {
   background: #f3f5f8;
-  flex: 1;
-  min-height: 0;
-  height: 100%;
-  overflow-y: auto;
   box-sizing: border-box;
-  padding: 16px;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+  padding: 16px 16px 28px;
   -webkit-overflow-scrolling: touch;
 }
 .fm-hero {

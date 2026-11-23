@@ -19,6 +19,9 @@ export const getStoreStats = () => defHttp.get({ url: `${Prefix}/store/stats` })
 export const getStoreInfo = (id: string) => defHttp.get({ url: `${Prefix}/store/${id}` });
 export const createStore = (d: Recordable) => defHttp.post({ url: `${Prefix}/store`, data: d });
 export const updateStore = (d: Recordable) => defHttp.put({ url: `${Prefix}/store/${d.id}`, data: d });
+/** 转让门店负责人（影响门店订单「我的门店」归属） */
+export const transferStoreOwner = (id: string, ownerId: string) =>
+  defHttp.post({ url: `${Prefix}/store/${id}/transferOwner`, data: { ownerId } });
 export const deleteStore = (id: string) => defHttp.delete({ url: `${Prefix}/store/${id}` });
 export const batchDeleteStore = (ids: string[]) =>
   defHttp.delete({ url: `${Prefix}/store/batchRemove`, data: ids });

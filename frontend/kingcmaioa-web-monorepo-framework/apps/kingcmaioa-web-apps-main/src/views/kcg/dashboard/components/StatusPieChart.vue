@@ -4,6 +4,14 @@ import type { EchartsUIType } from '@vben/plugins/echarts';
 import { computed, onMounted, ref, watch } from 'vue';
 
 import { EchartsUI, useEcharts } from '@vben/plugins/echarts';
+import { i18n } from '@vben/locales';
+import { PO_STATUS_OPTIONS } from '../../purchaseCenter/helper/options';
+import { STATUS_OPTIONS as FIRST_MILE_STATUS_OPTIONS } from '../../firstMile/helper/options';
+import { SUPPLIER_STATUS_OPTIONS } from '../../supplierCenter/helper/options';
+const salesStatusMap: Record<string, string> = {
+  pending_audit: '待审核', pending_ship: '待发货', shipped: '已发货',
+  completed: '已完成', cancelled: '已取消',
+};
 
 import type { PortalView } from '../helper/types';
 
@@ -23,7 +31,17 @@ const title = computed(() => {
 });
 
 function render() {
-  const data = props.data?.length ? props.data : [{ name: '暂无数据', value: 0 }];
+  const options = props.view === 'purchase' ? PO_STATUS_OPTIONS
+    : props.view === 'warehouse' ? FIRST_MILE_STATUS_OPTIONS
+      : SUPPLIER_STATUS_OPTIONS;
+  const data = props.data?.length
+    ? props.data.map((item) => ({
+        ...item,
+        name: props.view === 'sales'
+          ? salesStatusMap[item.name] || item.name
+          : options.find((option) => option.value === item.name)?.label || item.name,
+      }))
+    : [{ name: '暂无数据', value: 0 }];
   renderEcharts({
     color: ['#7367F0', '#28C76F', '#FF9F43', '#00CFE8', '#EA5455', '#A8AAAE'],
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
@@ -42,7 +60,7 @@ function render() {
 }
 
 onMounted(render);
-watch(() => [props.data, props.view], render, { deep: true });
+watch(() => [props.data, props.view, i18n.global.locale.value], render, { deep: true });
 </script>
 
 <template>

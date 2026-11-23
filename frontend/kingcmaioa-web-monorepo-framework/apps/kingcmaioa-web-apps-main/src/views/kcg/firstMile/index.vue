@@ -383,11 +383,10 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="fm-page">
-    <Create v-if="panel === 'create'" @back="backList" @done="backList" />
-    <Detail v-else-if="panel === 'detail'" :id="detailId" @back="backList" @changed="reload" />
-
-    <template v-else>
+  <!-- 长表单/详情勿塞进列表壳 overflow:hidden，否则底部滚不动 -->
+  <Create v-if="panel === 'create'" @back="backList" @done="backList" />
+  <Detail v-else-if="panel === 'detail'" :id="detailId" @back="backList" @changed="reload" />
+  <div v-else class="fm-page">
       <div class="fm-kpi">
         <div
           v-for="t in statusTabs"
@@ -491,9 +490,9 @@ onMounted(async () => {
         @change="loadList"
       />
       </div>
-    </template>
+  </div>
 
-    <BasicModal
+  <BasicModal
       @register="registerPackModal"
       title="确认装箱"
       :width="640"
@@ -545,8 +544,7 @@ onMounted(async () => {
           <a-col :span="12"><a-form-item label="头程费用"><a-input-number v-model:value="shipForm.firstLegFee" :min="0" :precision="2" style="width: 100%" /></a-form-item></a-col>
         </a-row>
       </a-form>
-    </BasicModal>
-  </div>
+  </BasicModal>
 </template>
 
 <style scoped>

@@ -48,6 +48,12 @@ public class KcgProductPagination extends Pagination {
     @Schema(description = "状态（前端别名，等同 productStatus）")
     private String status;
 
+    @Schema(description = "合作审核状态 draft/auditing/passed/rejected")
+    /** 内部审核 */
+    private String productAuditStatus;
+    /** 供应商审核 */
+    private String supplierAuditStatus;
+
     @Schema(description = "统一配料状态")
     private String ingredient;
 
@@ -59,6 +65,18 @@ public class KcgProductPagination extends Pagination {
 
     @Schema(description = "线索池同步状态")
     private Integer clueSyncStatus;
+
+    @Schema(description = "供应商（默认供应商或任意关联供应商）")
+    private String supplierId;
+
+    @Schema(description = "默认供应商ID")
+    private String defaultSupplierId;
+
+    @Schema(description = "供应商资料状态")
+    private String supplierDocStatus;
+
+    @Schema(description = "库存位置")
+    private String stockLocation;
 
     @Schema(description = "售价下限")
     private java.math.BigDecimal salePriceMin;
