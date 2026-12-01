@@ -1,0 +1,12 @@
+services:
+  backend:
+    networks: [private, cos-egress]
+    environment:
+      APP_COS_ENABLED: "true"
+      APP_COS_WRITE_IMAGES: ${APP_COS_WRITE_IMAGES:-true}
+      APP_COS_BUCKET: ${APP_COS_BUCKET:?}
+      APP_COS_REGION: ${APP_COS_REGION:?}
+      APP_COS_SECRET_ID: ${APP_COS_SECRET_ID:?}
+      APP_COS_SECRET_KEY: ${APP_COS_SECRET_KEY:?}
+networks:
+  cos-egress: {}

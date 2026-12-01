@@ -28,6 +28,8 @@ package com.kingcmaioa.util;
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.io.file.FileNameUtil;
 import cn.hutool.core.text.CharSequenceUtil;
+import cn.hutool.core.util.IdUtil;
+import com.kingcmaioa.constant.FileTypeConstant;
 import com.kingcmaioa.constant.GenerateConstant;
 import com.kingcmaioa.constant.MsgCode;
 import com.kingcmaioa.entity.FileDetail;
@@ -39,7 +41,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.dromara.x.file.storage.core.FileInfo;
 import org.dromara.x.file.storage.core.FileStorageProperties;
 import org.dromara.x.file.storage.core.FileStorageService;
-import org.dromara.x.file.storage.core.get.GetFilePretreatment;
 import org.dromara.x.file.storage.core.get.ListFilesPretreatment;
 import org.dromara.x.file.storage.core.get.ListFilesResult;
 import org.dromara.x.file.storage.core.get.RemoteDirInfo;
@@ -66,6 +67,10 @@ import java.util.function.Consumer;
 @Slf4j
 public class FileUploadUtils {
     
+    private static final String COS_PLATFORM = "tencent-cos-1";
+    // 业务记录只保存文件名。原图和缩略图共用此前缀，停写 COS 后仍可定位。
+    private static final String COS_IMAGE_PREFIX = "cos-img-";
+
     private static final String PLATFORM_LOCAL = "local-plus-1";
     
     private static final FileStorageService FILE_STORAGE_SERVICE;
@@ -101,13 +106,14 @@ public class FileUploadUtils {
         fileDetail.setFilename(parameter.getRemoteFileName());
         String basePath;
         String platform;
-        FileStorage fileStorage = FILE_STORAGE_SERVICE.getFileStorage();
         if (parameter.isOrgin()) {
             basePath = getLocalBasePath();
             platform = PLATFORM_LOCAL;
         } else {
-            basePath = getBasePath(fileStorage);
-            platform = getDefaultPlatform();
+            boolean cosImage = fileDetail.getFilename() != null && fileDetail.getFilename().startsWith(COS_IMAGE_PREFIX)
+                    && fileDetail.getPath().startsWith(FilePathUtil.getFilePath(FileTypeConstant.ANNEXPIC));
+            platform = cosImage ? COS_PLATFORM : getDefaultPlatform();
+            basePath = getBasePath(FILE_STORAGE_SERVICE.getFileStorageVerify(platform));
         }
         fileDetail.setBasePath(basePath);
         fileDetail.setPlatform(platform);
@@ -169,10 +175,7 @@ public class FileUploadUtils {
     
     public static FileInfo getRemoteFileInfo(FileParameter parameter) {
         process(parameter);
-        GetFilePretreatment getFilePretreatment = FILE_STORAGE_SERVICE.getFile();
-        getFilePretreatment.setPath(parameter.getRemotePath());
-        getFilePretreatment.setFilename(parameter.getRemoteFileName());
-        RemoteFileInfo remoteFileInfo = getFilePretreatment.getFile();
+        RemoteFileInfo remoteFileInfo = FILE_STORAGE_SERVICE.getFile(getFileInfo(parameter));
         return remoteFileInfo.toFileInfo();
     }
     
@@ -183,7 +186,6 @@ public class FileUploadUtils {
      * @param bytes     内容
      */
     public static FileInfo uploadFile(FileParameter parameter, byte[] bytes) {
-        process(parameter);
         UploadPretreatment uploadPretreatment = FILE_STORAGE_SERVICE.of(bytes);
         FileInfo fileInfo = uploadInner(parameter, uploadPretreatment);
         Assert.notNull(fileInfo, MsgCode.FA033.get());
@@ -197,7 +199,6 @@ public class FileUploadUtils {
      * @param multipartFile 文件
      */
     public static FileInfo uploadFile(FileParameter parameter, MultipartFile multipartFile) {
-        process(parameter);
         UploadPretreatment uploadPretreatment = FILE_STORAGE_SERVICE.of(multipartFile);
         FileInfo fileInfo = uploadInner(parameter, uploadPretreatment);
         Assert.notNull(fileInfo, MsgCode.FA033.get());
@@ -211,7 +212,6 @@ public class FileUploadUtils {
      * @param inputStream 文件
      */
     public static FileInfo uploadFile(FileParameter parameter, InputStream inputStream) {
-        process(parameter);
         UploadPretreatment uploadPretreatment = FILE_STORAGE_SERVICE.of(inputStream);
         FileInfo fileInfo = uploadInner(parameter, uploadPretreatment);
         Assert.notNull(fileInfo, MsgCode.FA033.get());
@@ -225,7 +225,6 @@ public class FileUploadUtils {
      * @param file      文件
      */
     public static FileInfo uploadFile(FileParameter parameter, File file) {
-        process(parameter);
         UploadPretreatment uploadPretreatment = FILE_STORAGE_SERVICE.of(file);
         FileInfo fileInfo = uploadInner(parameter, uploadPretreatment);
         Assert.notNull(fileInfo, MsgCode.FA033.get());
@@ -233,12 +232,17 @@ public class FileUploadUtils {
     }
     
     private static FileInfo uploadInner(FileParameter parameter, UploadPretreatment uploadPretreatment) {
+        boolean cosImage = FILE_STORAGE_PROPERTIES.isCosImageUploads()
+                && FileTypeConstant.ANNEXPIC.equalsIgnoreCase(parameter.getRemotePath()) && !parameter.isOrgin();
         process(parameter);
         uploadPretreatment.setPath(parameter.getRemotePath())
-                //设置上传文件名
-                //.setSaveFilename(StringUtil.isNotEmpty(parameter.getRemoteFileName()), parameter.getRemoteFileName())
                 .setOriginalFilename(StringUtil.isNotEmpty(parameter.getRemoteFileName()),
                         parameter.getRemoteFileName());
+        if (cosImage) {
+            String ext = FileNameUtil.getSuffix(uploadPretreatment.getFileWrapper().getName());
+            String filename = COS_IMAGE_PREFIX + IdUtil.objectId() + (StringUtil.isNotEmpty(ext) ? "." + ext : "");
+            uploadPretreatment.setPlatform(COS_PLATFORM).setSaveFilename(filename);
+        }
         if (parameter.isThumbnail()) {
             String ext = FileNameUtil.getSuffix(
                     StringUtil.isNotEmpty(parameter.getLocalFileName()) ? parameter.getLocalFileName()
@@ -304,9 +308,7 @@ public class FileUploadUtils {
      * 删除文件
      */
     public static boolean removeFile(FileParameter parameter) {
-        process(parameter);
-        FileDetail fileDetail = getFileDetail(parameter);
-        return FILE_STORAGE_SERVICE.delete(fileDetail.getUrl());
+        return deleteFileByPathAndFileName(parameter);
     }
     
     /**
@@ -327,7 +329,7 @@ public class FileUploadUtils {
                         parameter.getLocaFilelPath(), CharSequenceUtil.EMPTY);
         FileInfo fileInfo = getFileInfo(parameter);
         File localFile = new File(localPath, parameter.getLocalFileName());
-        if (!FILE_STORAGE_PROPERTIES.getDefaultPlatform().startsWith(GenerateConstant.LOCAL) || !Objects.equals(
+        if (!fileInfo.getPlatform().startsWith(GenerateConstant.LOCAL) || !Objects.equals(
                 parameter.getRemotePath(), parameter.getLocaFilelPath()) || !Objects.equals(
                 parameter.getRemoteFileName(), parameter.getLocalFileName())) {
             FILE_STORAGE_SERVICE.download(fileInfo).file(localFile);

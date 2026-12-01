@@ -63,6 +63,8 @@ public class SpringFileStorageProperties {
      * 默认存储平台
      */
     private String defaultPlatform = "local";
+    /** 将新上传的业务图片写入 tencent-cos-1。 */
+    private boolean cosImageUploads;
     /**
      * 缩略图后缀，例如【.min.jpg】【.png】
      */

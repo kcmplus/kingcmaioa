@@ -94,7 +94,25 @@ python3 tools/check-local.py
 
 生产使用宝塔宿主机 MySQL。主后端与旧站共用 `kingcmaioa_v7` 的账号、权限和业务数据，工作流连接 `kingcmaioa_v7_flow`。两库沿用宝塔的备份任务。部署前在服务器的 `.env` 配置容器可达的内网地址 `APP_DB_HOST`、端口 `APP_DB_PORT`（默认 3309）以及专用的 `APP_DB_USER` 和 `APP_DB_PASSWORD`。从容器网络验证该用户可读取两库后，在部署目录写入 `host-database.ready` 记录验证时间。发布流程不建库或重置账号。旧站工作流继续处理后台任务，新站工作流关闭自动升级数据库和异步任务执行。
 
-生产网关转发接口和文件预览，Redis 和上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
+生产网关转发接口和文件预览，Redis 和默认本地上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
+
+### 将业务图片存入腾讯云 COS
+
+供应链生产配置默认把上传文件存到后端数据卷的 `/data/files/`。PC 和移动端的图片控件使用 `/api/file/Uploader/annexpic`。开启 COS 后，这个入口的新原图和缩略图写入桶内的 `kcg/images/`。历史图片按已有地址从本地读取，普通附件继续使用默认存储。前端沿用应用的图片预览和下载接口，密钥只交给后端。
+
+1. 准备一个私有读写的 COS 桶，记录含 APPID 的完整桶名和地域。给后端专用凭据授予目标前缀的对象读写权限，使用大文件时需包含分块上传、完成和取消权限。[腾讯云存储桶说明](https://cloud.tencent.com/document/product/436/14106)
+2. 发布包含此改动的后端镜像，并将本仓库的 `deploy/supply/production/compose.cos.yaml` 放在服务器部署目录，与 `compose.yaml` 同级。在该目录的私有 `.env` 中添加下列配置，替换桶名、地域和凭据。额外的 Compose 配置为后端启用 COS 出站网络。
+
+   ```dotenv
+   COMPOSE_FILE=compose.yaml:compose.cos.yaml
+   APP_COS_BUCKET=example-1250000000
+   APP_COS_REGION=ap-guangzhou
+   APP_COS_SECRET_ID=<SecretId>
+   APP_COS_SECRET_KEY=<SecretKey>
+   ```
+
+3. 使用部署目录当前的 `RELEASE` 运行 `docker compose config -q`，再执行 `docker compose up -d --no-deps backend`。从商品表单上传一张 JPG 或 PNG，核对桶中原图和缩略图、刷新后的预览，以及一张历史图片。
+4. 要暂停新图上云，在同一份 `.env` 设置 `APP_COS_WRITE_IMAGES=false` 并重新创建后端容器。保留 COS 配置、桶和本地数据卷，两处的已有图片都能按原地址访问。共用业务数据库的其他站点要读取这些新图，也需要部署支持 COS 的后端并连接同一桶。
 
 ## 项目导航
 
