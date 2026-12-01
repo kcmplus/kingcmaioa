@@ -2,6 +2,7 @@ services:
   backend:
     networks: [private, cos-egress]
     environment:
+      APP_CDN_SIGNING_KEY: ${APP_CDN_SIGNING_KEY:-}
       APP_COS_ENABLED: "true"
       APP_COS_WRITE_IMAGES: ${APP_COS_WRITE_IMAGES:-true}
       APP_COS_BUCKET: ${APP_COS_BUCKET:?}

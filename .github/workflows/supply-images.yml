@@ -14,6 +14,7 @@ on:
       - 'deploy/supply/**'
       - 'backend/**'
       - 'frontend/kingcmaioa-web-monorepo-framework/**'
+      - 'frontend/kingcmaioa-app-vue3/utils/image-address.js'
   workflow_dispatch:
     inputs:
       publish:

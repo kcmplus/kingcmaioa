@@ -634,7 +634,7 @@
 				})
 			},
 			doPreviewImage(current, imageList) {
-				const images = imageList.map(item => this.define.baseURL + item.url);
+				const images = imageList.map(item => this.kingcmaioa.getAuthImgUrl(item.url));
 				uni.previewImage({
 					urls: images,
 					current: current,

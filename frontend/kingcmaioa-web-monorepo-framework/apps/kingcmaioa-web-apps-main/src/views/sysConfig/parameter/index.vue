@@ -7,6 +7,8 @@ import { getSysConfig, update } from '#/api/system/sysConfig';
 import { $t } from '#/locales';
 import { useBaseStore } from '#/store';
 
+import ImageStorage from './ImageStorage.vue';
+
 interface State {
   baseForm: any;
   activeKey: number;
@@ -342,6 +344,9 @@ onMounted(() => {
                 </a-form-item>
               </a-col>
             </a-row>
+          </a-tab-pane>
+          <a-tab-pane :key="6" tab="图片存储" class="p-[30px]">
+            <ImageStorage v-if="activeKey === 6" />
           </a-tab-pane>
         </a-tabs>
       </a-form>

@@ -3,11 +3,10 @@ import type { fileItem } from './props';
 
 import { computed, ref, unref, watch } from 'vue';
 
-import { useGlobSetting } from '@kingcmaioa/hooks';
 import { createImgPreview } from '@kingcmaioa/ui';
 import { downloadByUrl, toFileSize } from '@kingcmaioa/utils';
 
-import { useUserStore } from '@vben/stores';
+import { getAuthMediaUrl } from '#/utils/kingcmaioa';
 
 import { CloseOutlined, DownloadOutlined, EyeOutlined, PaperClipOutlined } from '@ant-design/icons-vue';
 import { Form, message } from 'ant-design-vue';
@@ -23,10 +22,7 @@ defineOptions({ inheritAttrs: false, name: 'KingcmaioaUploadFile' });
 const props = defineProps(uploadFileProps);
 const emit = defineEmits(['update:value', 'change']);
 
-const userStore = useUserStore();
-const globSetting = useGlobSetting();
 const fileList = ref<fileItem[]>([]);
-const apiUrl = ref(globSetting.apiURL);
 const videoTypeList = new Set(['avi', 'avi', 'flv', 'flv', 'mkv', 'mov', 'mp3', 'mp4', 'mpeg', 'mpg', 'mpg', 'ram', 'rm', 'rm', 'rmvb', 'swf', 'wma', 'wmv']);
 const imgTypeList = new Set(['bmp', 'gif', 'jpeg', 'jpg', 'png']);
 const zipTypeList = new Set(['7z', 'arj', 'rar', 'z', 'zip']);
@@ -64,20 +60,14 @@ function handlePreview(file: fileItem) {
   }
   // 图片预览
   if (imgTypeList.has(file.fileExtension || '')) {
-    const imageList = [getImgUrl(file.url)];
+    const imageList = [getAuthMediaUrl(file.url)];
     createImgPreview({ imageList });
     return;
   }
   // 文件预览
   filePreviewRef.value?.init(file);
 }
-function getImgUrl(url) {
-  const userInfo: any = userStore.getUserInfo || {};
-  const securityKey = userInfo?.securityKey || '';
-  if (!securityKey) return apiUrl.value + url;
-  const realUrl = `${apiUrl.value + url + (url.includes('?') ? '&' : '?')}s=${securityKey}`;
-  return realUrl;
-}
+
 function handleDownload(file: fileItem) {
   if (!file.fileId) return;
   getDownloadUrl(props.type, file.fileId).then((res) => {

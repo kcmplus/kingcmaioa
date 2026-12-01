@@ -1,10 +1,9 @@
 <script lang="ts" setup>
 import { computed, ref, unref, watch } from 'vue';
 
-import { useGlobSetting } from '@kingcmaioa/hooks';
 import { createImgPreview } from '@kingcmaioa/ui';
 
-import { useUserStore } from '@vben/stores';
+import { getAuthMediaUrl } from '#/utils/kingcmaioa';
 
 import { Form } from 'ant-design-vue';
 
@@ -19,22 +18,11 @@ const props = defineProps({
   value: String,
 });
 const emit = defineEmits(['update:value', 'change']);
-const userStore = useUserStore();
-const globSetting = useGlobSetting();
-const apiUrl = ref(globSetting.apiURL);
 const formItemContext = Form.useInjectFormItemContext();
 const signatureModalRef = ref(null);
 const innerValue = ref('');
 
-const getImgUrl = computed<string>(() => {
-  if (!innerValue.value) return '';
-  const url = innerValue.value;
-  const userInfo: any = userStore.getUserInfo || {};
-  const securityKey = userInfo?.securityKey || '';
-  if (!securityKey) return apiUrl.value + url;
-  const realUrl = `${apiUrl.value + url + (url.includes('?') ? '&' : '?')}s=${securityKey}`;
-  return realUrl;
-});
+const getImgUrl = computed(() => getAuthMediaUrl(innerValue.value));
 
 watch(
   () => unref(props.value),

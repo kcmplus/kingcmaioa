@@ -26,7 +26,7 @@ const defaultOpt = {
 // }
 
 function request(config) {
-	config.options = Object.assign(defaultOpt, config.options)
+	config.options = Object.assign({}, defaultOpt, config.options)
 	const token = uni.getStorageSync('token') || ''
 	const systemCode = uni.getStorageSync('systemCode') || ''
 	const locale = getBackLocale()

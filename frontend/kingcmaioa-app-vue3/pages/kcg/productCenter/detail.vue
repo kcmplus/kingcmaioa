@@ -2,7 +2,7 @@
 	<view class="vx-detail">
 		<view class="vx-hero">
 			<view class="vx-thumb">
-				<image v-if="img" :src="img" mode="aspectFill" />
+				<image v-if="img" :src="kingcmaioa.getAuthImgUrl(img)" mode="aspectFill" />
 				<text v-else>{{ (info.productName || '?').slice(0, 1) }}</text>
 			</view>
 			<view class="vx-hero-text">
@@ -89,7 +89,8 @@ export default {
 				this.info = res.data || {}
 				try {
 					const arr = typeof this.info.productImages === 'string' ? JSON.parse(this.info.productImages) : this.info.productImages
-					this.img = (Array.isArray(arr) && arr[0] && (arr[0].url || arr[0].thumbUrl)) || ''
+					const first = Array.isArray(arr) ? arr[0] : null
+					this.img = typeof first === 'string' ? first : first?.url || first?.thumbUrl || ''
 				} catch (e) {
 					this.img = ''
 				}

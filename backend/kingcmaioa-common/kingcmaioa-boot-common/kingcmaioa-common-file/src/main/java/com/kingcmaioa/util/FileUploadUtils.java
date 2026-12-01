@@ -77,11 +77,14 @@ public class FileUploadUtils {
     
     private static final SpringFileStorageProperties FILE_STORAGE_PROPERTIES;
     
+    private static final ImageStoragePolicy IMAGE_POLICY;
+
     private static final List<String> IMAGES_READER_SUFFIX;
     
     static {
         FILE_STORAGE_SERVICE = SpringContext.getBean(FileStorageService.class);
         FILE_STORAGE_PROPERTIES = SpringContext.getBean(SpringFileStorageProperties.class);
+        IMAGE_POLICY = SpringContext.getBean(ImageStoragePolicy.class, false);
         //获取支持读取的图片后缀
         IMAGES_READER_SUFFIX = Arrays.asList(ImageIO.getReaderFormatNames());
     }
@@ -110,8 +113,13 @@ public class FileUploadUtils {
             basePath = getLocalBasePath();
             platform = PLATFORM_LOCAL;
         } else {
-            boolean cosImage = fileDetail.getFilename() != null && fileDetail.getFilename().startsWith(COS_IMAGE_PREFIX)
-                    && fileDetail.getPath().startsWith(FilePathUtil.getFilePath(FileTypeConstant.ANNEXPIC));
+            String annexPath = FilePathUtil.getFilePath(FileTypeConstant.ANNEXPIC);
+            boolean cosImage = false;
+            if (fileDetail.getFilename() != null && fileDetail.getPath() != null && fileDetail.getPath().startsWith(annexPath)) {
+                String relative = fileDetail.getPath().substring(annexPath.length()) + fileDetail.getFilename();
+                cosImage = fileDetail.getFilename().startsWith(COS_IMAGE_PREFIX)
+                        || (IMAGE_POLICY != null && IMAGE_POLICY.readImageFromCos(relative));
+            }
             platform = cosImage ? COS_PLATFORM : getDefaultPlatform();
             basePath = getBasePath(FILE_STORAGE_SERVICE.getFileStorageVerify(platform));
         }
@@ -232,8 +240,8 @@ public class FileUploadUtils {
     }
     
     private static FileInfo uploadInner(FileParameter parameter, UploadPretreatment uploadPretreatment) {
-        boolean cosImage = FILE_STORAGE_PROPERTIES.isCosImageUploads()
-                && FileTypeConstant.ANNEXPIC.equalsIgnoreCase(parameter.getRemotePath()) && !parameter.isOrgin();
+        boolean cosImage = FileTypeConstant.ANNEXPIC.equalsIgnoreCase(parameter.getRemotePath()) && !parameter.isOrgin()
+                && (IMAGE_POLICY == null ? FILE_STORAGE_PROPERTIES.isCosImageUploads() : IMAGE_POLICY.writeImagesToCos());
         process(parameter);
         uploadPretreatment.setPath(parameter.getRemotePath())
                 .setOriginalFilename(StringUtil.isNotEmpty(parameter.getRemoteFileName()),

@@ -5,6 +5,7 @@ const props = withDefaults(
   defineProps<{
     src?: string;
     alt?: string;
+    resolveSrc?: () => string;
     /** 首屏关键图可关闭懒加载，立即请求 */
     eager?: boolean;
   }>(),
@@ -18,8 +19,10 @@ const failed = ref(false);
 let observer: IntersectionObserver | null = null;
 
 function activate() {
-  if (!props.src || activeSrc.value === props.src) return;
-  activeSrc.value = props.src;
+  // Resolve short-lived image links when the row enters the viewport.
+  const url = props.resolveSrc ? props.resolveSrc() : props.src;
+  if (!url || activeSrc.value === url) return;
+  activeSrc.value = url;
   loaded.value = false;
   failed.value = false;
 }

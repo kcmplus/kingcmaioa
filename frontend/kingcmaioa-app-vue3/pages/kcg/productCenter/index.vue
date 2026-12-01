@@ -17,7 +17,7 @@
 				<view v-for="item in list" :key="item.id" class="vx-card" @click="goDetail(item.id)">
 					<view class="vx-card-main">
 						<view class="vx-thumb">
-							<image v-if="firstImg(item.productImages)" :src="firstImg(item.productImages)" mode="aspectFill" />
+							<image v-if="firstImg(item.productImages)" :src="kingcmaioa.getAuthImgUrl(firstImg(item.productImages))" mode="aspectFill" />
 							<text v-else class="vx-fallback">{{ (item.productName || '?').slice(0, 1) }}</text>
 						</view>
 						<view class="vx-info">
@@ -82,7 +82,7 @@ export default {
 			try {
 				const arr = typeof raw === 'string' ? JSON.parse(raw) : raw
 				const first = Array.isArray(arr) ? arr[0] : null
-				return first?.url || first?.thumbUrl || ''
+				return typeof first === 'string' ? first : first?.thumbUrl || first?.url || ''
 			} catch (e) {
 				return ''
 			}
@@ -115,6 +115,7 @@ export default {
 					this.mescroll.endSuccess(rows.length)
 					if (page.num === 1) this.list = []
 					this.list = this.list.concat(rows)
+					this.kingcmaioa.prepareImageUrls(rows.map(item => this.firstImg(item.productImages))).then(() => this.$forceUpdate())
 				})
 				.catch(() => {
 					this.mescroll.endErr()

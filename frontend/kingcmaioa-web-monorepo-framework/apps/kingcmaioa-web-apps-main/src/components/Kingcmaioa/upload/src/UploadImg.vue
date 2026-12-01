@@ -6,7 +6,7 @@ import { computed, ref, unref, watch } from 'vue';
 import { useGlobSetting } from '@kingcmaioa/hooks';
 import { createImgPreview } from '@kingcmaioa/ui';
 
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { useAccessStore } from '@vben/stores';
 
 import { DeleteOutlined, EyeOutlined, LoadingOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { Form, message } from 'ant-design-vue';
@@ -17,6 +17,8 @@ import { useKcgUi } from '#/locales/kcg-ui';
 import { compressImageFile } from '#/views/kcg/_shared/compressImage';
 
 import LocalImgPickerModal from './LocalImgPickerModal.vue';
+import { getAuthMediaUrl, prepareImageUrls } from '#/utils/kingcmaioa';
+
 import { units, uploadImgProps } from './props';
 
 defineOptions({ inheritAttrs: false, name: 'KingcmaioaUploadImg' });
@@ -24,12 +26,10 @@ const props = defineProps(uploadImgProps);
 const ui = useKcgUi();
 const emit = defineEmits(['update:value', 'change']);
 const accessStore = useAccessStore();
-const userStore = useUserStore();
 const globSetting = useGlobSetting();
 const imgList = ref<imgItem[]>([]);
 const loading = ref<boolean>(false);
 const dragOver = ref(false);
-const apiUrl = ref(globSetting.apiURL);
 const formItemContext = Form.useInjectFormItemContext();
 const pickerRef = ref<InstanceType<typeof LocalImgPickerModal>>();
 
@@ -55,8 +55,10 @@ const extraCount = computed(() => Math.max(0, imgList.value.length - SIMPLE_MAX)
 
 watch(
   () => unref(props.value),
-  (val) => {
+  async (val) => {
     imgList.value = val && Array.isArray(val) ? val : [];
+    await prepareImageUrls(imgList.value.flatMap(file => [file.url, file.thumbUrl || file.url]));
+    imgList.value = [...imgList.value];
   },
   { deep: true, immediate: true },
 );
@@ -167,16 +169,9 @@ async function handlePickerConfirm(files: File[]) {
   }
 }
 
-function getImgUrl(url, preferRedirect = false) {
-  const userInfo: any = userStore.getUserInfo || {};
-  const securityKey = userInfo?.securityKey || '';
-  if (!securityKey) return apiUrl.value + url;
-  // 列表/缩略展示默认不 302 到 Download，减轻卡顿；预览原图仍可走 redirect
-  const realUrl = `${apiUrl.value + url + (url.includes('?') ? '&' : '?')}s=${securityKey}${preferRedirect ? '' : '&t=t'}`;
-  return realUrl;
-}
+
 function handlePreview(index: number) {
-  const imageList = imgList.value.map((o) => getImgUrl(o.url));
+  const imageList = imgList.value.map((o) => getAuthMediaUrl(o.url, false));
   createImgPreview({ imageList, index });
 }
 function handleRemove(index: number) {
@@ -220,7 +215,7 @@ function handleRemove(index: number) {
         <div class="ant-upload-list-item ant-upload-list-item-done ant-upload-list-item-list-type-picture-card">
           <div class="ant-upload-list-item-info">
             <a class="ant-upload-list-item-thumbnail">
-              <img :src="getImgUrl(file.thumbUrl || file.url)" class="ant-upload-list-item-image" />
+              <img :src="getAuthMediaUrl(file.thumbUrl || file.url, false)" class="ant-upload-list-item-image" />
             </a>
           </div>
           <span class="ant-upload-list-item-actions">
@@ -239,7 +234,7 @@ function handleRemove(index: number) {
         class="upload-img-simple__thumb"
         :title="file.name || ''"
         @click.stop="handlePreview(index)">
-        <img :src="getImgUrl(file.thumbUrl || file.url)" alt="" />
+        <img :src="getAuthMediaUrl(file.thumbUrl || file.url, false)" alt="" />
       </button>
       <button
         v-if="extraCount > 0"

@@ -98,10 +98,11 @@ python3 tools/check-local.py
 
 ### 将业务图片存入腾讯云 COS
 
-供应链生产配置默认把上传文件存到后端数据卷的 `/data/files/`。PC 和移动端的图片控件使用 `/api/file/Uploader/annexpic`。开启 COS 后，这个入口的新原图和缩略图写入桶内的 `kcg/images/`。历史图片按已有地址从本地读取，普通附件继续使用默认存储。前端沿用应用的图片预览和下载接口，密钥只交给后端。
+供应链单租户部署的业务图片默认保存在本地数据卷。PC 和移动端保存的图片引用沿用 `/api/file/Image/annexpic/…`。管理员可在 **系统设置 → 系统参数 → 图片存储** 调整新图写入位置、历史图读取优先级，以及云端图片的访问方式。
 
-1. 准备一个私有读写的 COS 桶，记录含 APPID 的完整桶名和地域。给后端专用凭据授予目标前缀的对象读写权限，使用大文件时需包含分块上传、完成和取消权限。[腾讯云存储桶说明](https://cloud.tencent.com/document/product/436/14106)
-2. 发布包含此改动的后端镜像，并将本仓库的 `deploy/supply/production/compose.cos.yaml` 放在服务器部署目录，与 `compose.yaml` 同级。在该目录的私有 `.env` 中添加下列配置，替换桶名、地域和凭据。额外的 Compose 配置为后端启用 COS 出站网络。
+1. 在供应链业务主库 `kingcmaioa_v7` 执行 [image-storage.sql](deploy/supply/production/sql/image-storage.sql)。脚本可重复执行。将使用同一业务库和文件卷的后端升级到本版本，确保都能访问同一存储桶。
+2. 准备私有 COS 桶，记录含 APPID 的桶名和地域。给后端凭据授予 `kcg/images/` 下的对象读写权限，以及 `kcg/images/connection-test/` 下的删除权限。大文件上传还需相应的分块上传权限。[腾讯云存储桶说明](https://cloud.tencent.com/document/product/436/14106)
+3. 将 [compose.cos.yaml](deploy/supply/production/compose.cos.yaml) 放到服务器的部署目录。在该目录的私有 `.env` 中配置以下变量。初次接入时设 `APP_COS_WRITE_IMAGES=false`，即可先验证读取和迁移，再在后台启用新图上云。后台保存的写入选项优先于此初始值。
 
    ```dotenv
    COMPOSE_FILE=compose.yaml:compose.cos.yaml
@@ -109,10 +110,13 @@ python3 tools/check-local.py
    APP_COS_REGION=ap-guangzhou
    APP_COS_SECRET_ID=<SecretId>
    APP_COS_SECRET_KEY=<SecretKey>
+   APP_COS_WRITE_IMAGES=false
+   APP_CDN_SIGNING_KEY=<使用CDN时填写Type-A主密钥>
    ```
 
-3. 使用部署目录当前的 `RELEASE` 运行 `docker compose config -q`，再执行 `docker compose up -d --no-deps backend`。从商品表单上传一张 JPG 或 PNG，核对桶中原图和缩略图、刷新后的预览，以及一张历史图片。
-4. 要暂停新图上云，在同一份 `.env` 设置 `APP_COS_WRITE_IMAGES=false` 并重新创建后端容器。保留 COS 配置、桶和本地数据卷，两处的已有图片都能按原地址访问。共用业务数据库的其他站点要读取这些新图，也需要部署支持 COS 的后端并连接同一桶。
+4. 使用当前的 `RELEASE` 执行 `docker compose config -q` 和 `docker compose up -d --no-deps backend`。进入「图片存储」，用「测试读写」验证桶权限。选择新图保存到 COS，可从商品表单上传并打开一张新图进行确认。
+5. 点击「扫描历史图片」，再点击「开始批量上传」。任务根据业务图片档案扫描原图和已有缩略图，逐个校验字节数和 SHA-256，保留本地文件。进度存入主库，后端重启后会接续，管理员也可以暂停、继续，或在补齐缺失文件后重试。只有校验通过的副本参与优先读取。仅存在于 COS 的新图始终从 COS 读取。迁移进度以文件计数，原图和缩略图分别计算。
+6. 选择「优先 COS 已校验副本」后，可通过应用接口、COS 签名地址或 CDN 签名地址访问云端图片。COS 签名有效期为 5 分钟。使用 CDN 时，把 CDN 源站指向上述私有桶并开通私有回源，在腾讯云为文件路径启用 Type A、参数名 `sign`、十进制 Unix 时间戳，设置 5 分钟有效期。密钥与后端一致。先用已上云的原图或缩略图路径预览新域名，再保存。也可恢复上次域名，或切回应用接口。客户端只使用短期签名访问云端。[腾讯云 CDN Type A 鉴权](https://cloud.tencent.com/document/product/228/41623)
 
 ## 项目导航
 

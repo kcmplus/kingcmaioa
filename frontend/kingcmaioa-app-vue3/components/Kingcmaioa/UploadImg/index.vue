@@ -120,8 +120,11 @@
 			},
 			modelValue: {
 				immediate: true,
-				handler(val) {
+				async handler(val) {
 					this.fileList = Array.isArray(val) ? JSON.parse(JSON.stringify(val)) : []
+					const paths = this.fileList.flatMap(file => [file.url, file.thumbUrl])
+					await kingcmaioa.prepareImageUrls(paths)
+					this.$forceUpdate()
 				}
 			}
 		},

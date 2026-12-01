@@ -1,3 +1,4 @@
+import { createImageAddresses } from './image-address'
 import CryptoJS from 'crypto-js'
 import request from '@/utils/request'
 import define from '@/utils/define'
@@ -6,7 +7,14 @@ import {
 } from '@/uni_modules/iRainna-dayjs/js_sdk/dayjs.min.js'
 import md5Libs from "@/uni_modules/vk-uview-ui/libs/function/md5";
 const SYSTEM_INFO = uni.getSystemInfoSync();
+const imageAddresses = createImageAddresses(async paths => {
+    const res = await request({ url: '/api/file/image-storage/resolve', method: 'POST', data: paths, options: { load: false } })
+    return res.data
+})
 const kingcmaioa = {
+    prepareImageUrls(paths) {
+        return imageAddresses.prepare(paths, uni.getStorageSync('token') || '')
+    },
 	goBack() {
 		uni.navigateBack()
 	},
@@ -576,16 +584,8 @@ const kingcmaioa = {
 		// #ifndef H5
 		isRedirect = false
 		// #endif
-		if (!url) return '';
-		const base64WithPrefixRegex =
-			/^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$/;
-		if (base64WithPrefixRegex.test(url)) return url;
-		const userInfo = uni.getStorageSync('userInfo') || {}
-		const securityKey = userInfo?.securityKey || '';
-		if (!securityKey) return define.baseURL + url;
-		const realUrl = define.baseURL + url + (url.includes('?') ? '&' : '?') + 's=' + securityKey +
-			(isRedirect ? '' : '&t=t');
-		return realUrl;
+        const user = uni.getStorageSync('userInfo') || {}
+        return imageAddresses.address(url, define.baseURL, user.securityKey, isRedirect, uni.getStorageSync('token') || '')
 	},
 	isDef(val) {
 		return val !== undefined;

@@ -1,3 +1,4 @@
+import { createImageAddresses } from '../../../../../kingcmaioa-app-vue3/utils/image-address.js';
 import type { UserInfo } from '@vben/types';
 
 import { useGlobSetting, useMessage } from '@kingcmaioa/hooks';
@@ -150,16 +151,18 @@ export function importViewsFile(path): Promise<any> {
 }
 // 结束：解决老的vue2动态导入文件语法 vite不支持的问题
 
-export function getAuthMediaUrl(url, isRedirect = true) {
-  if (!url) return '';
-  // eslint-disable-next-line regexp/no-unused-capturing-group
-  const base64WithPrefixRegex = /^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$/;
-  if (base64WithPrefixRegex.test(url)) return url;
-  const userStore = useUserStore();
-  const userInfo: OnlineUserInfo = userStore.getUserInfo as OnlineUserInfo;
-  const securityKey = userInfo?.securityKey || '';
-  const globSetting = useGlobSetting();
-  if (!securityKey) return globSetting.apiURL + url;
-  const realUrl = `${globSetting.apiURL + url + (url.includes('?') ? '&' : '?')}s=${securityKey}${isRedirect ? '' : '&t=t'}`;
-  return realUrl;
+const imageAddresses = createImageAddresses(async (paths: string[]) => {
+  const result = await defHttp.post({ url: '/api/file/image-storage/resolve', data: paths });
+  return result.data;
+});
+
+export function prepareImageUrls(paths: string[]) {
+  return imageAddresses.prepare(paths, useAccessStore().accessToken || '');
+}
+
+export function getAuthMediaUrl(url: string, isRedirect = true, prefix?: string) {
+  const user = useUserStore().getUserInfo as OnlineUserInfo;
+  const api = useGlobSetting().apiURL;
+  const base = prefix || api;
+  return imageAddresses.address(url, base, base === api ? user?.securityKey : '', isRedirect, useAccessStore().accessToken || '');
 }

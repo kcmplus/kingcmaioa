@@ -6,12 +6,14 @@ import { computed, ref, unref, watch } from 'vue';
 import { useGlobSetting } from '@kingcmaioa/hooks';
 import { createImgPreview } from '@kingcmaioa/ui';
 
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { useAccessStore } from '@vben/stores';
 
 import { DeleteOutlined, EyeOutlined, LoadingOutlined, PlusOutlined } from '@ant-design/icons-vue';
 import { Upload as AUpload, Form, message } from 'ant-design-vue';
 
 import { $t } from '#/locales';
+
+import { getAuthMediaUrl } from '#/utils/kingcmaioa';
 
 import { units, uploadImgSingleProps } from './props';
 
@@ -19,10 +21,7 @@ defineOptions({ inheritAttrs: false, name: 'KingcmaioaUploadImgSingle' });
 const props = defineProps(uploadImgSingleProps);
 const emit = defineEmits(['update:value', 'change']);
 
-// eslint-disable-next-line regexp/no-unused-capturing-group
-const base64WithPrefixRegex = /^data:([a-zA-Z0-9]+\/[a-zA-Z0-9-.+]+);base64,([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{4}|[A-Za-z0-9+/]{3}=|[A-Za-z0-9+/]{2}==)$/;
 const accessStore = useAccessStore();
-const userStore = useUserStore();
 const globSetting = useGlobSetting();
 const fileList = ref([]);
 const imageUrl = ref<string>('');
@@ -33,15 +32,7 @@ const formItemContext = Form.useInjectFormItemContext();
 const getUrlPrefix = computed(() => (props.actionPrefix ? props.actionPrefix : apiUrl.value));
 const getAction = computed(() => (props.action ? (props.actionPrefix || '') + props.action : `${globSetting.uploadURL}/${props.type}`));
 const getHeaders = computed(() => ({ Authorization: accessStore.accessToken as string }));
-const getImgSrc = computed<string>(() => {
-  if (base64WithPrefixRegex.test(imageUrl.value)) return imageUrl.value;
-  const userInfo: any = userStore.getUserInfo || {};
-  const securityKey = userInfo?.securityKey || '';
-  const url = getUrlPrefix.value + imageUrl.value;
-  if (!securityKey) return url;
-  const realUrl = `${url + (url.includes('?') ? '&' : '?')}s=${securityKey}`;
-  return realUrl;
-});
+const getImgSrc = computed(() => getAuthMediaUrl(imageUrl.value, true, getUrlPrefix.value));
 const getImgList = computed<string[]>(() => (getImgSrc.value ? [getImgSrc.value] : []));
 
 watch(

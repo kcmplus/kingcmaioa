@@ -27,6 +27,7 @@ import Form from './Form.vue';
 import Detail from './Detail.vue';
 import VxSelect from './VxSelect.vue';
 import KcgListPager from '../_shared/KcgListPager.vue';
+import { prepareImageUrls } from '#/utils/kingcmaioa';
 import KcgLazyImg from '../_shared/KcgLazyImg.vue';
 import {
   BRAND_OPTIONS,
@@ -39,6 +40,8 @@ import {
   STOCK_LOCATION_OPTIONS,
   SUPPLIER_DOC_STATUS_OPTIONS,
   firstImageUrl,
+  parseImages,
+  pickMediaPath,
   labelOf,
   loadDictOptions,
   optionStyleOf,
@@ -429,7 +432,9 @@ async function loadData() {
       ...tabParams(activeTab.value),
     }).catch(() => null);
     const payload = (res as any)?.data || (res as any) || {};
-    list.value = Array.isArray(payload.list) ? payload.list : [];
+    const rows = Array.isArray(payload.list) ? payload.list : [];
+    void prepareImageUrls(rows.map((row: Recordable) => pickMediaPath(parseImages(row.productImages || row.mainImage)[0])));
+    list.value = rows;
     const pg = payload?.pagination || {};
     total.value = Number(pg.total ?? payload?.total ?? list.value.length) || 0;
     counts[activeTab.value] = total.value;
@@ -796,7 +801,7 @@ watch(() => route.query.edit, (v) => { if (v) tryOpenEditFromRoute(); });
           </template>
           <template v-else-if="column.key === 'thumb'">
             <div class="kcg-thumb" :style="rowThumb(record) ? undefined : thumbStyle(record.productName)">
-              <KcgLazyImg v-if="rowThumb(record)" :src="rowThumb(record)" alt="" />
+              <KcgLazyImg v-if="rowThumb(record)" :src="rowThumb(record)" :resolve-src="() => rowThumb(record)" alt="" />
               <span v-else>{{ (record.productName || '?').slice(0, 1) }}</span>
             </div>
           </template>

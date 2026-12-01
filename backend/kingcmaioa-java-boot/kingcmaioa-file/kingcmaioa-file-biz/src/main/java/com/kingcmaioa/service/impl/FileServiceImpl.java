@@ -46,6 +46,7 @@ import com.kingcmaioa.model.UploaderVO;
 import com.kingcmaioa.model.document.DocumentConst;
 import com.kingcmaioa.service.DocumentService;
 import com.kingcmaioa.service.FileService;
+import com.kingcmaioa.service.images.ImageStorageService;
 import com.kingcmaioa.util.DateUtil;
 import com.kingcmaioa.util.DesUtil;
 import com.kingcmaioa.util.FileDownloadUtil;
@@ -106,6 +107,7 @@ public class FileServiceImpl implements FileService {
     private final ConfigValueUtil configValueUtil;
     
     private final DocumentService documentService;
+    private final ImageStorageService imageStorage;
     
     private final List<String> whiteImageFolder = Arrays.asList(FileTypeConstant.USERAVATAR.toLowerCase(),
             FileTypeConstant.BIVISUALPATH.toLowerCase());
@@ -503,6 +505,17 @@ public class FileServiceImpl implements FileService {
             if (user.getUserId() == null) {
                 TicketUtil.deleteTicket(ticket);
                 throw new DataException(MsgCode.FA039.get());
+            }
+        }
+        if (!isPlayVideo && FileTypeConstant.ANNEXPIC.equalsIgnoreCase(type)) {
+            String signedUrl = imageStorage.directUrl(fileName);
+            if (signedUrl != null) {
+                HttpServletResponse response = ServletUtil.getResponse();
+                response.setHeader("Cache-Control", "private, no-store");
+                response.setHeader("Referrer-Policy", "no-referrer");
+                response.setStatus(HttpStatus.FOUND.value());
+                response.setHeader("Location", signedUrl);
+                return;
             }
         }
         if (!isPlayVideo && StringUtil.isNotEmpty(securityKey) && redirect) {
