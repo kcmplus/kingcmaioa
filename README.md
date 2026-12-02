@@ -79,7 +79,7 @@ python3 tools/check-local.py
 
 在 GitHub 的 **Actions → 供应链 Docker 镜像** 查看构建。推送到 `main` 或 `codex/**` 的相关源码变更会从头构建并检查四个 Linux amd64 镜像。也可以用 **Run workflow** 指定分支验证。
 
-推送涉及构建或部署的变更到 `main` 后，Actions 自动构建并验证镜像，按完整提交 SHA 发布到 GHCR，随后自动部署到 [供应链入口](https://kcm.dinglh.cn/kingcmaioa_app_kcgSupply/home)。也可以在 `main` 手动勾选「发布」重试。开发分支只运行构建验证。
+推送涉及构建或部署的变更到 `main` 后，Actions 自动构建并验证镜像，按完整提交 SHA 发布到 GHCR。也可以在 `main` 手动勾选「发布」重试。开发分支只运行构建验证。
 
 | 镜像 | 容器内端口 | 用途 |
 | --- | --- | --- |
@@ -88,13 +88,13 @@ python3 tools/check-local.py
 | `workflow` | 31000 | 工作流服务 |
 | `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
 
-国内服务器发布时，GitHub 构建机通过专用 SSH 连接发送服务器缺少的镜像层。超过 4 MiB 的传输按 1 MiB 分片并发发送，服务器按 GHCR 原始清单校验并组装镜像。发布记录列出各服务的实际传输量和耗时。传输失败时，服务器会直接从 GHCR 补齐内容。
+生产发布由 CNB 标签页面的「部署到生产」触发。GitHub Actions 负责构建和发布 GHCR 镜像。
 
 自动发布会对比线上版本的 Java 源码、构建方式和基础镜像。如果这些输入相同，新版本沿用已上线的 Java 运行文件，只更新版本信息。需要刷新所有第三方依赖时，在 `main` 手动勾选发布即可使用当次完整构建的镜像。
 
 生产使用宝塔宿主机 MySQL。主后端与旧站共用 `kingcmaioa_v7` 的账号、权限和业务数据，工作流连接 `kingcmaioa_v7_flow`。两库沿用宝塔的备份任务。部署前在服务器的 `.env` 配置容器可达的内网地址 `APP_DB_HOST`、端口 `APP_DB_PORT`（默认 3309）以及专用的 `APP_DB_USER` 和 `APP_DB_PASSWORD`。从容器网络验证该用户可读取两库后，在部署目录写入 `host-database.ready` 记录验证时间。发布流程不建库或重置账号。旧站工作流继续处理后台任务，新站工作流关闭自动升级数据库和异步任务执行。
 
-生产网关转发接口和文件预览，Redis 和上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
+生产网关转发接口和文件预览，Redis 和上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。
 
 ## 项目导航
 
