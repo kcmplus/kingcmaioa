@@ -77,9 +77,17 @@ python3 tools/check-local.py
 
 ### 用 CNB 构建和拉取供应链镜像
 
-推送到 CNB 的 `main` 后，在仓库的「云原生构建」查看进度。流水线构建并检查 gateway、backend、workflow 和 preview，然后把四个镜像发布到当前仓库的 Docker 制品库。每次发布共用一个完整 Git 提交号。请采用构建成功的提交号。
+将 Git 标签推送到 CNB 后，流水线从该标签所指的提交构建 gateway、backend、workflow 和 preview。四个服务全部通过检查后，每个镜像同时发布 Git 标签和完整提交号两个 Docker 标签。在仓库的「云原生构建」可查看发布结果。
 
-国内服务器可在生产 Compose 使用的环境文件中设置 `SUPPLY_IMAGE_PREFIX=docker.cnb.cool/kcm2026/kingcmaioa` 和 `RELEASE=<完整提交号>`。私有仓库先用具有制品读取权限的账号执行 `docker login docker.cnb.cool`。在已有生产环境变量的部署目录执行以下命令，即可预拉取该版本。
+例如，发布 CNB 当前 `main` 为 `v1.2.3`（替换为本次实际版本号）：
+
+```sh
+git fetch cnb main
+git tag -a v1.2.3 cnb/main -m '发布 v1.2.3'
+git push cnb refs/tags/v1.2.3
+```
+
+标签名须符合 Docker 标签格式，例如 `1.2.3`、`v1.2.3` 或 `v1.2.3-rc.1`。国内服务器可在生产 Compose 使用的环境文件中设置 `SUPPLY_IMAGE_PREFIX=docker.cnb.cool/kcm2026/kingcmaioa` 和 `RELEASE=v1.2.3`。私有仓库先用具有制品读取权限的账号执行 `docker login docker.cnb.cool`。在已有生产环境变量的部署目录执行以下命令，即可预拉取该版本。
 
 ```sh
 docker compose pull gateway backend workflow preview

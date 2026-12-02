@@ -1,5 +1,5 @@
-main:
-  push:
+"$":
+  tag_push:
     - name: 供应链镜像
       runner:
         cpus: 8
@@ -11,6 +11,15 @@ main:
       services:
         - docker
       stages:
+        - name: 校验发布标签
+          script: |
+            set -eu
+            python3 - <<'PYTHON'
+            import os, re, sys
+            tag = os.environ["CNB_BRANCH"]
+            if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", tag):
+                sys.exit(f"Git 标签 {tag!r} 无法用作 Docker 镜像标签，请使用如 v1.2.3 或 1.2.3-rc.1 的版本号")
+            PYTHON
         - name: 测试并安装项目指定的 pnpm
           script: |
             set -eu
@@ -34,5 +43,10 @@ main:
             set -eu
             revision=$(git rev-parse HEAD)
             for service in gateway backend workflow preview; do
-              docker push "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service:$revision"
+              image="$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service"
+              docker push "$image:$revision"
+              if [ "$CNB_BRANCH" != "$revision" ]; then
+                docker tag "$image:$revision" "$image:$CNB_BRANCH"
+                docker push "$image:$CNB_BRANCH"
+              fi
             done
