@@ -1,0 +1,33 @@
+main:
+  push:
+    - name: 供应链镜像
+      runner:
+        cpus: 8
+      docker:
+        build: .cnb/Dockerfile
+        volumes:
+          - /root/.m2/repository:copy-on-write
+          - /root/.local/share/pnpm/store:copy-on-write
+      services:
+        - docker
+      stages:
+        - name: 测试并安装项目指定的 pnpm
+          script: |
+            set -eu
+            python3 -m unittest discover -s tests -q
+            cd frontend/kingcmaioa-web-monorepo-framework
+            npm install -g "$(node -p 'require("./package.json").packageManager')"
+        - name: 构建并验证四个服务镜像
+          script: |
+            set -eu
+            revision=$(git rev-parse HEAD)
+            for service in gateway backend workflow preview; do
+              sh tools/build-supply-image.sh "$service" "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service:$revision"
+            done
+        - name: 发布到 CNB Docker 制品库
+          script: |
+            set -eu
+            revision=$(git rev-parse HEAD)
+            for service in gateway backend workflow preview; do
+              docker push "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service:$revision"
+            done

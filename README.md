@@ -75,6 +75,16 @@ python3 tools/check-local.py
 
 采购用例使用 JDK 21，通过采购服务的建单和收货入口执行。测试用模拟数据库和库存服务核对写入内容，可独立运行，也随主后端构建执行。
 
+### 用 CNB 构建和拉取供应链镜像
+
+推送到 CNB 的 `main` 后，在仓库的「云原生构建」查看进度。流水线构建并检查 gateway、backend、workflow 和 preview，然后把四个镜像发布到当前仓库的 Docker 制品库。每次发布共用一个完整 Git 提交号。请采用构建成功的提交号。
+
+国内服务器可在生产 Compose 使用的环境文件中设置 `SUPPLY_IMAGE_PREFIX=docker.cnb.cool/kcm2026/kingcmaioa` 和 `RELEASE=<完整提交号>`。私有仓库先用具有制品读取权限的账号执行 `docker login docker.cnb.cool`。在已有生产环境变量的部署目录执行以下命令，即可预拉取该版本。
+
+```sh
+docker compose pull gateway backend workflow preview
+```
+
 ### 用 GitHub Actions 构建供应链镜像
 
 在 GitHub 的 **Actions → 供应链 Docker 镜像** 查看构建。推送到 `main` 或 `codex/**` 的相关源码变更会从头构建并检查四个 Linux amd64 镜像。也可以用 **Run workflow** 指定分支验证。

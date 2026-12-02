@@ -20,7 +20,7 @@ services:
       retries: 10
   workflow:
     <<: *app
-    image: ghcr.io/kcmplus/kingcmaioa/workflow:${RELEASE:?}
+    image: ${SUPPLY_IMAGE_PREFIX:-ghcr.io/kcmplus/kingcmaioa}/workflow:${RELEASE:?}
     environment:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
       SPRING_DATASOURCE_URL: jdbc:mysql://${APP_DB_HOST:?}:${APP_DB_PORT:-3309}/kingcmaioa_v7_flow?useUnicode=true&characterEncoding=utf8&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai&permitMysqlScheme=true
@@ -32,7 +32,7 @@ services:
       SPRING_CONFIG_ADDITIONAL_LOCATION: file:/app/deploy.properties
   backend:
     <<: *app
-    image: ghcr.io/kcmplus/kingcmaioa/backend:${RELEASE:?}
+    image: ${SUPPLY_IMAGE_PREFIX:-ghcr.io/kcmplus/kingcmaioa}/backend:${RELEASE:?}
     environment:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
       SPRING_DATASOURCE_HOST: ${APP_DB_HOST:?}
@@ -61,7 +61,7 @@ services:
   preview:
     <<: *app
     networks: [private, ingress]
-    image: ghcr.io/kcmplus/kingcmaioa/preview:${RELEASE:?}
+    image: ${SUPPLY_IMAGE_PREFIX:-ghcr.io/kcmplus/kingcmaioa}/preview:${RELEASE:?}
     environment:
       JAVA_TOOL_OPTIONS: -Xms32m -Xmx384m -XX:ActiveProcessorCount=2
       KK_BASE_URL: https://kcm.dinglh.cn/FileServer/
@@ -73,7 +73,7 @@ services:
       redis: {condition: service_healthy}
   gateway:
     <<: *app
-    image: ghcr.io/kcmplus/kingcmaioa/gateway:${RELEASE:?}
+    image: ${SUPPLY_IMAGE_PREFIX:-ghcr.io/kcmplus/kingcmaioa}/gateway:${RELEASE:?}
     ports: ["127.0.0.1:18081:80"]
     networks: [private, ingress]
 networks:
