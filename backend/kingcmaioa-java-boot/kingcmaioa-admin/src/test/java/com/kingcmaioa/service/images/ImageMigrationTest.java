@@ -9,13 +9,13 @@ import org.dromara.x.file.storage.spring.SpringFileStorageProperties;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.core.io.FileSystemResource;
+import com.kingcmaioa.config.SupplyDatabaseMigrations;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.Map;
@@ -57,10 +57,7 @@ class ImageMigrationTest {
         ImageMigration job = new ImageMigration(db, images, storage, props);
         try {
             assertFalse(images.installed());
-            Path schema = Paths.get("../../..").resolve("deploy/supply/production/sql/image-storage.sql");
-            ResourceDatabasePopulator init = new ResourceDatabasePopulator(new FileSystemResource(schema.toFile()));
-            init.execute(ds);
-            init.execute(ds);
+            startSupplyContext(ds);
             images = new ImageStorageService(db, props, storage, new ConfigValueUtil());
             java.lang.reflect.Field secret = ImageStorageService.class.getDeclaredField("signingKey");
             secret.setAccessible(true);
@@ -102,6 +99,8 @@ class ImageMigrationTest {
             job = new ImageMigration(db, images, storage, props);
             job.command("start");
             while (job.step()) { }
+            startSupplyContext(ds);
+            assertEquals("COS", db.queryForObject("select write_mode from kcg_image_settings where id=1", String.class));
             assertEquals("DONE", job.progress().get("phase"));
             assertEquals(2, count(db, "READY"));
             assertEquals(1, count(db, "FAILED"));
@@ -143,6 +142,16 @@ class ImageMigrationTest {
         } finally {
             job.destroy();
             storage.destroy();
+        }
+    }
+
+    private void startSupplyContext(JdbcDataSource ds) {
+        try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("supply",
+                    Collections.singletonMap("supply.database.migrate-on-startup", true)));
+            context.getBeanFactory().registerSingleton("dataSource", ds);
+            context.register(SupplyDatabaseMigrations.class);
+            context.refresh();
         }
     }
 

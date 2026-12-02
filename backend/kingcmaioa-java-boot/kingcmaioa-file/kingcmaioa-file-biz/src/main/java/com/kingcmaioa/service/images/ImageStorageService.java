@@ -73,7 +73,7 @@ public class ImageStorageService implements ImageStoragePolicy {
                     installed = true;
                 });
             } catch (BadSqlGrammarException missingSchema) {
-                // Existing installations can deploy the application before applying image-storage.sql.
+                // Deployments outside the supply profile may lack the image schema.
                 String state = missingSchema.getSQLException().getSQLState();
                 int code = missingSchema.getSQLException().getErrorCode();
                 if (!Arrays.asList("42S02", "42S04", "42P01").contains(state) && code != 942 && code != 208) throw missingSchema;
@@ -90,7 +90,7 @@ public class ImageStorageService implements ImageStoragePolicy {
     }
 
     void requireInstalled() {
-        if (!installed()) throw new DataException("请在供应链单租户主库执行 image-storage.sql 后再启用图片管理");
+        if (!installed()) throw new DataException("图片存储尚未初始化，请检查供应链主后端版本和启动日志");
     }
 
     SpringFileStorageProperties.SpringTencentCosConfig cos() {

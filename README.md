@@ -124,7 +124,7 @@ docker compose pull gateway backend workflow preview
 
 供应链单租户部署的业务图片默认保存在本地数据卷。PC 和移动端保存的图片引用沿用 `/api/file/Image/annexpic/…`。管理员可在 **系统设置 → 系统参数 → 图片存储** 调整新图写入位置、历史图读取优先级，以及云端图片的访问方式。
 
-1. 在供应链业务主库 `kingcmaioa_v7` 执行 [image-storage.sql](deploy/supply/production/sql/image-storage.sql)。脚本可重复执行。将使用同一业务库和文件卷的后端升级到本版本，确保都能访问同一存储桶。
+1. 发布新版供应链主后端时，Java 服务启动会在业务主库 `kingcmaioa_v7` 自动创建图片配置表和迁移记录表，并补齐默认配置。数据库账号需要建表及写入权限。重复发布会保留现有配置和图片迁移进度。共用业务库和文件卷的站点应连接同一个存储桶。
 2. 准备私有 COS 桶，记录含 APPID 的桶名和地域。给后端凭据授予 `kcg/images/` 下的对象读写权限，以及 `kcg/images/connection-test/` 下的删除权限。大文件上传还需相应的分块上传权限。[腾讯云存储桶说明](https://cloud.tencent.com/document/product/436/14106)
 3. 将 [compose.cos.yaml](deploy/supply/production/compose.cos.yaml) 放到服务器的部署目录。在该目录的私有 `.env` 中配置以下变量。初次接入时设 `APP_COS_WRITE_IMAGES=false`，即可先验证读取和迁移，再在后台启用新图上云。后台保存的写入选项优先于此初始值。
 

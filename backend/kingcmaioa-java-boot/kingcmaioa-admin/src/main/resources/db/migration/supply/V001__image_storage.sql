@@ -1,4 +1,4 @@
--- Run once in the supply application's MySQL database; safe to repeat.
+-- Idempotent on an existing or partially initialized supply database.
 CREATE TABLE IF NOT EXISTS kcg_image_settings (
     id INT PRIMARY KEY,
     write_mode VARCHAR(12) NOT NULL DEFAULT 'DEFAULT',
@@ -10,7 +10,6 @@ CREATE TABLE IF NOT EXISTS kcg_image_settings (
     scan_cursor VARCHAR(50) NOT NULL DEFAULT '',
     job_store CHAR(64) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-INSERT IGNORE INTO kcg_image_settings (id) VALUES (1);
 
 CREATE TABLE IF NOT EXISTS kcg_image_copy (
     store_id CHAR(64) NOT NULL,
@@ -23,3 +22,5 @@ CREATE TABLE IF NOT EXISTS kcg_image_copy (
     PRIMARY KEY (store_id, path_hash),
     INDEX kcg_image_copy_queue (store_id, state, path_hash)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT IGNORE INTO kcg_image_settings (id) VALUES (1);

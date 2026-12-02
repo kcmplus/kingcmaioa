@@ -73,7 +73,7 @@ function testCos() {
 <template>
   <a-spin :spinning="!info">
     <section v-if="info" class="image-settings">
-      <a-alert v-if="!info.installed" type="warning" message="请在供应链主库执行 image-storage.sql 后刷新页面。" show-icon />
+      <a-alert v-if="!info.installed" type="warning" message="图片存储尚未初始化，请检查供应链主后端版本和启动日志。" show-icon />
       <p v-if="info.cosEnabled">COS 存储桶：{{ info.bucket }}（{{ info.region }}）
         <a-button type="link" :disabled="busy" @click="testCos">测试读写</a-button>
       </p>
