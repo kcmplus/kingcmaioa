@@ -17,11 +17,16 @@ main:
             python3 -m unittest discover -s tests -q
             cd frontend/kingcmaioa-web-monorepo-framework
             npm install -g "$(node -p 'require("./package.json").packageManager')"
-        - name: 构建并验证四个服务镜像
+        - name: 构建并验证文件预览镜像
+          script: |
+            set -eu
+            export MAVEN_ARGS="-s $PWD/.cnb/preview-maven.xml"
+            sh tools/build-supply-image.sh preview "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/preview:$(git rev-parse HEAD)"
+        - name: 构建并验证网关、主后端和工作流镜像
           script: |
             set -eu
             revision=$(git rev-parse HEAD)
-            for service in gateway backend workflow preview; do
+            for service in gateway backend workflow; do
               sh tools/build-supply-image.sh "$service" "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service:$revision"
             done
         - name: 发布到 CNB Docker 制品库
