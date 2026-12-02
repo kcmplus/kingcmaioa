@@ -50,3 +50,15 @@
                 docker push "$image:$CNB_BRANCH"
               fi
             done
+            # The four version tags must resolve to their corresponding commit images.
+            python3 deploy/supply/production/cnb-pull-tickets.py "$CNB_BRANCH" "$revision" > /dev/null
+
+  tag_deploy.production:
+    - name: 手动部署供应链生产环境
+      docker:
+        image: python:3.12-bookworm
+      stages:
+        - name: 核对版本并通过受限账号发布
+          imports:
+            - https://cnb.cool/kcm2026/kingcmaioa-secrets/-/blob/main/production/ssh.yml
+          script: bash deploy/supply/production/cnb-deploy.sh
