@@ -1,0 +1,9 @@
+environments:
+  - name: production
+    description: 供应链生产环境
+    permissions:
+      users:
+        - cnb.bYdnesnCgLA
+    deploy:
+      - name: 部署到生产
+        description: 使用当前标签的四个已发布镜像更新生产服务

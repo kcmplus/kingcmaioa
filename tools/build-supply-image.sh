@@ -67,9 +67,11 @@ PYTHON
         exit 2
         ;;
 esac
+source_url=${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-kcmplus/kingcmaioa}
+if [ -n "${CNB_REPO_SLUG:-}" ]; then source_url="https://cnb.cool/$CNB_REPO_SLUG"; fi
 docker build --target "$service" -f "$root/deploy/supply/Dockerfile" \
     --label "org.opencontainers.image.revision=$(git -C "$root" rev-parse HEAD)" \
-    --label "org.opencontainers.image.source=${GITHUB_SERVER_URL:-https://github.com}/${GITHUB_REPOSITORY:-kcmplus/kingcmaioa}" \
+    --label "org.opencontainers.image.source=$source_url" \
     -t "$image" "$context"
 case "$service" in
     gateway)
@@ -83,11 +85,15 @@ case "$service" in
         ;;
     preview)
         # 共用网络空间，Redis 仅供本次预览容器访问。
-        redis_container=$(docker run -d -p 127.0.0.1::30090 redis:7-alpine redis-server --bind 127.0.0.1)
+        redis_container=$(docker run -d redis:7-alpine redis-server --bind 127.0.0.1)
         container=$(docker run -d --network "container:$redis_container" -e KK_SPRING_REDISSON_PASSWORD= "$image")
-        address=$(docker port "$redis_container" 30090/tcp)
-        if ! curl -fsS --max-time 3 --retry 40 --retry-delay 2 --retry-all-errors --retry-max-time 90 \
-                "http://$address/FileServer/actuator/info" -o /dev/null; then
+        if ! docker exec "$redis_container" sh -ec '
+            for attempt in $(seq 1 45); do
+                if wget -q -T 3 -O /dev/null http://127.0.0.1:30090/FileServer/actuator/info; then exit 0; fi
+                sleep 2
+            done
+            exit 1
+        '; then
             docker logs --tail 60 "$container" >&2
             exit 1
         fi

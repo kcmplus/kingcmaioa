@@ -75,11 +75,35 @@ python3 tools/check-local.py
 
 采购用例使用 JDK 21，通过采购服务的建单和收货入口执行。测试用模拟数据库和库存服务核对写入内容，可独立运行，也随主后端构建执行。
 
+### 用 CNB 构建和拉取供应链镜像
+
+将 Git 标签推送到 CNB 后，流水线从该标签所指的提交构建 gateway、backend、workflow 和 preview。四个服务全部通过检查后，每个镜像同时发布 Git 标签和完整提交号两个 Docker 标签。在仓库的「云原生构建」可查看发布结果。
+
+例如，发布 CNB 当前 `main` 为 `v1.2.3`（替换为本次实际版本号）：
+
+```sh
+git fetch cnb main
+git tag -a v1.2.3 cnb/main -m '发布 v1.2.3'
+git push cnb refs/tags/v1.2.3
+```
+
+标签名须符合 Docker 标签格式，例如 `1.2.3`、`v1.2.3` 或 `v1.2.3-rc.1`。国内服务器可在生产 Compose 使用的环境文件中设置 `SUPPLY_IMAGE_PREFIX=docker.cnb.cool/kcm2026/kingcmaioa` 和 `RELEASE=v1.2.3`。私有仓库先用具有制品读取权限的账号执行 `docker login docker.cnb.cool`。在已有生产环境变量的部署目录执行以下命令，即可预拉取该版本。
+
+```sh
+docker compose pull gateway backend workflow preview
+```
+
+### 从 CNB 标签页面上线
+
+从包含 `.cnb/tag_deploy.yml` 的提交创建 `v*` 标签，等待四个镜像发布成功。在该标签的「部署 → production」点击「部署到生产」。部署步骤单独导入 `kcm2026/kingcmaioa-secrets/production/ssh.yml`，使用受限的 `kcm-deploy` SSH 账号和已固定的服务器主机公钥。服务器收到四份短期只读镜像票据；数据库、Redis 和签名配置继续使用主机的生产环境文件。
+
+发布时在服务器上锁定发布操作，按摘要拉取四个镜像并核对源码仓库和提交号，再更新容器。网关、登录、文件预览、工作流及 HTTPS 检查通过后，`/opt/kcm-supply/cnb-current/version` 记录成功上线的标签和提交。失败时使用本地保存的上一组镜像恢复；在标签页面重新选择先前成功的版本也可手动回滚。
+
 ### 用 GitHub Actions 构建供应链镜像
 
 在 GitHub 的 **Actions → 供应链 Docker 镜像** 查看构建。推送到 `main` 或 `codex/**` 的相关源码变更会从头构建并检查四个 Linux amd64 镜像。也可以用 **Run workflow** 指定分支验证。
 
-推送涉及构建或部署的变更到 `main` 后，Actions 自动构建并验证镜像，按完整提交 SHA 发布到 GHCR，随后自动部署到 [供应链入口](https://kcm.dinglh.cn/kingcmaioa_app_kcgSupply/home)。也可以在 `main` 手动勾选「发布」重试。开发分支只运行构建验证。
+推送涉及构建或部署的变更到 `main` 后，Actions 自动构建并验证镜像，按完整提交 SHA 发布到 GHCR。也可以在 `main` 手动勾选「发布」重试。开发分支只运行构建验证。
 
 | 镜像 | 容器内端口 | 用途 |
 | --- | --- | --- |
@@ -88,13 +112,13 @@ python3 tools/check-local.py
 | `workflow` | 31000 | 工作流服务 |
 | `preview` | 30090 | kkFileView 文档预览，包含 LibreOffice 和中文字体 |
 
-国内服务器发布时，GitHub 构建机通过专用 SSH 连接发送服务器缺少的镜像层。超过 4 MiB 的传输按 1 MiB 分片并发发送，服务器按 GHCR 原始清单校验并组装镜像。发布记录列出各服务的实际传输量和耗时。传输失败时，服务器会直接从 GHCR 补齐内容。
+生产发布由 CNB 标签页面的「部署到生产」触发。GitHub Actions 负责构建和发布 GHCR 镜像。
 
 自动发布会对比线上版本的 Java 源码、构建方式和基础镜像。如果这些输入相同，新版本沿用已上线的 Java 运行文件，只更新版本信息。需要刷新所有第三方依赖时，在 `main` 手动勾选发布即可使用当次完整构建的镜像。
 
 生产使用宝塔宿主机 MySQL。主后端与旧站共用 `kingcmaioa_v7` 的账号、权限和业务数据，工作流连接 `kingcmaioa_v7_flow`。两库沿用宝塔的备份任务。部署前在服务器的 `.env` 配置容器可达的内网地址 `APP_DB_HOST`、端口 `APP_DB_PORT`（默认 3309）以及专用的 `APP_DB_USER` 和 `APP_DB_PASSWORD`。从容器网络验证该用户可读取两库后，在部署目录写入 `host-database.ready` 记录验证时间。发布流程不建库或重置账号。旧站工作流继续处理后台任务，新站工作流关闭自动升级数据库和异步任务执行。
 
-生产网关转发接口和文件预览，Redis 和默认本地上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。GitHub 作业还从公网检查 HTTPS 和首页资源。
+生产网关转发接口和文件预览，Redis 和默认本地上传文件使用 Docker 数据卷。发布使用受限 SSH 命令，检查登录配置、流程定义、预览和版本标记；升级失败会尝试恢复上一个成功的应用版本。
 
 ### 将业务图片存入腾讯云 COS
 

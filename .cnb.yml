@@ -1,0 +1,64 @@
+"$":
+  tag_push:
+    - name: 供应链镜像
+      runner:
+        cpus: 8
+      docker:
+        build: .cnb/Dockerfile
+        volumes:
+          - /root/.m2/repository:copy-on-write
+          - /root/.local/share/pnpm/store:copy-on-write
+      services:
+        - docker
+      stages:
+        - name: 校验发布标签
+          script: |
+            set -eu
+            python3 - <<'PYTHON'
+            import os, re, sys
+            tag = os.environ["CNB_BRANCH"]
+            if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}", tag):
+                sys.exit(f"Git 标签 {tag!r} 无法用作 Docker 镜像标签，请使用如 v1.2.3 或 1.2.3-rc.1 的版本号")
+            PYTHON
+        - name: 测试并安装项目指定的 pnpm
+          script: |
+            set -eu
+            python3 -m unittest discover -s tests -q
+            cd frontend/kingcmaioa-web-monorepo-framework
+            npm install -g "$(node -p 'require("./package.json").packageManager')"
+        - name: 构建并验证文件预览镜像
+          script: |
+            set -eu
+            export MAVEN_ARGS="-s $PWD/.cnb/preview-maven.xml"
+            sh tools/build-supply-image.sh preview "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/preview:$(git rev-parse HEAD)"
+        - name: 构建并验证网关、主后端和工作流镜像
+          script: |
+            set -eu
+            revision=$(git rev-parse HEAD)
+            for service in gateway backend workflow; do
+              sh tools/build-supply-image.sh "$service" "$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service:$revision"
+            done
+        - name: 发布到 CNB Docker 制品库
+          script: |
+            set -eu
+            revision=$(git rev-parse HEAD)
+            for service in gateway backend workflow preview; do
+              image="$CNB_DOCKER_REGISTRY/$CNB_REPO_SLUG_LOWERCASE/$service"
+              docker push "$image:$revision"
+              if [ "$CNB_BRANCH" != "$revision" ]; then
+                docker tag "$image:$revision" "$image:$CNB_BRANCH"
+                docker push "$image:$CNB_BRANCH"
+              fi
+            done
+            # The four version tags must resolve to their corresponding commit images.
+            python3 deploy/supply/production/cnb-pull-tickets.py "$CNB_BRANCH" "$revision" > /dev/null
+
+  tag_deploy.production:
+    - name: 手动部署供应链生产环境
+      docker:
+        image: python:3.12-bookworm
+      stages:
+        - name: 核对版本并通过受限账号发布
+          imports:
+            - https://cnb.cool/kcm2026/kingcmaioa-secrets/-/blob/main/production/ssh.yml
+          script: bash deploy/supply/production/cnb-deploy.sh
